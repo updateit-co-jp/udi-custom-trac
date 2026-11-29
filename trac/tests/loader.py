@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from zipfile import ZipFile
 
 from trac import loader
 from trac.core import ComponentMeta
@@ -191,6 +192,25 @@ class LoadComponentsTestCase(unittest.TestCase):
         self.assertEqual(os.path.normcase(egg_file_dst),
                          os.path.normcase(plugin['path']))
         self.assertEqual(['plugin2'], list(plugin['modules']))
+
+    def test_metadata_discovery_skips_incompatible_eggs(self):
+        python_version = '%d.%d' % sys.version_info[:2]
+        versions = [('1.0', python_version), ('2.0', '2.7'),
+                    ('3.0', python_version + '-unsupported-platform')]
+        for version, tag in versions:
+            path = os.path.join(self.env.plugins_dir,
+                                'tagged_plugin-%s-py%s.egg' % (version, tag))
+            with ZipFile(path, 'w') as egg:
+                egg.writestr('EGG-INFO/PKG-INFO',
+                             'Name: tagged-plugin\nVersion: %s\n' % version)
+
+        try:
+            plugins = loader._find_plugins(self.env, [self.env.plugins_dir])
+            self.assertEqual(['1.0'], [dist.version for _, dist in plugins])
+        finally:
+            # Release the metadata cache before tearDown removes the eggs.
+            importlib.invalidate_caches()
+            gc.collect()
 
     def test_component_loaded_once(self):
         create_file(os.path.join(self.env.plugins_dir,

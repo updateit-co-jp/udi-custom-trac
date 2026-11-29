@@ -22,6 +22,7 @@ import sys
 import warnings
 
 from packaging.requirements import Requirement
+from packaging.tags import platform_tags
 
 from trac.core import ComponentMeta
 from trac.util import get_doc, get_module_metadata, get_module_path, \
@@ -206,11 +207,21 @@ def _find_plugins(env, search_path):
         except Exception:
             return parse_version('0')
 
+    python_version = '%d.%d' % sys.version_info[:2]
+    egg_tag_re = re.compile(r'[^-]+-[^-]+-py([^-]+)(?:-(.+))?\.egg', re.I)
     candidates = {}
     for path in search_path:
         entries = sorted(glob(os.path.join(glob_escape(path), '*.egg')))
         entries.append(path)
         for entry in entries:
+            egg_tag = egg_tag_re.fullmatch(os.path.basename(entry))
+            if egg_tag:
+                version, platform = egg_tag.groups()
+                if version != python_version or (platform and
+                        re.sub(r'[-.]', '_', platform) not in platform_tags()):
+                    env.log.debug('Skipping incompatible plugin egg "%s"',
+                                  entry)
+                    continue
             for dist in _metadata.distributions(path=[entry]):
                 if not dist.name:
                     continue
