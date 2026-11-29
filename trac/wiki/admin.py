@@ -259,6 +259,8 @@ class WikiAdmin(Component):
 
     def environment_created(self):
         """Add default wiki pages when environment is created."""
+        if not self.env._install_default_data:
+            return
         self.log.info("Installing default wiki pages")
         with self.env.db_transaction:
             for name in self.load_pages(self.default_pages_dir):
