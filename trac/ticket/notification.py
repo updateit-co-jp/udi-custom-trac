@@ -751,7 +751,10 @@ class TicketAttachmentNotifier(Component):
         if resource.realm != 'ticket':
             return
         ticket = Ticket(self.env, resource.id)
-        event = TicketChangeEvent(category, ticket, time, ticket['reporter'],
+        # The listener is not told who deleted the attachment.
+        author = (attachment.author if category == 'attachment added'
+                  else ticket['reporter'])
+        event = TicketChangeEvent(category, ticket, time, author,
                                   attachment=attachment)
         try:
             NotificationSystem(self.env).notify(event)
