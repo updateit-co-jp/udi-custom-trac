@@ -29,6 +29,7 @@ import sys
 import tempfile
 import time
 import threading
+from functools import wraps
 from urllib.parse import urljoin
 from urllib.request import HTTPBasicAuthHandler, Request, build_opener, \
                            pathname2url
@@ -130,7 +131,7 @@ if selenium:
             t.start()
             return t
 
-        def _create_webdriver(self):
+        def _create_webdriver(self, javascript_enabled=True):
             if os.name == 'posix':
                 mime_types = os.path.join(tempfile.mkdtemp(dir=self.tmpdir),
                                           'mime.types')
@@ -142,6 +143,8 @@ if selenium:
             options.set_preference('intl.accept_languages', 'en-us')
             options.set_preference('network.http.phishy-userpass-length', 255)
             options.set_preference('general.warnOnAboutConfig', False)
+            if not javascript_enabled:
+                options.set_preference('javascript.enabled', False)
             if mime_types:
                 options.set_preference('helpers.private_mime_types_file',
                                        mime_types)
@@ -150,7 +153,8 @@ if selenium:
             options.add_argument('--height=2048')
             options.log.level = 'info'
             log_path = 'geckodriver.log'
-            open(log_path, 'wb').close()
+            if javascript_enabled:
+                open(log_path, 'wb').close()
 
             if _has_arg(webdriver.Firefox, 'service'):
                 if hasattr(webdriver, 'FirefoxService'):
@@ -358,11 +362,29 @@ if selenium:
             anchor.click()
 
         def javascript_disabled(self, fn):
-            import unittest
-            decorator = unittest.skip(
-                'Unable to disable JavaScript after starting the browser '
-                'session with the latest version of Firefox')
-            return decorator(fn)
+            @wraps(fn)
+            def wrapper(*args, **kwargs):
+                original_driver = self.driver
+                original_javascript = self._javascript_enabled
+                original_auth = self.auth_handler
+                cookies = original_driver.get_cookies()
+                origin = urljoin(original_driver.current_url, '/')
+                driver = self._create_webdriver(javascript_enabled=False)
+                try:
+                    # WebDriver can add cookies only after visiting their site.
+                    driver.get(origin)
+                    driver.delete_all_cookies()
+                    for cookie in cookies:
+                        driver.add_cookie(cookie)
+                    self.driver = driver
+                    self._javascript_enabled = False
+                    return fn(*args, **kwargs)
+                finally:
+                    self.driver = original_driver
+                    self._javascript_enabled = original_javascript
+                    self.auth_handler = original_auth
+                    driver.quit()
+            return wrapper
 
         def prefs(self, values):
             def decorator(fn):
