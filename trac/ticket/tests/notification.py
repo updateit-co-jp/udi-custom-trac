@@ -564,6 +564,23 @@ class NotificationTestCase(unittest.TestCase):
         for enable in (False, True):
             _test_default_domain(enable)
 
+    def test_notify_addresses_with_slash_in_local_part(self):
+        config_subscriber(self.env, reporter=True)
+        self.env.insert_users([
+            ('reporter', 'Ticket Reporter', 'reporter/team@example.org'),
+        ])
+        self.env.config.set('notification', 'smtp_always_cc',
+                            'admin/team@example.org')
+        ticket = insert_ticket(self.env, reporter='reporter',
+                               summary='A ticket', cc='cc/team@example.org')
+
+        notify_ticket_created(self.env, ticket)
+
+        self.assertCountEqual(['reporter/team@example.org',
+                               'cc/team@example.org',
+                               'admin/team@example.org'],
+                              smtpd.get_recipients())
+
     def test_email_map(self):
         """Login-to-email mapping"""
         config_subscriber(self.env, reporter=True, owner=True)
