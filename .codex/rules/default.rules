@@ -1,0 +1,59 @@
+# Codex execpolicy rules for this project (udi-custom-trac).
+# AGENTS.md の方針に従い、git / gh / curl は無条件で許可する。
+# prefix_rule の pattern は先頭トークンのみ指定しているため、サブコマンド・引数を問わず許可される。
+
+prefix_rule(
+    pattern = ["git"],
+    decision = "allow",
+    justification = "AGENTS.md: git 操作は無条件許可",
+    match = [
+        ["git", "status"],
+        ["git", "push", "origin", "main"],
+    ],
+)
+
+prefix_rule(
+    pattern = ["gh"],
+    decision = "allow",
+    justification = "AGENTS.md: GitHub 操作は無条件許可",
+    match = [
+        ["gh", "pr", "list"],
+        ["gh", "api", "repos/updateit-co-jp/udi-custom-trac"],
+    ],
+)
+
+prefix_rule(
+    pattern = ["curl"],
+    decision = "allow",
+    justification = "curl は無条件許可（プロジェクト設定）",
+    match = [
+        ["curl", "-sS", "https://api.github.com"],
+    ],
+)
+
+prefix_rule(
+    pattern = ["wget"],
+    decision = "allow",
+    justification = "wget は無条件許可（プロジェクト設定）",
+    match = [
+        ["wget", "https://example.com/file.tgz"],
+    ],
+)
+
+prefix_rule(
+    pattern = ["rg"],
+    decision = "allow",
+    justification = "rg は無条件許可（プロジェクト設定）",
+    match = [
+        ["rg", "TODO", "trac"],
+    ],
+)
+
+prefix_rule(
+    pattern = ["mkdir"],
+    decision = "allow",
+    justification = "mkdir は無条件許可（プロジェクト設定）",
+    match = [
+        ["mkdir", "-p", "./temp"],
+    ],
+)
