@@ -102,7 +102,8 @@ class BatchTicketChangeEvent(NotificationEvent):
                 self._ticket_events[ticket_id] = event
             # Subscribers receive independent mutable event and ticket data.
             event = self._ticket_events[ticket_id]
-            # Datetimes are immutable and can carry Trac's FixedOffset.
+            # FixedOffset cannot be deep-copied. Share the immutable datetimes
+            # and memoize any new datetime fields if the snapshot changes.
             memo = {id(env): env, id(event.time): event.time}
             for value in event.target.values.values():
                 if isinstance(value, datetime):
