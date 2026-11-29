@@ -1410,10 +1410,13 @@ class TicketQueryMacro(WikiMacroBase):
             raise MacroError(e) from e
 
         if format in ('count', 'rawcount'):
-            counts = req.chrome.setdefault('ticket_query_counts', {})
-            if query_string not in counts:
-                counts[query_string] = query.count(req)
-            cnt = counts[query_string]
+            if req is None:
+                cnt = query.count()
+            else:
+                counts = req.chrome.setdefault('ticket_query_counts', {})
+                if query_string not in counts:
+                    counts[query_string] = query.count(req)
+                cnt = counts[query_string]
             title = ngettext("%(num)s ticket matching %(criteria)s",
                              "%(num)s tickets matching %(criteria)s", cnt,
                              criteria=query_string.replace('&', ', '))
