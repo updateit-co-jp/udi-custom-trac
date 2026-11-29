@@ -1159,15 +1159,24 @@ class Milestone(object):
         for listener in TicketSystem(self.env).milestone_change_listeners:
             listener.milestone_deleted(self)
 
+    def normalize_name(self, name):
+        """Normalize a milestone name and validate changes for use in URLs."""
+        name = simplify_whitespace(name)
+        if not name:
+            raise TracError(_("Invalid milestone name."))
+        if name != self._old['name'] and any(
+                part in ('', '.', '..') for part in name.split('/')):
+            raise TracError(_("Milestone names cannot contain empty, '.' or "
+                              "'..' path segments."))
+        return name
+
     def insert(self):
         """Insert a new milestone.
 
-        :raises TracError: if milestone name is empty.
+        :raises TracError: if milestone name is invalid.
         :raises ResourceExistsError: if milestone with name already exists.
         """
-        self.name = simplify_whitespace(self.name)
-        if not self.name:
-            raise TracError(_("Invalid milestone name."))
+        self.name = self.normalize_name(self.name)
 
         self.env.log.debug("Creating new milestone '%s'", self.name)
         with self.env.db_transaction as db:
@@ -1190,12 +1199,10 @@ class Milestone(object):
         """Update the milestone.
 
         :raises TracError: if milestone does not exist or milestone name
-            is empty.
+            is invalid.
         :raises ResourceExistsError: if renamed milestone already exists.
         """
-        self.name = simplify_whitespace(self.name)
-        if not self.name:
-            raise TracError(_("Invalid milestone name."))
+        self.name = self.normalize_name(self.name)
 
         old = self._old.copy()
         with self.env.db_transaction as db:

@@ -1230,6 +1230,32 @@ class MilestoneTestCase(unittest.TestCase):
         milestone = Milestone(self.env)
         self.assertRaises(TracError, milestone.insert)
 
+    def test_create_or_rename_milestone_with_unusable_url(self):
+        milestone = Milestone(self.env)
+        milestone.name = 'Release/準備'
+        milestone.insert()
+        for name in ('/leading', 'trailing/', 'double//slash',
+                     'dot/./segment', 'dotdot/../segment', '.', '..'):
+            with self.subTest(name=name):
+                new_milestone = Milestone(self.env)
+                new_milestone.name = name
+                with self.assertRaises(TracError):
+                    new_milestone.insert()
+                milestone.name = name
+                with self.assertRaises(TracError):
+                    milestone.update()
+        self.assertTrue(Milestone(self.env, 'Release/準備').exists)
+
+    def test_rename_legacy_milestone_with_unusable_url(self):
+        self.env.db_transaction("INSERT INTO milestone (name) VALUES (%s)",
+                                ('Old//Release',))
+        milestone = Milestone(self.env, 'Old//Release')
+        milestone.name = 'Old/Release'
+        milestone.update()
+        self.assertTrue(Milestone(self.env, 'Old/Release').exists)
+        with self.assertRaises(ResourceNotFound):
+            Milestone(self.env, 'Old//Release')
+
     def test_delete_milestone(self):
         self.env.db_transaction("INSERT INTO milestone (name) VALUES ('Test')")
         tkt1 = self._insert_ticket(status='new', summary='Foo',

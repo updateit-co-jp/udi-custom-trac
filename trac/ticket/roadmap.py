@@ -832,17 +832,20 @@ class MilestoneModule(Component):
         #        (#4130) and should behave like a WikiPage does in
         #        this respect.
         new_name = req.args.get('name')
-        try:
-            new_milestone = Milestone(self.env, new_name)
-        except ResourceNotFound:
-            milestone.name = new_name
+        if not new_name:
+            warn(_("You must provide a name for the milestone."))
         else:
-            if new_milestone.name != milestone.name:
-                if new_milestone.name:
+            try:
+                new_name = milestone.normalize_name(new_name)
+                new_milestone = Milestone(self.env, new_name)
+            except ResourceNotFound:
+                milestone.name = new_name
+            except TracError as e:
+                warn(e.message)
+            else:
+                if new_milestone.name != milestone.name:
                     warn(_('Milestone "%(name)s" already exists, please '
                            'choose another name.', name=new_milestone.name))
-                else:
-                    warn(_("You must provide a name for the milestone."))
 
         if warnings:
             return False
