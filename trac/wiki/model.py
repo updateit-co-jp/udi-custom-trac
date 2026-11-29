@@ -249,14 +249,21 @@ class WikiPage(object):
             if hasattr(listener, 'wiki_page_comment_modified'):
                 listener.wiki_page_comment_modified(self, old_comment)
 
-    def get_history(self):
-        """Retrieve the edit history of a wiki page.
+    def get_history(self, limit=None, offset=0):
+        """Retrieve the edit history of a wiki page, newest version first.
 
+        :param limit: maximum number of revisions to retrieve, or None.
+        :param offset: number of revisions to skip, when a limit is supplied.
         :return: a tuple containing the `version`, `datetime`, `author`
                  and `comment`.
         """
-        for version, ts, author, comment in self.env.db_query("""
+        sql = """
                 SELECT version, time, author, comment FROM wiki
                 WHERE name=%s AND version<=%s ORDER BY version DESC
-                """, (self.name, self.version)):
+                """
+        args = (self.name, self.version)
+        if limit is not None:
+            sql += " LIMIT %s OFFSET %s"
+            args += (limit, offset)
+        for version, ts, author, comment in self.env.db_query(sql, args):
             yield version, from_utimestamp(ts), author, comment
