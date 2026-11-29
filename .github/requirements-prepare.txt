@@ -1,1 +1,2 @@
-setuptools<81
+setuptools
+packaging>=24.2

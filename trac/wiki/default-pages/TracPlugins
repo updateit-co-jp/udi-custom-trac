@@ -158,7 +158,7 @@ This disables the whole panel, so the first function will no longer be available
 
 == Setting up the plugin cache
 
-Some plugins installed as eggs will need to be extracted by the Python egg's runtime (`pkg_resources`), so that their contents are actual files on the file system. The directory to which they are extracted defaults to `.python-eggs` in the home directory of the current user, which may or may not be a problem. You can, however, override the default location using the `PYTHON_EGG_CACHE` environment variable.
+Trac can discover eggs without `pkg_resources`. Plugins that use `pkg_resources` to extract files or depend on other features of the legacy egg runtime need a Setuptools version that supplies it, or must be updated and installed as wheels. The directory to which they are extracted defaults to `.python-eggs` in the home directory of the current user, which may or may not be a problem. You can, however, override the default location using the `PYTHON_EGG_CACHE` environment variable.
 
 To do this from the Apache configuration, use the `SetEnv` directive:
 {{{#!apache
