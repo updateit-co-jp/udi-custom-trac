@@ -14,6 +14,8 @@
 #
 # Author: Jonas Borgström <jonas@edgewall.com>
 
+from heapq import nlargest
+
 import pkg_resources
 import re
 
@@ -107,7 +109,7 @@ class SearchModule(Component):
             terms = self._parse_query(req, query)
             if terms:
                 results = self._do_search(req, terms, filters)
-                if results:
+                if results.num_items:
                     data.update(self._prepare_results(req, filters, results))
             if noquickjump and filters:
                 req.session['search.filters'] = ','.join(filters)
@@ -230,20 +232,27 @@ class SearchModule(Component):
                            num=self.min_query_length))
 
     def _do_search(self, req, terms, filters):
-        results = []
-        for source in self.search_sources:
-            results.extend(source.get_search_results(req, terms, filters)
-                           or [])
-        return sorted(results, key=lambda x: x[2], reverse=True)
+        count = 0
 
-    def _prepare_results(self, req, filters, results):
+        def iter_results():
+            nonlocal count
+            for source in self.search_sources:
+                for result in source.get_search_results(req, terms, filters) \
+                        or ():
+                    count += 1
+                    yield result
+
+        size = self.RESULTS_PER_PAGE
         page = req.args.getint('page', 1, min=1)
-        try:
-            results = Paginator(results, page - 1, self.RESULTS_PER_PAGE)
-        except TracError:
+        results = nlargest(page * size, iter_results(), key=lambda r: r[2])
+        if count and (page - 1) * size >= count:
             add_warning(req, _("Page %(page)s is out of range.", page=page))
             page = 1
-            results = Paginator(results, page - 1, self.RESULTS_PER_PAGE)
+        start = (page - 1) * size
+        return Paginator(results[start:start + size], page - 1, size, count)
+
+    def _prepare_results(self, req, filters, results):
+        page = results.page + 1
 
         for idx, result in enumerate(results):
             results[idx] = {'href': result[0], 'title': result[1],
