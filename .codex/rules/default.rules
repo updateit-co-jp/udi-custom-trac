@@ -57,3 +57,22 @@ prefix_rule(
         ["mkdir", "-p", "./temp"],
     ],
 )
+
+prefix_rule(
+    pattern = ["uv"],
+    decision = "allow",
+    justification = "uv は無条件許可（プロジェクト設定）",
+    match = [
+        ["uv", "sync", "--no-install-project"],
+        ["uv", "run", "python", "-m", "unittest"],
+    ],
+)
+
+prefix_rule(
+    pattern = ["cat"],
+    decision = "allow",
+    justification = "cat は EOF の heredoc 入力に使用（プロジェクト設定）",
+    match = [
+        ["cat"],
+    ],
+)
