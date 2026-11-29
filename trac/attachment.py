@@ -515,12 +515,14 @@ class AttachmentModule(Component):
                                              mtime=attachment.date,
                                              comment=attachment.description)
                     try:
-                        with attachment.open() as fd:
-                            zipfile.writestr(zipinfo, fd.read())
+                        fd = attachment.open()
                     except ResourceNotFound:
-                        pass  # skip missing files
-                    else:
-                        pos = write_partial(fileobj, pos)
+                        continue
+                    with fd:
+                        zipinfo.file_size = os.fstat(fd.fileno()).st_size
+                        with zipfile.open(zipinfo, 'w') as entry:
+                            shutil.copyfileobj(fd, entry)
+                    pos = write_partial(fileobj, pos)
             write_partial(fileobj, pos)
         raise RequestDone
 
