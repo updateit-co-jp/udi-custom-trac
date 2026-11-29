@@ -466,7 +466,7 @@ class SessionAdmin(Component):
         # Use sort() instead of "ORDER BY s.sid, s.authenticated" in order to
         # avoid filesort caused by indexing only a prefix of column values on
         # MySQL.
-        rows = self.env.db_query("""
+        sql = """
             SELECT s.sid, s.authenticated, s.last_visit, n.value, e.value,
                    h.value
             FROM session AS s
@@ -479,9 +479,30 @@ class SessionAdmin(Component):
               LEFT JOIN session_attribute AS h
                 ON (h.sid=s.sid AND h.authenticated=s.authenticated
                     AND h.name='default_handler')
-            """)
-        rows.sort(key=lambda u: (u[0], u[1]))
-        for sid, authenticated, last_visit, name, email, handler in rows:
+            """
+        with self.env.db_query as db:
+            if all_anon and all_auth:
+                rows = db(sql)
+            else:
+                rows = []
+                for authenticated, include_all in ((0, all_anon),
+                                                   (1, all_auth)):
+                    where = " WHERE s.authenticated=%s"
+                    if include_all:
+                        rows.extend(db(sql + where, (authenticated,)))
+                        continue
+                    selected = sorted(sid for sid, auth in sids
+                                      if auth == authenticated)
+                    for start in range(0, len(selected), 500):
+                        batch = selected[start:start + 500]
+                        holders = ','.join(['%s'] * len(batch))
+                        rows.extend(db(sql + where + " AND s.sid IN (%s)"
+                                       % holders, [authenticated] + batch))
+
+        unique_rows = {(row[0], row[1]): row for row in rows}
+        for key in sorted(unique_rows):
+            sid, authenticated, last_visit, name, email, handler = unique_rows[key]
+            # Some DB collations compare SIDs case-insensitively.
             if all_anon and not authenticated or all_auth and authenticated \
                     or (sid, authenticated) in sids:
                 yield (sid, authenticated,
