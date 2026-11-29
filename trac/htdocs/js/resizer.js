@@ -1,31 +1,51 @@
 // Allow resizing <textarea> elements through a drag bar
 
-jQuery(function($) {
-  $('textarea.trac-resizable').each(function() {
-    var textarea = $(this);
-    var offset = null;
+(function() {
+  function ready(fn) {
+    if (document.readyState !== 'loading')
+      fn();
+    else
+      document.addEventListener('DOMContentLoaded', fn);
+  }
 
-    function beginDrag(e) {
-      offset = textarea.height() - e.pageY;
-      textarea.blur();
-      $(document).mousemove(dragging).mouseup(endDrag);
-      return false;
-    }
+  ready(function() {
+    var textareas = document.querySelectorAll('textarea.trac-resizable');
+    Array.prototype.forEach.call(textareas, function(textarea) {
+      var offset = null;
 
-    function dragging(e) {
-      textarea.height(Math.max(32, offset + e.pageY) + 'px');
-      return false;
-    }
+      function dragging(e) {
+        textarea.style.height = Math.max(32, offset + e.pageY) + 'px';
+        e.preventDefault();
+      }
 
-    function endDrag(e) {
-      textarea.focus();
-      $(document).off('mousemove', dragging).off('mouseup', endDrag);
-    }
+      function endDrag() {
+        textarea.focus();
+        document.removeEventListener('mousemove', dragging);
+        document.removeEventListener('mouseup', endDrag);
+      }
 
-    var grip = $('<div class="trac-grip"></div>').mousedown(beginDrag)[0];
-    textarea.wrap('<div class="trac-resizable"><div></div></div>')
-            .parent().append(grip);
-    grip.style.marginLeft = (this.offsetLeft - grip.offsetLeft) + 'px';
-    grip.style.marginRight = (grip.offsetWidth - this.offsetWidth) +'px';
+      function beginDrag(e) {
+        offset = textarea.offsetHeight - e.pageY;
+        textarea.blur();
+        document.addEventListener('mousemove', dragging);
+        document.addEventListener('mouseup', endDrag);
+        e.preventDefault();
+      }
+
+      var grip = document.createElement('div');
+      grip.className = 'trac-grip';
+      grip.addEventListener('mousedown', beginDrag);
+
+      var wrapper = document.createElement('div');
+      wrapper.className = 'trac-resizable';
+      var inner = document.createElement('div');
+      wrapper.appendChild(inner);
+      textarea.parentNode.insertBefore(wrapper, textarea);
+      inner.appendChild(textarea);
+      inner.appendChild(grip);
+
+      grip.style.marginLeft = (textarea.offsetLeft - grip.offsetLeft) + 'px';
+      grip.style.marginRight = (grip.offsetWidth - textarea.offsetWidth) + 'px';
+    });
   });
-});
+})();
