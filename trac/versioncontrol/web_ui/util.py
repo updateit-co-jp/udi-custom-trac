@@ -16,6 +16,7 @@
 # Author: Jonas Borgström <jonas@edgewall.com>
 #         Christian Boos <cboos@edgewall.org>
 
+from shutil import copyfileobj
 from tempfile import TemporaryFile
 from zipfile import ZipFile, ZIP_DEFLATED
 
@@ -234,24 +235,33 @@ def render_zip(req, filename, repos, root_node, iter_nodes):
                 assert path.startswith(root_path)
                 path = root_name + path[root_len:]
                 kwargs = {'mtime': node.last_modified}
-                data = None
                 if node.isfile:
+                    props = node.get_properties()
+                    if 'svn:executable' in props:
+                        kwargs['executable'] = True
                     with content_closing(
                             node.get_processed_content(eol_hint='CRLF')) \
                             as content:
-                        data = content.read()
-                    props = node.get_properties()
-                    # Subversion specific
-                    if 'svn:special' in props and data.startswith(b'link '):
-                        data = data[5:]
-                        kwargs['symlink'] = True
-                    if 'svn:executable' in props:
-                        kwargs['executable'] = True
+                        if 'svn:special' in props:
+                            # A Subversion link stores its target as text.
+                            data = content.read()
+                            if data.startswith(b'link '):
+                                data = data[5:]
+                                kwargs['symlink'] = True
+                            zipfile.writestr(create_zipinfo(path, **kwargs),
+                                             data)
+                        else:
+                            zipinfo = create_zipinfo(path, **kwargs)
+                            # The processed length is unknown, for example
+                            # with Subversion keyword or EOL replacement.
+                            with zipfile.open(zipinfo, 'w',
+                                              force_zip64=True) as entry:
+                                copyfileobj(content, entry)
                 elif node.isdir and path:
-                    kwargs['dir'] = True
-                    data = ''
-                if data is not None:
-                    zipfile.writestr(create_zipinfo(path, **kwargs), data)
-                    pos = write_partial(fileobj, pos)
+                    zipfile.writestr(create_zipinfo(path, dir=True, **kwargs),
+                                     b'')
+                else:
+                    continue
+                pos = write_partial(fileobj, pos)
         write_partial(fileobj, pos)
     raise RequestDone
