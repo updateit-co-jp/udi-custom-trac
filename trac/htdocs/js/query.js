@@ -200,9 +200,10 @@
                                          propertyName + "_" + option);
             if (i == 0)
               focusElement = control;
-            td.append(control).append(" ")
-              .append(createLabel(option ? option : "none",
-                                  propertyName + "_" + option)).append(" ");
+            td.append($('<span class="trac-filter-option">')
+              .append(control).append(" ")
+              .append(createLabel(option || _("none"),
+                                  propertyName + "_" + option))).append(" ");
           }
         } else if (property.type == "checkbox") {
           focusElement = createRadio(propertyName, "1", propertyName + "_on");
