@@ -221,7 +221,7 @@ class DefaultPermissionStore(Component):
         The permissions are returned as a list of (subject, action)
         formatted tuples.
         """
-        return self._all_permissions
+        return self._all_permissions[0]
 
     def grant_permission(self, username, action):
         """Grants a user the permission to perform the specified action."""
@@ -229,7 +229,7 @@ class DefaultPermissionStore(Component):
                                 (username, action))
         self.log.info("Granted permission for %s to %s", action, username)
 
-        del self._permission_data
+        del self._all_permissions
 
     def revoke_permission(self, username, action):
         """Revokes a users' permission to perform the specified action."""
@@ -238,14 +238,11 @@ class DefaultPermissionStore(Component):
                 (username, action))
         self.log.info("Revoked permission for %s to %s", action, username)
 
-        del self._permission_data
-
-    @property
-    def _all_permissions(self):
-        return self._permission_data[0]
+        del self._all_permissions
 
     @cached
-    def _permission_data(self):
+    def _all_permissions(self):
+        # Keep the cache generation key used before permission indexing.
         rows = sorted(self.env.db_query("""
                       SELECT username, action FROM permission
                       """))
@@ -260,7 +257,7 @@ class DefaultPermissionStore(Component):
         """
         actions = set()
         groups = set()
-        _all_permissions, permissions = self._permission_data
+        permissions = self._all_permissions[1]
         pending = list(subjects)
         while pending:
             subject = pending.pop()
