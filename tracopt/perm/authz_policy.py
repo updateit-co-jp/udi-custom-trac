@@ -135,14 +135,18 @@ class AuthzPolicy(Component):
 
     def __init__(self):
         self.authz = None
-        self.authz_mtime = None
         self.groups_by_user = {}
+        self._parsed_rules = None, self.groups_by_user, ()
+
+    @property
+    def authz_mtime(self):
+        return self._parsed_rules[0]
 
     # IPermissionPolicy methods
 
     def check_permission(self, action, username, resource, perm):
-        if not self.authz_mtime or \
-                os.path.getmtime(self.authz_file) != self.authz_mtime:
+        authz_mtime = self.authz_mtime
+        if not authz_mtime or os.path.getmtime(self.authz_file) != authz_mtime:
             self.parse_authz()
         resource_key = self.normalise_resource(resource)
         self.log.debug('Checking %s on %s', action, resource_key)
@@ -180,44 +184,52 @@ class AuthzPolicy(Component):
                            exception_to_unicode(e))
             raise ConfigurationError()
 
-        self.authz = UnicodeConfigParser(ignorecase_option=False)
+        authz = UnicodeConfigParser(ignorecase_option=False)
         try:
-            self.authz.read(self.authz_file)
+            authz.read(self.authz_file)
         except configparser.ParsingError as e:
             self.log.error("Error parsing authz permission policy file: %s",
                            exception_to_unicode(e))
             raise ConfigurationError()
         groups = {}
-        if self.authz.has_section('groups'):
-            for group, users in self.authz.items('groups'):
+        if authz.has_section('groups'):
+            for group, users in authz.items('groups'):
                 groups[group] = to_list(users)
 
-        self.groups_by_user = {}
+        groups_by_user = {}
 
         def add_items(group, items):
             for item in items:
                 if item.startswith('@'):
                     add_items(group, groups[item[1:]])
                 else:
-                    self.groups_by_user.setdefault(item, set()).add(group)
+                    groups_by_user.setdefault(item, set()).add(group)
 
         for group, users in groups.items():
             add_items('@' + group, users)
 
         all_actions = set(PermissionSystem(self.env).get_actions())
         authz_basename = os.path.basename(self.authz_file)
-        for section in self.authz.sections():
+        rules = []
+        for section in authz.sections():
             if section == 'groups':
                 continue
-            for user, actions in self.authz.items(section):
-                for action in to_list(actions):
+            resource_glob = section if '@' in section else section + '@*'
+            entries = []
+            for user, raw_actions in authz.items(section):
+                actions = tuple(to_list(raw_actions))
+                entries.append((user, actions))
+                for action in actions:
                     if action.startswith('!'):
                         action = action[1:]
                     if action not in all_actions:
                         self.log.warning("The action %s in the [%s] section "
                                          "of %s is not a valid action.",
                                          action, section, authz_basename)
-        self.authz_mtime = authz_mtime
+            rules.append((resource_glob, tuple(entries)))
+        self.authz = authz
+        self.groups_by_user = groups_by_user
+        self._parsed_rules = authz_mtime, groups_by_user, tuple(rules)
 
     def normalise_resource(self, resource):
         def to_descriptor(resource):
@@ -252,21 +264,13 @@ class AuthzPolicy(Component):
             valid_users = ['*', 'authenticated', 'anonymous', username]
         else:
             valid_users = ['*', 'anonymous']
-        for resource_section in [a for a in self.authz.sections()
-                                   if a != 'groups']:
-            resource_glob = resource_section
-            if '@' not in resource_glob:
-                resource_glob += '@*'
-
+        _, groups_by_user, rules = self._parsed_rules
+        groups = groups_by_user.get(username, ())
+        for resource_glob, entries in rules:
             if fnmatchcase(resource_key, resource_glob):
-                for who, permissions in self.authz.items(resource_section):
-                    permissions = to_list(permissions)
-                    if who in valid_users or \
-                            who in self.groups_by_user.get(username, []):
+                for user, permissions in entries:
+                    if user in valid_users or user in groups:
                         self.log.debug("%s matched section %s for user %s",
                                        resource_key, resource_glob, username)
-                        if isinstance(permissions, str):
-                            return [permissions]
-                        else:
-                            return permissions
+                        return list(permissions)
         return None
