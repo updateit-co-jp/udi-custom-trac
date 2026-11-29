@@ -23,7 +23,7 @@ import csv
 import io
 import re
 
-from trac.config import Option, IntOption
+from trac.config import BoolOption, IntOption, Option
 from trac.core import *
 from trac.db import get_column_names
 from trac.mimeview.api import IContentConverter, Mimeview
@@ -881,6 +881,14 @@ class QueryModule(Component):
         by default. Set to `0` to specify no limit.
         """)
 
+    sqlite_cache_results = BoolOption('query', 'sqlite_cache_results', False,
+        """Reuse small SQLite ticket query pages while the database remains
+        unchanged. This applies to the interactive query view.
+
+        Enable only if any installed SQLite extensions preserve deterministic
+        query results.
+        """)
+
     # IContentConverter methods
 
     def get_supported_conversions(self):
@@ -1089,6 +1097,27 @@ class QueryModule(Component):
 
         return clauses
 
+    def _execute_html_query(self, req, query, cached_ids=None):
+        if self.sqlite_cache_results and 0 < query.max <= 100:
+            with self.env.db_query as db:
+                cached_query = getattr(db, 'cached_ticket_query', None)
+                if cached_query is not None:
+                    sql, args = query.get_sql(req, cached_ids)
+                    if len(sql) + sum(len(str(arg)) for arg in args) <= 8192:
+                        key = (req.authname, req.href(), sql, tuple(args),
+                               query.max, query.offset,
+                               tuple((field['name'], field['type'])
+                                     for field in query.fields))
+
+                        def load():
+                            tickets = query.execute(req, cached_ids=cached_ids)
+                            return query.num_items, query.has_more_pages, tickets
+
+                        query.num_items, query.has_more_pages, tickets = \
+                            cached_query(key, load)
+                        return tickets
+        return query.execute(req, cached_ids=cached_ids)
+
     def display_html(self, req, query):
         # The most recent query is stored in the user session;
         orig_list = None
@@ -1099,7 +1128,7 @@ class QueryModule(Component):
         try:
             if query_constraints != req.session.get('query_constraints') \
                     or query_time < orig_time - timedelta(hours=1):
-                tickets = query.execute(req)
+                tickets = self._execute_html_query(req, query)
                 # New or outdated query, (re-)initialize session vars
                 req.session['query_constraints'] = query_constraints
                 req.session['query_tickets'] = ' '.join(str(t['id'])
@@ -1107,7 +1136,7 @@ class QueryModule(Component):
             else:
                 orig_list = [int(id) for id
                              in req.session.get('query_tickets', '').split()]
-                tickets = query.execute(req, cached_ids=orig_list)
+                tickets = self._execute_html_query(req, query, orig_list)
                 orig_time = query_time
         except QueryValueError as e:
             tickets = []

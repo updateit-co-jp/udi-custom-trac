@@ -289,7 +289,8 @@ class SQLiteConnector(Component):
 class SQLiteConnection(ConnectionBase, ConnectionWrapper):
     """Connection wrapper for SQLite."""
 
-    __slots__ = ['_active_cursors', '_eager']
+    __slots__ = ['_active_cursors', '_eager', '_query_cache',
+                 '_query_cache_version']
 
     poolable = sqlite_version >= (3, 3, 8)
 
@@ -310,6 +311,8 @@ class SQLiteConnection(ConnectionBase, ConnectionWrapper):
                     path=tag.code(path)))
 
         self._active_cursors = weakref.WeakKeyDictionary()
+        self._query_cache = {}
+        self._query_cache_version = None
         timeout = int(params.get('timeout', 10.0))
         self._eager = params.get('cursor', 'eager') == 'eager'
         # eager is default, can be turned off by specifying ?cursor=
@@ -336,6 +339,42 @@ class SQLiteConnection(ConnectionBase, ConnectionWrapper):
         self._active_cursors[cursor] = True
         cursor.cnx = self
         return IterableCursor(cursor, self.log)
+
+    def _ticket_query_version(self):
+        if self.cnx.in_transaction:
+            return None
+        with closing(self.cnx.execute('PRAGMA main.data_version')) as cursor:
+            data_version = cursor.fetchone()
+        if data_version is None:
+            return None
+        with closing(self.cnx.execute('PRAGMA main.schema_version')) as cursor:
+            schema_version, = cursor.fetchone()
+        return data_version[0], schema_version, self.cnx.total_changes
+
+    def cached_ticket_query(self, key, load):
+        """Reuse a bounded ticket query on this SQLite connection."""
+        version = self._ticket_query_version()
+        cache = self._query_cache
+        if version != self._query_cache_version:
+            cache.clear()
+            self._query_cache_version = version
+        if version is None:
+            return load()
+
+        if key in cache:
+            count, has_more_pages, rows = cache.pop(key)
+            cache[key] = count, has_more_pages, rows
+            return count, has_more_pages, [row.copy() for row in rows]
+
+        count, has_more_pages, rows = load()
+        # Cap values as well as the number of pages retained by a connection.
+        size = sum(len(value) * 4 for row in rows for value in row.values()
+                   if isinstance(value, (str, bytes)))
+        if size <= 256 * 1024 and self._ticket_query_version() == version:
+            if len(cache) == 8:
+                del cache[next(iter(cache))]
+            cache[key] = count, has_more_pages, [row.copy() for row in rows]
+        return count, has_more_pages, rows
 
     def rollback(self):
         for cursor in self._active_cursors:
