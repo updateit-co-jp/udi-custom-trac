@@ -83,6 +83,7 @@ class Environment(Component, ComponentManager):
 
     system_info_providers = ExtensionPoint(ISystemInfoProvider)
     setup_participants = ExtensionPoint(IEnvironmentSetupParticipant)
+    _install_default_data = True
 
     components_section = ConfigSection('components',
         """Enable or disable components provided by Trac and plugins.
@@ -251,7 +252,8 @@ class Environment(Component, ComponentManager):
         :param options: A list of `(section, name, value)` tuples that
                         define configuration options
         :param default_data: if `True` (the default), the environment is
-                             populated with default data when created.
+                             populated with default data and Wiki pages
+                             when created.
         """
         ComponentManager.__init__(self)
 
@@ -261,8 +263,12 @@ class Environment(Component, ComponentManager):
 
         if create:
             self.create(options, default_data)
-            for setup_participant in self.setup_participants:
-                setup_participant.environment_created()
+            self._install_default_data = default_data
+            try:
+                for setup_participant in self.setup_participants:
+                    setup_participant.environment_created()
+            finally:
+                del self._install_default_data
         else:
             self.verify()
             self.setup_config()

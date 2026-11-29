@@ -27,7 +27,7 @@ from trac.admin.test import TracAdminTestCaseBase
 from trac.api import IEnvironmentSetupParticipant, ISystemInfoProvider
 from trac.attachment import Attachment
 from trac.config import ConfigurationError, Option
-from trac.core import Component, TracError, implements
+from trac.core import Component, ComponentMeta, TracError, implements
 from trac.db.api import DatabaseManager, get_column_names
 from trac.env import Environment, EnvironmentAdmin, open_environment
 from trac.test import EnvironmentStub, get_dburi, makeSuite, mkdtemp, rmtree
@@ -60,6 +60,26 @@ class EnvironmentWithoutDataTestCase(unittest.TestCase):
             for table, columns, default_data in db_default.get_data(db):
                 table_data = db("SELECT * FROM %s" % db.quote(table))
                 self.assertEqual([], table_data)
+
+    def test_environment_created_hook_without_default_data(self):
+        calls = []
+
+        class SetupParticipant(Component):
+            implements(IEnvironmentSetupParticipant)
+
+            def environment_created(self):
+                calls.append(self.env.path)
+
+        self.addCleanup(ComponentMeta.deregister, SetupParticipant)
+        path = os.path.join(self.env_path, 'with-setup')
+        options = [('components', __name__ + '.SetupParticipant', 'enabled')]
+        env = Environment(path, create=True, options=options,
+                          default_data=False)
+        try:
+            self.assertEqual([env.path], calls)
+            self.assertEqual([], env.db_query("SELECT name FROM wiki"))
+        finally:
+            env.shutdown()
 
     def test_create_nonexistent_parent_directory(self):
         """TracError raised creating Environment at non-existent path."""
@@ -949,6 +969,8 @@ class TracAdminInitenvTestCase(TracAdminTestCaseBase):
             'env_path': self.env_path,
             'tracini_path': tracini_path
         })
+        self.assertEqual([('WikiStart',)], self.admin.env.db_query(
+            "SELECT DISTINCT name FROM wiki WHERE name='WikiStart'"))
 
         rv, output = self.execute('component list')
         self.assertEqual(0, rv, output)
@@ -982,6 +1004,7 @@ class TracAdminInitenvTestCase(TracAdminTestCaseBase):
             'env_path': self.env_path,
             'tracini_path': tracini_path
         })
+        self.assertEqual([], self.admin.env.db_query("SELECT name FROM wiki"))
 
         rv, output = self.execute('component list')
         self.assertEqual(0, rv, output)

@@ -172,6 +172,8 @@ $ trac-admin /path/to/myproject initenv
 
 Using the default database connection string will always work as long as you have SQLite installed. For the other [trac:DatabaseBackend database backends] you should plan ahead and already have a database ready to use at this point.
 
+Use `initenv --no-default-data` to create the schema and run setup hooks without loading Trac's sample data or bundled Wiki pages. You can install the bundled documentation later with `trac-admin /path/to/myproject wiki upgrade`.
+
 Also note that the values you specify here can be changed later using TracAdmin or directly editing the [TracIni conf/trac.ini] configuration file.
 
 Finally, make sure the user account under which the web front-end runs will have '''write permissions''' to the environment directory and all the files inside. This will be the case if you run `trac-admin ... initenv` as this user. If not, you should set the correct user afterwards. For example on Linux, with the web server running as user `apache` and group `apache`, enter:
