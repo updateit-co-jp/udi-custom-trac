@@ -512,7 +512,6 @@ class CachedChangeset(Changeset):
                 self.env.db_query("""
                 SELECT path, node_type, change_type, base_path, base_rev
                 FROM node_change WHERE repos=%s AND rev=%s
-                ORDER BY path
                 """, (self.repos.id, self.repos.db_rev(self.rev)))):
             kind = _kindmap[kind]
             change = _actionmap[change]
