@@ -1065,7 +1065,12 @@ class QueryModule(Component):
                     if mode:
                         vals = [mode + x for x in vals]
                     if fields[field]['type'] == 'time':
-                        ends = req.args.getlist(k + '_end')
+                        end_key = 'end:' + k
+                        # Accept old form URLs when the name is unambiguous.
+                        if end_key not in req.args and \
+                                field + '_end' not in fields:
+                            end_key = k + '_end'
+                        ends = req.args.getlist(end_key)
                         if ends:
                             vals = [start + '..' + end
                                     for (start, end) in zip(vals, ends)]
