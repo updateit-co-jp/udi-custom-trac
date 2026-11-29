@@ -596,18 +596,46 @@ class WikiModule(Component):
         return 'wiki_edit_comment.html', data
 
     def _render_history(self, req, page):
-        """Extract the complete history for a given page.
-
-        This information is used to present a changelog/history for a given
-        page.
-        """
+        """Display the history of a wiki page."""
         if not page.exists:
             raise TracError(_("Page %(name)s does not exist", name=page.name))
 
         data = self._page_data(req, page, 'history')
 
+        page_size = req.args.as_int('max', 100, min=0, max=1000)
+        history_page = req.args.as_int('page', 1, min=1)
+        if page_size:
+            def get_page(number):
+                return list(page.get_history(
+                    page_size + 1, (number - 1) * page_size))
+
+            items = []
+            if (history_page - 1) * page_size < page.version:
+                items = get_page(history_page)
+            if not items and history_page > 1:
+                add_warning(req, _("Page %(page)s is out of range.",
+                                   page=history_page))
+                history_page = 1
+                items = get_page(history_page)
+
+            def history_href(number):
+                return req.href.wiki(page.name, action='history',
+                                     version=page.version, page=number,
+                                     max=page_size)
+
+            if history_page > 1:
+                add_link(req, 'prev', history_href(history_page - 1),
+                         _('Previous Page'))
+            if len(items) > page_size:
+                add_link(req, 'next', history_href(history_page + 1),
+                         _('Next Page'))
+            prevnext_nav(req, _('Previous Page'), _('Next Page'))
+            revisions = items[:page_size]
+        else:
+            revisions = page.get_history()
+
         history = []
-        for version, date, author, comment in page.get_history():
+        for version, date, author, comment in revisions:
             history.append({
                 'version': version,
                 'date': date,
