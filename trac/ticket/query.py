@@ -270,6 +270,11 @@ class Query(object):
         return self._count(sql, args)
 
     def _count(self, sql, args):
+        # get_sql appends the result ordering on a separate line. It
+        # cannot change the number of rows in the query.
+        unordered_sql, separator, _order_by = sql.rpartition("\nORDER BY ")
+        if separator:
+            sql = unordered_sql
         cnt = self.env.db_query("SELECT COUNT(*) FROM (%s) AS x"
                                 % sql, args)[0][0]
         # "AS x" is needed for MySQL ("Subqueries in the FROM Clause")
@@ -284,10 +289,9 @@ class Query(object):
 
         self.num_items = 0
         sql, args = self.get_sql(req, cached_ids, authname)
-        self.num_items = self._count(sql, args)
-
-        if self.num_items <= self.max:
-            self.has_more_pages = False
+        if self.max:
+            self.num_items = self._count(sql, args)
+            self.has_more_pages = self.num_items > self.max
 
         if self.has_more_pages:
             max = self.max
@@ -323,7 +327,10 @@ class Query(object):
                         val = ''
                     result[name] = val
                 results.append(result)
-            return results
+
+        if not self.max:
+            self.num_items = len(results)
+        return results
 
     def get_href(self, href, id=None, order=None, desc=None, format=None,
                  max=None, page=None):
@@ -779,7 +786,6 @@ class Query(object):
         field_names = sorted(fields, key=by_label)
 
         groups = {}
-        groupsequence = []
         for ticket in tickets:
             if orig_list and orig_time:
                 # Mark tickets added or changed since the query was first
@@ -791,9 +797,7 @@ class Query(object):
             if self.group:
                 group_key = ticket[self.group]
                 groups.setdefault(group_key, []).append(ticket)
-                if not groupsequence or group_key not in groupsequence:
-                    groupsequence.append(group_key)
-        groupsequence = [(value, groups[value]) for value in groupsequence]
+        groupsequence = list(groups.items())
 
         # detect whether the last group continues on the next page,
         # by checking if the extra (max+1)th ticket is in the last group
