@@ -1343,6 +1343,34 @@ ORDER BY COALESCE(t.id,0)=0,t.id""".format(**quoted))
                          data['query'].constraints)
         self.assertEqual(orig_args, req.args)
 
+    def test_time_range_end_and_custom_end_field(self):
+        self.env.config.set('ticket-custom', 'time_end', 'text')
+        self.env.config.set('ticket-custom', 'changetime_end', 'text')
+        mod = QueryModule(self.env)
+        for field in ('time', 'changetime'):
+            custom = field + '_end'
+            start, end = '2018-09-11Z', '2018-09-13Z'
+            range_args = {'0_' + field: start, 'end:0_' + field: end}
+            custom_args = {'0_' + custom: 'flag'}
+            expected_range = {field: [start + '..' + end]}
+            expected_custom = {custom: ['flag']}
+            cases = ((range_args, expected_range),
+                     (custom_args, expected_custom),
+                     (range_args | custom_args, expected_range | expected_custom),
+                     ({field: start + '..' + end, custom: 'flag'},
+                      expected_range | expected_custom))
+            for args, expected in cases:
+                with self.subTest(args=args):
+                    req = MockRequest(self.env, path_info='/query', args=args)
+                    self.assertEqual([expected], mod._get_constraints(req))
+
+    def test_legacy_time_range_end_without_custom_field(self):
+        req = MockRequest(self.env, path_info='/query',
+                          args={'0_time': '2018-09-11Z',
+                                '0_time_end': '2018-09-13Z'})
+        self.assertEqual([{'time': ['2018-09-11Z..2018-09-13Z']}],
+                         QueryModule(self.env)._get_constraints(req))
+
     def test_checkbox_field(self):
         self.env.config.set('ticket-custom', 'blah', 'checkbox')
         with self.env.db_transaction as db:
