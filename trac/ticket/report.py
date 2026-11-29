@@ -722,36 +722,36 @@ class ReportModule(Component):
                     return e, count_sql
                 num_items = cursor.fetchone()[0]
 
-                # The column names are obtained
-                colnames_sql = 'SELECT * FROM (\n%s\n) AS tab LIMIT 1' \
-                               % base_sql
-                self.log.debug("Report {%d} SQL (col names): %s",
-                               id, colnames_sql)
-                try:
-                    cursor.execute(colnames_sql, args)
-                except Exception as e:
-                    self.log.warning('Exception caught while executing '
-                                     'Report {%d}: args %r%s',
-                                     id, colnames_sql, args,
-                                     exception_to_unicode(e, traceback=True))
-                    return e, colnames_sql
-                cols = get_column_names(cursor)
-
-                # The ORDER BY columns are inserted
                 sort_col = req.args.get('sort', '')
                 asc = req.args.getint('asc', 0, min=0, max=1)
-                self.log.debug("%r %s (%s)", cols, sort_col,
-                               '^' if asc else 'v')
+                cols = []
+                if sort_col:
+                    # Only an explicit sort needs column names before the
+                    # final statement is executed.
+                    colnames_sql = ('SELECT * FROM (\n%s\n) AS tab LIMIT 1'
+                                    % base_sql)
+                    self.log.debug("Report {%d} SQL (col names): %s",
+                                   id, colnames_sql)
+                    try:
+                        cursor.execute(colnames_sql, args)
+                    except Exception as e:
+                        self.log.warning('Exception caught while executing '
+                                         'Report {%d}: args %r%s',
+                                         id, colnames_sql, args,
+                                         exception_to_unicode(e, traceback=True))
+                        return e, colnames_sql
+                    cols = get_column_names(cursor)
+                    if sort_col not in cols:
+                        raise TracError(_('Query parameter "sort=%(sort_col)s" '
+                                          ' is invalid', sort_col=sort_col))
+                    self.log.debug("%r %s (%s)", cols, sort_col,
+                                   '^' if asc else 'v')
+                    sort_col = '%s %s' % (db.quote(sort_col),
+                                          'ASC' if asc else 'DESC')
                 order_cols = []
-                if sort_col and sort_col not in cols:
-                    raise TracError(_('Query parameter "sort=%(sort_col)s" '
-                                      ' is invalid', sort_col=sort_col))
                 skel = None
                 if '__group__' in cols:
                     order_cols.append('__group__')
-                if sort_col:
-                    sort_col = '%s %s' % (db.quote(sort_col),
-                                          'ASC' if asc else 'DESC')
 
                 if SORT_COLUMN in sql:
                     # Method 1: insert sort_col at specified position
