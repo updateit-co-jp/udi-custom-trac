@@ -758,6 +758,16 @@ class TicketModule(Component):
                               })
         add_stylesheet(req, 'common/css/ticket.css')
         add_script(req, 'common/js/threaded_comments.js')
+        # Drag-and-drop attachment upload, only for existing tickets and
+        # users who may attach
+        new_att = ticket.resource.child(AttachmentModule(self.env).realm)
+        if ticket.id is not None and 'ATTACHMENT_CREATE' in req.perm(new_att):
+            add_script(req, 'common/js/attachment_dnd.js')
+            add_script_data(req, {'attachment_dnd': {
+                'href': get_resource_url(self.env, new_att, req.href),
+                'max_size': AttachmentModule(self.env).max_size,
+                'token': req.form_token,
+            }})
         chrome = Chrome(self.env)
         chrome.add_wiki_toolbars(req)
         if not data['disable_submit']:

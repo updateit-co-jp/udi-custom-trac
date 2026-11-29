@@ -354,3 +354,25 @@ fieldset.radio legend {
 fieldset.radio label { padding-right: 1em }
 
 #content.ticket .trac-nav a { margin-left: 1em; }
+
+/* Drag-and-drop attachment upload (attachment_dnd.js) */
+#attachments.attachment-dnd-active {
+  outline: 2px dashed #5a8ec7;
+  outline-offset: 4px;
+  background-color: rgba(90, 142, 199, 0.08);
+}
+#attachments .attachment-dnd-hint {
+  margin: 0.5em 0;
+  color: #5a8ec7;
+  font-weight: bold;
+}
+#attachments .attachment-dnd-status {
+  margin: 0.5em 0;
+}
+#attachments .attachment-dnd-status progress {
+  width: 100%;
+}
+#attachments .attachment-dnd-status.error {
+  color: #c00;
+  white-space: pre-line;
+}

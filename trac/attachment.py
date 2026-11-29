@@ -21,6 +21,7 @@ from tempfile import TemporaryFile
 from zipfile import ZipFile, ZIP_DEFLATED
 import errno
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -30,7 +31,7 @@ from trac.admin import AdminCommandError, IAdminCommandProvider, PrefixList, \
 from trac.config import BoolOption, IntOption
 from trac.core import *
 from trac.mimeview import *
-from trac.perm import IPermissionPolicy
+from trac.perm import IPermissionPolicy, PermissionError
 from trac.resource import *
 from trac.search import search_to_sql, shorten_result
 from trac.util import content_disposition, create_zipinfo, file_or_std, \
@@ -214,7 +215,10 @@ class AttachmentModule(Component):
 
         if req.method == 'POST':
             if action == 'new':
-                data = self._do_save(req, attachment)
+                if req.is_xhr:
+                    self._do_save_xhr(req, attachment)  # always raises
+                else:
+                    data = self._do_save(req, attachment)
             elif action == 'delete':
                 self._do_delete(req, attachment)
             else:
@@ -387,7 +391,29 @@ class AttachmentModule(Component):
 
     # Internal methods
 
-    def _do_save(self, req, attachment):
+    def _do_save_xhr(self, req, attachment):
+        """Save an attachment posted by the drag-and-drop uploader and
+        answer with JSON. Always terminates the request.
+        """
+        try:
+            data = self._do_save(req, attachment, redirect=False)
+        except PermissionError as e:
+            self._send_json(req, 403, {'ok': False, 'message': str(e)})
+        except TracError as e:
+            self._send_json(req, 400, {'ok': False, 'message': str(e)})
+        if data is not None:  # attachment validation failed
+            self._send_json(req, 400, {
+                'ok': False,
+                'message': _("Invalid attachment %(filename)s",
+                             filename=attachment.filename)})
+        self._send_json(req, 200, {'ok': True,
+                                   'filename': attachment.filename})
+
+    def _send_json(self, req, status, data):
+        req.send(json.dumps(data).encode('utf-8'), 'application/json',
+                 status)
+
+    def _do_save(self, req, attachment, redirect=True):
         req.perm(attachment.resource).require('ATTACHMENT_CREATE')
         parent_resource = attachment.resource.parent
 
@@ -452,6 +478,8 @@ class AttachmentModule(Component):
                 pass  # don't worry if there's nothing to replace
         attachment.insert(filename, fileobj, filesize)
 
+        if not redirect:
+            return None
         req.redirect(get_resource_url(self.env, attachment.resource(id=None),
                                       req.href))
 
