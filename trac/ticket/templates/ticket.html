@@ -40,6 +40,18 @@
           $("#attachments").removeClass("collapsed");
           return true;
         });
+        $("#attachfile").on("submit", function() {
+          var comment = $("#comment").val();
+          var editor = $("#trac-comment-editor textarea")[0];
+          var previewedEdit = ${to_json(edited_comment is defined and
+                                         edited_comment is not none)|safe};
+          if ((comment && comment.trim()) ||
+              (editor && (previewedEdit ||
+                          editor.value !== editor.defaultValue))) {
+            return window.confirm(
+              _("Your unsaved comment will be lost. Continue to the attachment form?"));
+          }
+        });
         $("#modify").parent().toggleClass("collapsed");
         $(".trac-topnav a").click(function() {
           $("#modify").parent().removeClass("collapsed");
