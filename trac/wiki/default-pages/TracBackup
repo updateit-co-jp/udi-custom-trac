@@ -13,7 +13,9 @@ Create a backup of a live TracEnvironment by running:
 $ trac-admin /path/to/projenv hotcopy /path/to/backupdir
 }}}
 
-The database will be locked while hotcopy is running.
+Hotcopy holds a database transaction while copying the environment. Locking depends on the database backend.
+
+For MySQL or MariaDB databases containing only InnoDB tables, the SQL dump uses a consistent transaction and requires no table locks for dumping or restoring the data. Avoid schema changes during the dump. If you use custom tablespaces, create them separately on the destination before restoring. MySQL servers with GTID enabled may require additional privileges. If the backup does not need to preserve GTID information, set `set-gtid-purged=OFF` in the `[mysqldump]` section of the file specified by the `read_default_file` database connection parameter.
 
 The resulting backup directory is safe to handle using standard file-based backup tools like `tar` or `dump`/`restore`.
 

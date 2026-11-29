@@ -253,7 +253,8 @@ class MySQLConnector(Component):
         db_params = db_prop.setdefault('params', {})
         db_name = os.path.basename(db_prop['path'])
 
-        args = [self.mysqldump_path, '--no-defaults']
+        defaults = '--no-defaults'
+        args = []
         if 'host' in db_prop:
             args.extend(['-h', db_prop['host']])
         if 'port' in db_prop:
@@ -266,13 +267,25 @@ class MySQLConnector(Component):
             elif name == 'named_pipe' and as_int(value, 0):
                 args.append('--protocol=pipe')
             elif name == 'read_default_file':  # Must be first
-                args.insert(1, '--defaults-file=' + value)
+                defaults = '--defaults-file=' + value
             elif name == 'unix_socket':
                 args.extend(['--protocol=socket', '--socket=' + value])
             elif name not in ('init_command', 'read_default_group'):
                 self.log.warning("Invalid connection string parameter '%s'",
                                  name)
+
+        # A consistent snapshot without table locks is available for InnoDB.
+        # Keep the existing dump behavior if another engine is in use.
+        other_engines = self.env.db_query("""
+            SELECT 1 FROM information_schema.TABLES
+             WHERE TABLE_SCHEMA=DATABASE() AND ENGINE IS NOT NULL
+               AND ENGINE <> 'InnoDB' LIMIT 1
+            """)
+        if not other_engines:
+            args.extend(['--single-transaction', '--quick',
+                         '--no-tablespaces', '--skip-add-locks'])
         args.extend(['-r', dest_file, db_name])
+        args[:0] = [self.mysqldump_path, defaults]
 
         environ = os.environ.copy()
         if 'password' in db_prop:

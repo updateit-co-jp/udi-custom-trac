@@ -13,6 +13,7 @@
 
 import itertools
 import unittest
+from unittest.mock import patch
 
 from trac.db.api import DatabaseManager, get_column_names
 from trac.db.mysql_backend import MySQLConnector
@@ -78,6 +79,33 @@ class MySQLTableAlterationSQLTest(unittest.TestCase):
                       '`col4`(153),`col5`(153))', sql[0])
         self.assertIn(' `blah_col2_col3_col4_col5_idx` ON `blah` (`col2`(191),'
                       '`col3`(191),`col4`(191),`col5`(191))', sql[1])
+
+
+class MySQLBackupTestCase(unittest.TestCase):
+
+    def test_dump_options_for_innodb_and_mixed_engines(self):
+        env = EnvironmentStub()
+        env.config.set('trac', 'database',
+                       'mysql://trac@localhost/trac?read_default_file=trac.cnf')
+        connector = MySQLConnector(env)
+        snapshot_options = ['--single-transaction', '--quick',
+                            '--no-tablespaces', '--skip-add-locks']
+        for other_engines, options in (([], snapshot_options), ([(1,)], [])):
+            with self.subTest(other_engines=other_engines), \
+                    patch.object(EnvironmentStub, 'db_query',
+                                 return_value=other_engines), \
+                    patch('trac.db.mysql_backend.Popen') as popen, \
+                    patch('trac.db.mysql_backend.os.path.exists',
+                          return_value=True):
+                process = popen.return_value
+                process.communicate.return_value = (None, b'')
+                process.returncode = 0
+                self.assertEqual('backup.sql', connector.backup('backup.sql'))
+                self.assertEqual(
+                    ['mysqldump', '--defaults-file=trac.cnf',
+                     '-h', 'localhost', '-u', 'trac'] + options +
+                    ['-r', 'backup.sql', 'trac'],
+                    popen.call_args.args[0])
 
 
 class MySQLConnectionTestCase(unittest.TestCase):
@@ -208,6 +236,7 @@ class MySQLConnectionTestCase(unittest.TestCase):
 def test_suite():
     suite = unittest.TestSuite()
     suite.addTest(makeSuite(MySQLTableAlterationSQLTest))
+    suite.addTest(makeSuite(MySQLBackupTestCase))
     if get_dburi().startswith('mysql:'):
         suite.addTest(makeSuite(MySQLConnectionTestCase))
     return suite
