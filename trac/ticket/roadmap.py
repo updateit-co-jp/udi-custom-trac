@@ -404,12 +404,18 @@ def grouped_stats_data(env, stats_provider, tickets, by, per_group_stats_data):
                     SELECT DISTINCT COALESCE(%s, '') FROM ticket
                     ORDER BY COALESCE(%s, '')
                     """ % (by, by))]
+    tickets_by_group = {}
+    for ticket in tickets:
+        value = ticket[by]
+        if value is None:
+            value = ''
+        tickets_by_group.setdefault(value, []).append(ticket)
+
     max_count = 0
     data = []
 
     for name in group_names:
-        values = (name,) if name else (None, name)
-        group_tickets = [t for t in tickets if t[by] in values]
+        group_tickets = tickets_by_group.get(name)
         if not group_tickets:
             continue
 
