@@ -421,6 +421,15 @@ wheels = [
 ]
 
 [[package]]
+name = "packaging"
+version = "26.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c3/75/ffb1dc0ed12352139fb4ca0e3fde4325a23e3d0f3f40efe89717bc4f557b/packaging-26.4.tar.gz", hash = "sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a", size = 355877, upload-time = "2026-11-23T21:44:11.152Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl", hash = "sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2", size = 140049, upload-time = "2026-11-23T21:44:09.531Z" },
+]
+
+[[package]]
 name = "passlib"
 version = "1.9.5"
 source = { registry = "https://pypi.org/simple" }
@@ -639,11 +648,11 @@ wheels = [
 
 [[package]]
 name = "setuptools"
-version = "80.10.2"
+version = "84.2.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/76/95/faf61eb8363f26aa7e1d762267a8d602a1b26d4f3a1e758e92cb3cb8b054/setuptools-80.10.2.tar.gz", hash = "sha256:8b0e9d10c784bf7d262c4e5ec5d4ec94127ce206e8738f29a437945fbc219b70", size = 1200343, upload-time = "2026-01-25T22:38:17.252Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/70/b3/c19426f783614d625699a4b247faf628ea9ab1db228674491767b417f9e1/setuptools-84.2.1.tar.gz", hash = "sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc", size = 1230289, upload-time = "2026-10-20T19:01:37.742Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/94/b8/f1f62a5e3c0ad2ff1d189590bfa4c46b4f3b6e49cef6f26c6ee4e575394d/setuptools-80.10.2-py3-none-any.whl", hash = "sha256:95b30ddfb717250edb492926c92b5221f7ef3fbcc2b07579bcd4a27da21d0173", size = 1064234, upload-time = "2026-01-25T22:38:15.216Z" },
+    { url = "https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl", hash = "sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2", size = 876263, upload-time = "2026-10-20T19:01:35.678Z" },
 ]
 
 [[package]]
@@ -683,6 +692,7 @@ source = { editable = "." }
 dependencies = [
     { name = "jinja2" },
     { name = "multipart" },
+    { name = "packaging" },
     { name = "setuptools" },
 ]
 
@@ -737,12 +747,13 @@ requires-dist = [
     { name = "docutils", marker = "extra == 'rest'", specifier = ">=0.16" },
     { name = "jinja2", specifier = ">=3.0" },
     { name = "multipart", marker = "python_full_version >= '3.13'", specifier = ">=2.0.1" },
+    { name = "packaging", specifier = ">=24.2" },
     { name = "psycopg2", marker = "extra == 'postgresql'", specifier = ">=2.5" },
     { name = "psycopg2", marker = "extra == 'psycopg2'", specifier = ">=2.5" },
     { name = "psycopg2-binary", marker = "extra == 'psycopg2-binary'" },
     { name = "pygments", marker = "extra == 'pygments'", specifier = ">=2.2" },
     { name = "pymysql", marker = "extra == 'mysql'", specifier = ">=1.0.2" },
-    { name = "setuptools", specifier = ">=67.0,<81" },
+    { name = "setuptools", specifier = ">=67.0" },
     { name = "textile", marker = "extra == 'textile'", specifier = ">=2.3" },
 ]
 provides-extras = ["babel", "mysql", "postgresql", "psycopg2", "psycopg2-binary", "pygments", "rest", "textile"]

@@ -17,7 +17,8 @@ These are generic instructions for installing and setting up Trac. While you may
 To install Trac, the following software packages must be installed:
 
  * [https://www.python.org/ Python], version >= 3.13 (3.14 or later recommended)
- * [https://pypi.org/project/setuptools setuptools], version >= 67.0, < 81
+ * [https://pypi.org/project/setuptools setuptools], version >= 67.0
+ * [https://pypi.org/project/packaging packaging], version >= 24.2
  * [https://pypi.org/project/Jinja2 Jinja2], version >= 3.0
 
 You also need a database system and the corresponding Python bindings. The database can be either SQLite, PostgreSQL or MySQL.

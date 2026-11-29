@@ -17,14 +17,12 @@
 # Author: Jonas Borgström <jonas@edgewall.com>
 #         Matthew Good <trac@matt-good.net>
 
-import csv
 import errno
 import functools
 import hashlib
 import importlib
 import io
 import os
-import pkg_resources
 import posixpath
 import random
 import re
@@ -37,7 +35,13 @@ import urllib.parse
 import unicodedata
 import zipfile
 
+
+from importlib import metadata as _metadata
+from importlib.resources import files
+from packaging.version import parse as parse_version
+
 from trac.util.datefmt import time_now, to_datetime, to_timestamp, utc
+from trac.util.resources import resource_filename
 from trac.util.text import exception_to_unicode, getpreferredencoding, \
     stripws, to_unicode, to_utf8
 
@@ -774,6 +778,20 @@ def import_namespace(globals_dict, module_name):
     globals_dict.pop('import_namespace', None)
 
 
+# -- metadata utils
+
+PackageNotFoundError = _metadata.PackageNotFoundError
+get_distribution = _metadata.distribution
+
+
+def find_distributions(path):
+    return _metadata.distributions(path=[path])
+
+
+def resource_path(package, filename):
+    return files(package).joinpath(filename)
+
+
 # -- setuptools utils
 
 def get_module_path(module):
@@ -798,24 +816,25 @@ def get_sources(path):
     distributions that contain them.
     """
     sources = {}
-    for dist in pkg_resources.find_distributions(path, only=True):
-        if not dist.has_metadata('top_level.txt'):
-            continue
-        toplevels = dist.get_metadata_lines('top_level.txt')
-        toplevels = [top + '/' for top in toplevels]
-        if dist.has_metadata('SOURCES.txt'):  # *.egg-info/SOURCES.txt
-            sources.update((src, dist)
-                           for src in dist.get_metadata_lines('SOURCES.txt')
-                           if any(src.startswith(top) for top in toplevels))
-            continue
-        if dist.has_metadata('RECORD'):  # *.dist-info/RECORD
-            with io.StringIO(dist.get_metadata('RECORD')) as f:
-                reader = csv.reader(f)
-                sources.update((row[0], dist)
-                               for row in reader if any(row[0].startswith(top)
-                                                        for top in toplevels))
-            continue
+    for dist in find_distributions(path):
+        top_levels = set((dist.read_text('top_level.txt') or '').splitlines())
+        for src in map(str, dist.files or ()):
+            if src.endswith('.py') and not src.startswith('../'):
+                top_level = src.partition('/')[0].removesuffix('.py')
+                if not top_levels or top_level in top_levels:
+                    sources[src] = dist
     return sources
+
+
+def _is_metadata_dist(dist):
+    """Return `True` if `dist` is a distribution of `importlib.metadata`
+    or `importlib_metadata`, rather than `pkg_resources`.
+
+    The type isn't checked with `isinstance()` because the distribution
+    can be an instance of either module, e.g. `importlib_metadata`
+    installs its finder into `sys.meta_path`.
+    """
+    return hasattr(dist, 'read_text') and hasattr(dist, 'locate_file')
 
 
 def get_pkginfo(dist):
@@ -833,40 +852,20 @@ def get_pkginfo(dist):
     import types
     from trac.util.translation import _
 
-    def parse_pkginfo(dist, name):
+    def get_metadata(dist):
+        if _is_metadata_dist(dist):
+            return dist.metadata
+
+        name = 'METADATA' if dist.has_metadata('METADATA') else 'PKG-INFO'
         return email.message_from_string(dist.get_metadata(name))
 
+    def has_resource(dist, resource_name):
+        if resource_name in map(str, dist.files or ()):
+            return True
+        top_levels = (dist.read_text('top_level.txt') or '').splitlines()
+        return resource_name.split('/')[0] in top_levels
+
     if isinstance(dist, types.ModuleType):
-        def has_resource(dist, module, resource_name):
-            if dist.location.endswith('.egg'):  # installed by easy_install
-                return dist.has_resource(resource_name)
-            if dist.has_metadata('installed-files.txt'):  # installed by pip
-                resource_name = os.path.normpath('../' + resource_name)
-                return any(resource_name == os.path.normpath(name)
-                           for name
-                           in dist.get_metadata_lines('installed-files.txt'))
-            if dist.has_metadata('SOURCES.txt'):
-                resource_name = os.path.normpath(resource_name)
-                return any(resource_name == os.path.normpath(name)
-                           for name in dist.get_metadata_lines('SOURCES.txt'))
-            if dist.has_metadata('RECORD'):  # *.dist-info/RECORD
-                with io.StringIO(dist.get_metadata('RECORD')) as f:
-                    reader = csv.reader(f)
-                    return any(resource_name == row[0] for row in reader)
-            if dist.has_metadata('PKG-INFO'):
-                try:
-                    pkginfo = parse_pkginfo(dist, 'PKG-INFO')
-                    provides = pkginfo.get_all('Provides', ())
-                    names = module.__name__.split('.')
-                    if any('.'.join(names[:n + 1]) in provides
-                           for n in range(len(names))):
-                        return True
-                except (IOError, email.errors.MessageError):
-                    pass
-            toplevel = resource_name.split('/')[0]
-            if dist.has_metadata('top_level.txt'):
-                return toplevel in dist.get_metadata_lines('top_level.txt')
-            return dist.key == toplevel.lower()
         module = dist
         module_path = get_module_path(module)
         resource_name = module.__name__.replace('.', '/')
@@ -875,9 +874,9 @@ def get_pkginfo(dist):
             resource_name += '/__init__.py'
         else:
             resource_name += '.py'
-        for dist in pkg_resources.find_distributions(module_path, only=True):
+        for dist in find_distributions(module_path):
             if os.path.isfile(module_path) or \
-                    has_resource(dist, module, resource_name):
+                    has_resource(dist, resource_name):
                 break
         else:
             return {}
@@ -888,19 +887,13 @@ def get_pkginfo(dist):
     info = {}
     def normalize(attr):
         return attr.lower().replace('-', '_')
-    metadata = 'METADATA' if dist.has_metadata('METADATA') else 'PKG-INFO'
     try:
-        pkginfo = parse_pkginfo(dist, metadata)
+        pkginfo = get_metadata(dist)
         for attr in [key for key in attrs if key in pkginfo]:
             info[normalize(attr)] = pkginfo[attr]
-    except IOError as e:
-        err = _("Failed to read %(metadata)s file for %(dist)s: %(err)s",
-                metadata=metadata, dist=dist, err=to_unicode(e))
-        for attr in attrs:
-            info[normalize(attr)] = err
-    except email.errors.MessageError as e:
-        err = _("Failed to parse %(metadata)s file for %(dist)s: %(err)s",
-                metadata=metadata, dist=dist, err=to_unicode(e))
+    except (OSError, email.errors.MessageError) as e:
+        err = _("Failed to read package metadata for %(dist)s: %(err)s",
+                dist=dist, err=to_unicode(e))
         for attr in attrs:
             info[normalize(attr)] = err
     return info
