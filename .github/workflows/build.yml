@@ -2,17 +2,16 @@
 
 name: build
 
+# Runs only after a merge (push to main), not on every branch push or PR update,
+# because each run takes about an hour and runs queue up. The concurrency group
+# is per ref, so a newer main run cancels the older one still in progress.
 on:
   push:
-    branches-ignore: ['gh-pages']
+    branches: ['main']
     paths-ignore:
       - 'ghpages_frontend/**'
       - '.github/workflows/pages.yml'
-  pull_request:
-    branches-ignore: ['gh-pages']
-    paths-ignore:
-      - 'ghpages_frontend/**'
-      - '.github/workflows/pages.yml'
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}--${{ github.ref }}
