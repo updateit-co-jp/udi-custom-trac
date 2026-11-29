@@ -20,6 +20,7 @@
 import pkg_resources
 import re
 from datetime import datetime, timedelta
+from heapq import nlargest
 
 from trac.config import IntOption, BoolOption
 from trac.core import *
@@ -189,21 +190,27 @@ class TimelineModule(Component):
                 include.add(name)
 
         # gather all events for the given period of time
-        events = []
-        for provider in self.event_providers:
-            with component_guard(self.env, req, provider):
-                for event in provider.get_timeline_events(req, start, stop,
-                                                          filters) or []:
-                    author = (event[2] or '').lower()
-                    if ((not include or author in include) and
-                        author not in exclude):
-                        events.append(
-                            self._event_data(req, provider, event, lastvisit))
+        def iter_events():
+            for provider in self.event_providers:
+                with component_guard(self.env, req, provider):
+                    for event in provider.get_timeline_events(
+                            req, start, stop, filters) or []:
+                        author = (event[2] or '').lower()
+                        if ((not include or author in include) and
+                            author not in exclude):
+                            yield self._event_data(req, provider, event,
+                                                   lastvisit)
 
-        # prepare sorted global list
-        events = sorted(events, key=lambda e: e['datetime'], reverse=True)
-        if maxrows:
-            events = events[:maxrows]
+        # Keep the provider order for events with equal timestamps.
+        def event_date(event):
+            return event['datetime']
+
+        if maxrows > 0:
+            events = nlargest(maxrows, iter_events(), key=event_date)
+        else:
+            events = sorted(iter_events(), key=event_date, reverse=True)
+            if maxrows < 0:
+                events = events[:maxrows]
 
         data['events'] = events
 
