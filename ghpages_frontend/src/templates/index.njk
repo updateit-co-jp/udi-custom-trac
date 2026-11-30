@@ -13,6 +13,7 @@
         本家 Trac 1.7.1 を基にした、update it のフォーク版です。
         チケット管理、Wiki、Git / Subversion のリポジトリ連携を提供します。
       </p>
+      <p class="dev-notice">まだ開発中です。stable 版が出た時点で、ちゃんとしたバージョンとなります。</p>
       <ul class="facts-inline">
         <li>版 {{ rel.version }}</li>
         <li>Python 3.13 以上</li>
@@ -44,12 +45,16 @@
         <time datetime="{{ rel.date }}">{{ rel.date }}</time>
         <div>
           <a href="{{ tagUrl }}" rel="noopener"><strong>{{ rel.tag }}</strong> を公開</a>
-          <p>同日に反映した主な変更です。</p>
+          <p>前回の公開以降に反映した主な変更です。</p>
           <ul class="plain-list">
-            <li>フォームの URL エンコードとマルチパート送信に本文サイズの上限を設定</li>
-            <li>マルチパート解析の異常系を修正し、途中で失敗したアップロードの後始末を明示化</li>
-            <li>systemd による日々の運用手順を追加</li>
-            <li>HTTPS 公開の手順と、本家 Trac 1.6.x からの移行手順を追加</li>
+            <li>チケット画面へのドラッグ＆ドロップによる添付ファイルアップロードを追加</li>
+            <li>ドラッグ＆ドロップ時の表示フィードバックと、既存のリダイレクトを修正</li>
+            <li>クエリのフィルタラベルとチェックボックスの表示崩れを修正</li>
+            <li>jQuery をリサイザー、keyboard_nav、log_graph から削除</li>
+            <li>pkg_resources から importlib ベースの metadata / リソース取得へ移行</li>
+            <li>非対応の Python・プラットフォーム向けのプラグイン egg をスキップ</li>
+            <li>変更セット検索の結果にリポジトリ名を表示</li>
+            <li>Wiki・時間範囲・通知アドレスなどの細かな不具合を修正</li>
           </ul>
         </div>
       </li>
