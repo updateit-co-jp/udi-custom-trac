@@ -116,6 +116,45 @@ class PatchRendererTestCase(unittest.TestCase):
         self.assertEqual('aa<ins>x</ins>b',
                          str(changes[0]['diffs'][0][0]['changed']['lines'][0]))
 
+    def test_git_binary_sections_preserve_text_diff(self):
+        result = self.patch.render(self.context, 'text/x-patch', """\
+Example patch with a preamble
+diff --git a/icon with spaces.bin b/icon with spaces.bin
+index 1234567..89abcde 100644
+GIT binary patch
+literal 3
+KcmZQz00IC2phe
+
+literal 0
+HcmV?d00001
+
+diff --git a/another.bin b/another.bin
+GIT binary patch
+literal 0
+HcmV?d00001
+
+diff --git a/file.txt b/file.txt
+--- a/file.txt
++++ b/file.txt
+@@ -1 +1 @@
+-Old content
++New content
+""")
+        self.assertIn('file.txt', result)
+        self.assertIn('<del>Old</del> content', result)
+        self.assertIn('<ins>New</ins> content', result)
+        self.assertIn('icon with spaces.bin', result)
+        self.assertIn('another.bin', result)
+        self.assertNotIn('KcmZQz00IC2phe', result)
+
+    def test_git_binary_only_uses_fallback_preview(self):
+        result = self.patch.render(self.context, 'text/x-patch', """\
+GIT binary patch
+literal 0
+HcmV?d00001
+""")
+        self.assertIsNone(result)
+
     def test_diff_to_hdf_leading_ws(self):
         """Regression test related to #5795"""
         changes = self.patch._diff_to_hdf(

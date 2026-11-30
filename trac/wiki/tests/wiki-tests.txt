@@ -1974,6 +1974,16 @@ term:: definition:: text
 </dd></dl>
 ------------------------------
 <code>term</code>:: definition
+============================== Colon before verbatim term in definition list
+ :`term`:: definition
+ :{{{other:: term}}} :: another definition
+------------------------------
+<dl class="wiki"><dt>:<code>term</code></dt><dd>definition
+</dd><dt>:<code>other:: term</code></dt><dd>another definition
+</dd></dl>
+------------------------------
+:<code>term</code>:: definition
+ :<code>other:: term</code> :: another definition
 ============================== Complex definition list
  complex topic:: multiline
                  ''formatted''

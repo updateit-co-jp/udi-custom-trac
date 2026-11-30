@@ -101,35 +101,17 @@ class PatchRenderer(Component):
                 oldinfo = newinfo = []
                 binary = False
 
-                # consume preamble, storing free lines in comments
-                # (also detect the special case of git binary patches)
+                # Consume preamble, storing free lines in comments.
                 if not line.startswith('--- '):
                     if not line.startswith('Index: ') and line != '=' * 67:
                         comments.append(line)
                     if line == "GIT binary patch":
                         binary = True
-                        diffcmd_line = comments[0] # diff --git a/... b/,,,
-                        oldpath, newpath = diffcmd_line.split()[-2:]
-                        if any(c.startswith('new file') for c in comments):
-                            oldpath = '/dev/null'
-                        if any(c.startswith('deleted file') for c in comments):
-                            newpath = '/dev/null'
-                        oldinfo = ['', oldpath]
-                        newinfo = ['', newpath]
-                        index = [c for c in comments if c.startswith('index ')]
-                        if index: # index 8f****78..1e****5c
-                            oldrev, newrev = index[0].split()[-1].split('..')
-                            oldinfo.append(oldrev)
-                            newinfo.append(newrev)
-                        line = next(lines)
-                        while line:
-                            comments.append(line)
-                            line = next(lines)
                     else:
                         line = next(lines)
                         continue
 
-                if not oldinfo and not newinfo:
+                if not binary:
                     # Base filename/version from '--- <file> [rev]'
                     oldinfo = line.split(None, 2)
                     if len(oldinfo) > 1:
@@ -150,7 +132,9 @@ class PatchRenderer(Component):
                             newrev = newinfo[2]
 
                 shortrev = ('old', 'new')
-                if oldpath or newpath:
+                if binary:
+                    common = _("Binary patch")
+                elif oldpath or newpath:
                     prefix, suffix = _common_segment(newpath, oldpath)
                     if len(prefix) > len(suffix):
                         common = prefix
@@ -188,6 +172,15 @@ class PatchRenderer(Component):
                                         'rev': ' '.join(newinfo[1:]),
                                         'shortrev': shortrev[1]}})
                 comments = []
+                if binary:
+                    # Skip both encoded blocks, resuming at the next file.
+                    for line in lines:
+                        if line.startswith(('diff --git ', 'Index: ', '--- ')):
+                            break
+                    else:
+                        break
+                    continue
+
                 line = next(lines)
                 while line:
                     # "@@ -333,10 +329,8 @@" or "@@ -1 +1 @@ [... title ...]"

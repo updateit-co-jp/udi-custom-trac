@@ -1150,6 +1150,8 @@ class ChangesetModule(Component):
                 cset = repos.resource.child(self.realm, rev)
                 if 'CHANGESET_VIEW' in req.perm(cset):
                     uids_seen.add(uid)
+                    if repos.reponame:
+                        drev = '%s/%s' % (drev, repos.reponame)
                     yield (req.href.changeset(rev, repos.reponame or None),
                            '[%s]: %s' % (drev, shorten_line(log)),
                            from_utimestamp(ts), author,

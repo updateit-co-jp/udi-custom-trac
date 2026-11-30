@@ -564,6 +564,23 @@ class NotificationTestCase(unittest.TestCase):
         for enable in (False, True):
             _test_default_domain(enable)
 
+    def test_notify_addresses_with_slash_in_local_part(self):
+        config_subscriber(self.env, reporter=True)
+        self.env.insert_users([
+            ('reporter', 'Ticket Reporter', 'reporter/team@example.org'),
+        ])
+        self.env.config.set('notification', 'smtp_always_cc',
+                            'admin/team@example.org')
+        ticket = insert_ticket(self.env, reporter='reporter',
+                               summary='A ticket', cc='cc/team@example.org')
+
+        notify_ticket_created(self.env, ticket)
+
+        self.assertCountEqual(['reporter/team@example.org',
+                               'cc/team@example.org',
+                               'admin/team@example.org'],
+                              smtpd.get_recipients())
+
     def test_email_map(self):
         """Login-to-email mapping"""
         config_subscriber(self.env, reporter=True, owner=True)
@@ -1744,9 +1761,11 @@ class AttachmentNotificationTestCase(unittest.TestCase):
         smtpd.cleanup()
         self.env.reset_db_and_disk()
 
-    def _insert_attachment(self, author):
+    def _insert_attachment(self, author, reporter=None):
+        if reporter is None:
+            reporter = author
         ticket = insert_ticket(self.env, summary='Ticket summary',
-                               reporter=author)
+                               reporter=reporter)
         attachment = Attachment(self.env, 'ticket', ticket.id)
         attachment.description = "The attachment description"
         attachment.author = author
@@ -1762,6 +1781,26 @@ class AttachmentNotificationTestCase(unittest.TestCase):
         self.assertIn("Re: [TracTest] #1: Ticket summary", headers['Subject'])
         self.assertIn(" * Attachment \"foo.txt\" added", body)
         self.assertIn("The attachment description", body)
+
+    def test_attachment_added_uses_uploader_as_event_author(self):
+        self.env.config.set('notification', 'smtp_from_author', True)
+        self.env.config.set('notification', 'smtp_always_cc',
+                            'observer@example.com')
+        self.env.config.remove('notification-subscriber',
+                               'always_notify_reporter')
+        config_subscriber(self.env, updater=True)
+        self.env.insert_users([
+            ('reporter', 'Ticket Reporter', 'reporter@example.com'),
+            ('uploader', 'File Uploader', 'uploader@example.com'),
+        ])
+
+        self._insert_attachment('uploader', reporter='reporter')
+
+        headers, _ = parse_smtp_message(smtpd.get_message())
+        self.assertEqual('File Uploader <uploader@example.com>',
+                         headers['From'])
+        self.assertCountEqual(['observer@example.com', 'uploader@example.com'],
+                              smtpd.get_recipients())
 
     def test_ticket_notify_attachment_enabled_attachment_removed(self):
         attachment = self._insert_attachment('user@example.com')

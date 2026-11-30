@@ -968,7 +968,7 @@ class Formatter(object):
         else:
             self.close_paragraph()
             tmp = '<dl class="wiki">'
-        definition = match[:match.find('::')]
+        definition = fullmatch.group('dterm')
         tmp += '<dt>%s</dt><dd>' % format_to_oneliner(self.env, self.context,
                                                       definition)
         self.in_def_list = True

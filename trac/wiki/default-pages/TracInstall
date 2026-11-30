@@ -17,7 +17,8 @@ These are generic instructions for installing and setting up Trac. While you may
 To install Trac, the following software packages must be installed:
 
  * [https://www.python.org/ Python], version >= 3.13 (3.14 or later recommended)
- * [https://pypi.org/project/setuptools setuptools], version >= 67.0, < 81
+ * [https://pypi.org/project/setuptools setuptools], version >= 67.0
+ * [https://pypi.org/project/packaging packaging], version >= 24.2
  * [https://pypi.org/project/Jinja2 Jinja2], version >= 3.0
 
 You also need a database system and the corresponding Python bindings. The database can be either SQLite, PostgreSQL or MySQL.
@@ -170,6 +171,8 @@ $ trac-admin /path/to/myproject initenv
 [TracAdmin trac-admin] will prompt you for the information it needs to create the environment: the name of the project and the [TracEnvironment#DatabaseConnectionStrings database connection string]. If you're not sure what to specify for any of these options, just press `<Enter>` to use the default value.
 
 Using the default database connection string will always work as long as you have SQLite installed. For the other [trac:DatabaseBackend database backends] you should plan ahead and already have a database ready to use at this point.
+
+Use `initenv --no-default-data` to create the schema and run setup hooks without loading Trac's sample data or bundled Wiki pages. You can install the bundled documentation later with `trac-admin /path/to/myproject wiki upgrade`.
 
 Also note that the values you specify here can be changed later using TracAdmin or directly editing the [TracIni conf/trac.ini] configuration file.
 

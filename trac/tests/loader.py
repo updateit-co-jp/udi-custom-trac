@@ -11,13 +11,15 @@
 # individuals. For the exact contribution history, see the revision
 # history and logs, available at https://trac.edgewall.org/log/.
 
+import gc
 import glob
+import importlib
 import os
-import pkg_resources
 import shutil
 import subprocess
 import sys
 import unittest
+from zipfile import ZipFile
 
 from trac import loader
 from trac.core import ComponentMeta
@@ -102,7 +104,10 @@ class LoadComponentsTestCase(unittest.TestCase):
             ComponentMeta.deregister(c)
 
     def _cleanup_working_set(self):
-        ws = pkg_resources.working_set
+        if not loader._pkg_resources:
+            self._cleanup_sys_path()
+            return
+        ws = loader._pkg_resources.working_set
         for plugin_name in os.listdir(self.env.plugins_dir):
             plugin_path = os.path.join(self.env.plugins_dir, plugin_name)
             if plugin_path not in ws.entry_keys and os.name == 'nt':
@@ -113,6 +118,21 @@ class LoadComponentsTestCase(unittest.TestCase):
             if plugin_path in ws.entry_keys:
                 del ws.entry_keys[plugin_path]
                 ws.entries.remove(plugin_path)
+
+    def _cleanup_sys_path(self):
+        plugins_dir = os.path.normcase(self.env.plugins_dir)
+        for path in list(sys.path):
+            path_ = os.path.normcase(path)
+            if path_ == plugins_dir or \
+                    os.path.dirname(path_) == plugins_dir:
+                sys.path.remove(path)
+                sys.path_importer_cache.pop(path, None)
+        # `importlib.metadata` caches `zipfile.Path` instances for *.egg
+        # files, which keep the files opened and prevent removing them
+        # on Windows. Clear the caches and collect the instances to
+        # close the files.
+        importlib.invalidate_caches()
+        gc.collect()
 
     def _build_egg_file(self, module_name):
         plugin_src = os.path.join(self.env.path, 'plugin_src')
@@ -133,11 +153,7 @@ class LoadComponentsTestCase(unittest.TestCase):
             return filename
 
     def test_entry_point_with_extras(self):
-        """Load entry points with extras
-
-        Entry points with absent dependencies should not be found in
-        the component registry.
-        """
+        """Skip an entry point when one of its extras is unavailable."""
         egg_file_src = self._build_egg_file('plugin1')
         egg_file_dst = os.path.join(self.env.plugins_dir,
                                     os.path.basename(egg_file_src))
@@ -154,6 +170,47 @@ class LoadComponentsTestCase(unittest.TestCase):
         self.assertIn(ComponentA, registry.get(IEnvironmentSetupParticipant))
         self.assertNotIn(ComponentB, ComponentMeta._components)
         self.assertNotIn(ComponentB, registry.get(IEnvironmentSetupParticipant))
+
+    def test_get_plugin_info_from_egg(self):
+        """Plugin information is retrieved from the distribution"""
+        egg_file_src = self._build_egg_file('plugin2')
+        egg_filename = os.path.basename(egg_file_src)
+        egg_file_dst = os.path.join(self.env.plugins_dir, egg_filename)
+        shutil.copyfile(egg_file_src, egg_file_dst)
+
+        loader.load_components(self.env)
+        from plugin2 import ComponentA, ComponentB
+        self.components.append(ComponentA)
+        self.components.append(ComponentB)
+
+        plugins = [p for p in loader.get_plugin_info(self.env)
+                     if p['name'] == 'plugin2']
+        self.assertEqual(1, len(plugins))
+        plugin = plugins[0]
+        self.assertEqual('1.0', plugin['version'])
+        self.assertEqual(egg_filename, plugin['plugin_filename'])
+        self.assertEqual(os.path.normcase(egg_file_dst),
+                         os.path.normcase(plugin['path']))
+        self.assertEqual(['plugin2'], list(plugin['modules']))
+
+    def test_metadata_discovery_skips_incompatible_eggs(self):
+        python_version = '%d.%d' % sys.version_info[:2]
+        versions = [('1.0', python_version), ('2.0', '2.7'),
+                    ('3.0', python_version + '-unsupported-platform')]
+        for version, tag in versions:
+            path = os.path.join(self.env.plugins_dir,
+                                'tagged_plugin-%s-py%s.egg' % (version, tag))
+            with ZipFile(path, 'w') as egg:
+                egg.writestr('EGG-INFO/PKG-INFO',
+                             'Name: tagged-plugin\nVersion: %s\n' % version)
+
+        try:
+            plugins = loader._find_plugins(self.env, [self.env.plugins_dir])
+            self.assertEqual(['1.0'], [dist.version for _, dist in plugins])
+        finally:
+            # Release the metadata cache before tearDown removes the eggs.
+            importlib.invalidate_caches()
+            gc.collect()
 
     def test_component_loaded_once(self):
         create_file(os.path.join(self.env.plugins_dir,

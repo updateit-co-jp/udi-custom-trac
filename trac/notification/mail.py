@@ -54,13 +54,14 @@ __all__ = ['AlwaysEmailSubscriber', 'EMAIL_LOOKALIKE_PATTERN',
 
 
 MAXHEADERLEN = 76
-EMAIL_LOOKALIKE_PATTERN = (
-        # the local part
-        r"[a-zA-Z0-9.'+_-]{1,200}" '@'
+_EMAIL_DOMAIN_PATTERN = (
         # the domain name part (RFC:1035)
         r'(?:[a-zA-Z0-9_-]{1,200}\.)+'  # labels (but also allow '_')
         r'[a-zA-Z](?:[-a-zA-Z0-9]{,200}[a-zA-Z0-9])?'  # TLD
         )
+# The Wiki uses a narrower heuristic when matching within arbitrary text.
+EMAIL_LOOKALIKE_PATTERN = r"[a-zA-Z0-9.'+_-]{1,200}@" + _EMAIL_DOMAIN_PATTERN
+_RECIPIENT_LOCAL_PATTERN = r"[a-zA-Z0-9.'+_!%/-]{1,200}"
 
 _mime_encoding_re = re.compile(r'=\?[^?]+\?[bq]\?[^?]+\?=', re.IGNORECASE)
 
@@ -335,14 +336,14 @@ class RecipientMatcher(object):
 
     def __init__(self, env):
         self.env = env
-        addrfmt = EMAIL_LOOKALIKE_PATTERN
         self.notify_sys = NotificationSystem(env)
+        domainfmt = _EMAIL_DOMAIN_PATTERN
         admit_domains = self.notify_sys.admit_domains_list
         if admit_domains:
-            localfmt, domainfmt = addrfmt.split('@')
             domains = [domainfmt]
             domains.extend(re.escape(x) for x in admit_domains)
-            addrfmt = r'%s@(?:%s)' % (localfmt, '|'.join(domains))
+            domainfmt = '(?:%s)' % '|'.join(domains)
+        addrfmt = '%s@%s' % (_RECIPIENT_LOCAL_PATTERN, domainfmt)
         self.shortaddr_re = re.compile(r'<?(%s)>?$' % addrfmt, re.IGNORECASE)
         self.longaddr_re = re.compile(r'(.*)\s+<\s*(%s)\s*>$' % addrfmt,
                                       re.IGNORECASE)
@@ -376,7 +377,7 @@ class RecipientMatcher(object):
             return False
         match = self.shortaddr_re.match(address)
         if match:
-            domain = address[address.find('@') + 1:].lower()
+            domain = match.group(1).rsplit('@', 1)[1].lower()
             if domain not in self.ignore_domains:
                 return True
         return False

@@ -125,7 +125,8 @@ class WikiParser(Component):
         % BULLET_CHARS,
         # definition::
         r"(?P<definition>^\s+(?!\s)"
-        r"((?:%s[^%s]*%s|%s(?:%s{,2}[^%s])*?%s|[^%s%s:]|:[^:])+::)(?:\s+|$))"
+        r"(?P<dterm>(?:%s[^%s]*%s|%s(?:%s{,2}[^%s])*?%s|[^%s%s:]|:(?!:))+)"
+        r"::(?:\s+|$))"
         % (INLINE_TOKEN, INLINE_TOKEN, INLINE_TOKEN,
            STARTBLOCK_TOKEN, ENDBLOCK[0], ENDBLOCK[0], ENDBLOCK_TOKEN,
            INLINE_TOKEN, STARTBLOCK[0]),

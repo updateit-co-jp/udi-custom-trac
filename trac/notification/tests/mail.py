@@ -574,6 +574,18 @@ class RecipientMatcherTestCase(unittest.TestCase):
         self.assertEqual(expected, matcher.match_recipient(
             'Námë ńämé <user@example.org>'))
 
+    def test_match_recipient_extended_local_parts(self):
+        self.config.set('notification', 'ignore_domains', 'example.net')
+        matcher = RecipientMatcher(self.env)
+        for local in ('name/surname', 'host!user', 'user%example.org'):
+            with self.subTest(local=local):
+                address = local + '@example.org'
+                self.assertEqual((None, 0, address), matcher.match_recipient(
+                    'Full Name <%s>' % address))
+                self.assertIsNone(matcher.match_recipient(
+                    local + '@EXAMPLE.NET'))
+                self.assertFalse(matcher.is_email('<%s@EXAMPLE.NET>' % local))
+
     def test_match_recipient_admit_domains(self):
         self.config.set('notification', 'admit_domains', 'LOCALDOMAIN')
         with self.env.db_transaction:

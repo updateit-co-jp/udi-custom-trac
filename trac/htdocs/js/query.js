@@ -213,7 +213,7 @@
             .append(" ").append(createLabel(_("no"), propertyName + "_off"));
         } else if (property.type == "time") {
           var startElement = createTextHtml(propertyName, 14);
-          var endElement = createTextHtml(propertyName + "_end", 14);
+          var endElement = createTextHtml("end:" + propertyName, 14);
           td.append($.parseHTML(
             _("<label>between %(start)s</label> <label>and %(end)s</label>",
               {start: startElement, end: endElement})));
