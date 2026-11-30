@@ -149,7 +149,14 @@ h2.report-result {
 
 #filters td.mode { text-align: right }
 #filters td.filter { width: 100% }
-#filters .trac-filter-option { display: inline-block; white-space: nowrap }
+#filters .trac-filter-option {
+  align-items: baseline;
+  display: inline-flex;
+  gap: .25em;
+  max-width: 100%;
+}
+#filters .trac-filter-option input { flex: none }
+#filters .trac-filter-option label { overflow-wrap: anywhere }
 #filters td.filter label.control { padding-right: 1em }
 #filters td.and { white-space: nowrap }
 #filters td.or { text-align: right; white-space: nowrap }
