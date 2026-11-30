@@ -1,42 +1,75 @@
-(function($){
+// Keyboard navigation for the TracBrowser directory listing
+
+(function() {
   var SELECTED_FILE_ELEM = null;
   var LAST_HOVERED_FILE_ELEM = null;
   var ENABLE_KEY_NAV = true;
 
-  $(document).keydown(function(event) {
+  function isHidden(el) {
+    return window.getComputedStyle(el).display === 'none';
+  }
+
+  // Next/previous element sibling, skipping hidden rows.
+  function findSibling(el, direction) {
+    do {
+      el = direction > 0 ? el.nextElementSibling : el.previousElementSibling;
+    } while (el && isHidden(el));
+    return el;
+  }
+
+  function pickFirst() {
+    return document.getElementById('f0') ||
+           document.querySelector('#dirlist tr');
+  }
+
+  function attr(el, name) {
+    return el ? el.getAttribute(name) : null;
+  }
+
+  // Remove the sub-entries previously loaded for a folder row
+  // ("reload" key), keeping the folder row itself.
+  function removeLoadedSubtree(row) {
+    row.classList.remove('collapsed');
+    var siblings = Array.prototype.slice.call(row.parentNode.children);
+    siblings.forEach(function(sib) {
+      if (sib !== row && sib.classList.contains(row.id))
+        sib.parentNode.removeChild(sib);
+    });
+  }
+
+  document.addEventListener('keydown', function(event) {
     if (!ENABLE_KEY_NAV)
       return true;
     if (event.ctrlKey)
       return true; // let CTRL+R do its job
 
     var selection = SELECTED_FILE_ELEM;
-    function pickFirst() {
-      selection = $('#f0');
-      if ( !selection.length )
-        selection = $("#dirlist tr:first");
-    }
+
     function pickCurrent() {
       selection = LAST_HOVERED_FILE_ELEM;
-      if ( selection == null )
-        pickFirst();
+      if (selection == null)
+        selection = pickFirst();
+    }
+
+    // Handled: prevent the default action (like returning false in jQuery).
+    function done() {
+      event.preventDefault();
+      event.stopPropagation();
+      return false;
     }
 
     switch (event.which) {
       case 74: // 'j' - next line
-        if ( selection == null )
-          pickFirst();
+        if (selection == null)
+          selection = pickFirst();
         else
-          do {
-            selection = selection.next();
-          } while (selection.length > 0 && selection.css("display") == 'none');
+          selection = findSibling(selection, 1);
         break;
       case 75: // 'k' - previous line
-        if ( selection == null )
-          pickFirst();
+        if (selection == null)
+          selection = pickFirst();
         else
-          do {
-            selection = selection.prev();
-          } while (selection.length > 0 && selection.css("display") == 'none');
+          selection = findSibling(selection, -1);
         break;
       case 13: // <Enter>
       case 65: // 'A'nnotate
@@ -45,53 +78,64 @@
       case 86: // 'v'iew
         if (selection == null)
           pickCurrent();
+        if (!selection)
+          return done();
 
-        var expander = selection.find('.expander');
-        if (expander.length > 0) {
+        var expander = selection.querySelector('.expander');
+        if (expander) {
           if (event.keyCode == 82) { // 'r'eload
-            expander.removeClass("expanded");
-            selection.removeClass("collapsed")
-              .siblings("tr."+selection.get(0).id).not(selection).remove();
+            expander.classList.remove('expanded');
+            removeLoadedSubtree(selection);
           }
           expander.click();
         } else {
-          var href = selection.find('a.file').attr('href');
+          var href = attr(selection.querySelector('a.file'), 'href');
           if (!href)
-            href = selection.find('a.parent').attr('href');
+            href = attr(selection.querySelector('a.parent'), 'href');
           if (href) {
             if (event.keyCode == 65) // 'a'nnotate also ok for now
-              href += (href.indexOf("?")>-1?'&':'?') + 'annotate=blame';
+              href += (href.indexOf("?") > -1 ? '&' : '?') + 'annotate=blame';
             window.location = href;
           }
         }
-        return false;
-        break;
+        return done();
       case 76: // 'L'og
         if (event.shiftKey && selection != null) {
-          var href = selection.find('td.rev a').attr('href');
-          if (href)
-            window.location = href;
+          var logHref = attr(selection.querySelector('td.rev a'), 'href');
+          if (logHref)
+            window.location = logHref;
         }
         break;
       default:
         return true;
     }
-    if (selection.length > 0) {
+    if (selection) {
       if (SELECTED_FILE_ELEM != null)
-        SELECTED_FILE_ELEM.removeClass('focus');
-      selection.addClass('focus');
+        SELECTED_FILE_ELEM.classList.remove('focus');
+      selection.classList.add('focus');
       SELECTED_FILE_ELEM = selection;
     }
-    return false;
+    return done();
   });
 
-  $(function() {
-    $('a,input,select,textarea,button').on({
-      focus: function() { ENABLE_KEY_NAV = false; },
-      blur: function() { ENABLE_KEY_NAV = true; }
+  function ready(fn) {
+    if (document.readyState !== 'loading')
+      fn();
+    else
+      document.addEventListener('DOMContentLoaded', fn);
+  }
+
+  ready(function() {
+    var inputs = document.querySelectorAll('a,input,select,textarea,button');
+    Array.prototype.forEach.call(inputs, function(el) {
+      el.addEventListener('focus', function() { ENABLE_KEY_NAV = false; });
+      el.addEventListener('blur', function() { ENABLE_KEY_NAV = true; });
     });
-    $(document).on("mouseenter", "#dirlist tr", function() {
-      LAST_HOVERED_FILE_ELEM = $(this);
+    // Remember the directory row under the mouse pointer
+    document.addEventListener('mouseover', function(event) {
+      var row = event.target.closest ? event.target.closest('#dirlist tr') : null;
+      if (row)
+        LAST_HOVERED_FILE_ELEM = row;
     });
   });
-})(jQuery);
+})();
