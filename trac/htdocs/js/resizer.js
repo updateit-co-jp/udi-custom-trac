@@ -11,11 +11,14 @@
   ready(function() {
     var textareas = document.querySelectorAll('textarea.trac-resizable');
     Array.prototype.forEach.call(textareas, function(textarea) {
-      var offset = null;
+      var heightOffset;
+      var minHeight;
 
       function dragging(e) {
-        textarea.style.height = Math.max(32, offset + e.pageY) + 'px';
+        var height = Math.max(minHeight, heightOffset + e.pageY);
+        textarea.style.height = height + 'px';
         e.preventDefault();
+        e.stopPropagation();
       }
 
       function endDrag() {
@@ -25,11 +28,20 @@
       }
 
       function beginDrag(e) {
-        offset = textarea.offsetHeight - e.pageY;
+        var style = window.getComputedStyle(textarea);
+        heightOffset = parseFloat(style.height) - e.pageY;
+        minHeight = 32;
+        // Keep a minimum content height of 32px in either box model.
+        if (style.boxSizing === 'border-box')
+          minHeight += parseFloat(style.paddingTop) +
+                       parseFloat(style.paddingBottom) +
+                       parseFloat(style.borderTopWidth) +
+                       parseFloat(style.borderBottomWidth);
         textarea.blur();
         document.addEventListener('mousemove', dragging);
         document.addEventListener('mouseup', endDrag);
         e.preventDefault();
+        e.stopPropagation();
       }
 
       var grip = document.createElement('div');
