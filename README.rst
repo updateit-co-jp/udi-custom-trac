@@ -1,123 +1,28 @@
-udi-custom-trac
-===============
+About Trac
+==========
 
-udi-custom-trac は、本家 Trac を基に update it が保守しているフォーク版です。
-チケット管理、Wiki、Git / Subversion のリポジトリ連携という Trac の機能はそのままに、
-性能と入力の安全性を中心に手を入れています。
+Trac is a minimalistic web-based software project management and
+bug/issue tracking system. It provides an interface to the Git and
+Subversion revision control systems, an integrated wiki, flexible
+issue tracking and convenient report facilities.
 
-本家 Trac とは別の配布物です。本家の情報は https://trac.edgewall.org/ を参照してください。
+Trac is distributed using the modified BSD License.
 
-フォークの経緯
---------------
+* For installation instructions, please see INSTALL.rst or the
+  trac/wiki/default-pages/TracInstall page for complete, up-to-date
+  instructions
 
-* 基点は本家 Trac 1.7.1dev 系のコミット ``fe3d8439f`` （2026-11-14）です。
-* 2026-11-27 からフォーク独自の変更を加えています（基点以降で 62 コミット）。
-* バージョンは ``1.8.0.dev0`` 系を名乗ります（ ``setup.cfg`` ）。
+* If you are upgrading from a previous Trac version, please read
+  UPGRADE.rst or the trac/wiki/default-pages/TracUpgrade page for
+  complete, up-to-date instructions
 
-本家との主な違い
-----------------
+You might also want to take a look at the RELEASE.rst and ChangeLog files
+for more information about this release.
 
-性能改善
-~~~~~~~~
+Otherwise, the primary source of information is the main Trac web site:
 
-大きなデータを扱う画面の応答時間とメモリ使用量を減らすために、次の変更を入れています。
+ <https://trac.edgewall.org/>
 
-* チケット検索・レポートの結果をページ単位で取得し、件数の算出を同一リクエスト内で再利用
-* タイムライン・検索・ロードマップ・Wiki 履歴をページング、または件数上限付きで取得
-* 権限判定の索引化（主体ごとの権限割り当て索引、AuthzPolicy ルールの事前解析、権限キャッシュの再生成）
-* 通知の一括処理、チケットイベントのスナップショットの再利用
-* SQLite バックエンドでのチケット検索結果キャッシュ（DB 更新まで再利用）
-* リポジトリ変更の一覧のキャッシュ、ZIP アーカイブのストリーミング生成
+We hope you enjoy it,
 
-既存の画面・URL・表示内容は変えない方針ですが、件数や並び順の細部で本家と差が出る可能性があります。
-
-入力の安全性
-~~~~~~~~~~~~
-
-フォーム送信（POST）の本文に上限を設けています。
-
-* URL エンコード形式: 既定 8 MiB（ ``[trac] max_urlencoded_body_size`` ）
-* マルチパート形式（添付ファイル等）: 既定 128 MiB（ ``[trac] max_multipart_body_size`` ）
-
-上限を超える送信は 413 で拒否されます。本家では上限がないため、大きな添付ファイルを扱う運用では
-この値を見直してください。また、不正な構造のマルチパート本文や途中で失敗したアップロードは、
-一時ファイルを確実に後始末するように修正しています。
-
-配布と CI
-~~~~~~~~~
-
-* PyPI ではなく GitHub Releases の wheel で配布します。
-* ビルドワークフローは ``main`` への push でのみ実行されます。
-* 本家の ``.github`` 配下のスクリプト（リリース用パッチ等）は整理し、リリース用ワークフローを追加しています。
-* ``pyproject.toml`` と ``uv.lock`` を追加し、uv での環境構築に対応しています。
-* 配布ページは ``ghpages_frontend/`` で管理し、GitHub Pages に公開します。
-
-ドキュメント
-~~~~~~~~~~~~
-
-``INSTALL.rst`` と ``UPGRADE.rst`` は、PyPI ではなく本フォークの wheel を使う手順に書き換えています。
-Wiki 同梱の ``TracInstall`` と ``TracUpgrade`` も同様です。本家 1.6.x からの移行手順を含みます。
-
-バージョンと入手
-----------------
-
-* リリースは Git タグで管理します。正式版は ``vX.Y.Z`` 、日付付きの開発版は ``vX.Y.Z-dev-YYYYMMDD`` の形式です。
-* 開発版の wheel は ``X.Y.Z.devYYYYMMDD`` のバージョンになり、GitHub Releases にはプレリリースとして置かれます。
-* 正式版はまだ公開していません。
-* 動作には Python 3.13 以上が必要です。
-
-ライセンス
-----------
-
-本フォークは本家と同じく **Modified BSD License** で配布します（ ``COPYING`` を参照）。
-
-著作権表示は次のとおりです。
-
-.. code-block:: text
-
-   Copyright (C) 2003-2026 Edgewall Software
-   Copyright (c) 2006-2026 update it, Inc.
-   All rights reserved.
-
-本家の著作権表示（Edgewall Software）は変更せず、update it, Inc. の表示を追加しています。
-再配布や改変の際は、著作権表示・条件・免責の文言を保持し、著作権者の名前を推奨や宣伝に使わないでください。
-
-依存パッケージは、それぞれ独自のライセンスで配布されています。詳細は ``uv.lock`` と各パッケージの配布物を確認してください。
-なお、これは一般的な案内であり、法的な助言ではありません。
-
-インストール
-------------
-
-インストール手順は ``INSTALL.rst`` を参照してください。アップグレードは ``UPGRADE.rst`` を参照してください。
-
-開発者向けのビルドとテストは次のとおりです。
-
-.. code-block:: console
-
-   $ uv sync --no-install-project
-   $ make PYTHON="uv run --no-sync python" compile
-   $ uv sync
-   $ make PYTHON="uv run python" unit-test     # 単体テスト
-   $ make PYTHON="uv run python" wheel         # 翻訳込みの wheel を dist/ に生成
-
-ブラウザテストは ``make functional-test`` 、両方は ``make test`` です。
-
-開発環境の作成例は次のとおりです。
-
-.. code-block:: console
-
-   $ mkdir -p ./temp
-   $ uv run trac-admin ./temp/test-env initenv
-   $ make server env=./temp/test-env port=8000
-
-貢献
-----
-
-変更は本リポジトリ（ ``github.com:updateit-co-jp/udi-custom-trac`` ）に対して行います。
-本家 Trac へのプルリクエストは行いません。
-
-本家 Trac
----------
-
-* Web サイト: https://trac.edgewall.org/
-* 本家のリリース情報と Wiki は本家サイトを参照してください。
+/The Trac Team

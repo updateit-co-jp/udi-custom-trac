@@ -6,10 +6,7 @@
       "Bash(curl:*)",
       "Bash(wget:*)",
       "Bash(rg:*)",
-      "Bash(mkdir:*)",
-      "Bash(uv:*)",
-      "Bash(cat <<EOF:*)",
-      "Bash(cat <<'EOF':*)"
+      "Bash(mkdir:*)"
     ]
   }
 }
