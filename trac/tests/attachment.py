@@ -12,6 +12,7 @@
 # history and logs, available at https://trac.edgewall.org/log/.
 
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -25,7 +26,7 @@ from trac.admin.test import TracAdminTestCaseBase
 from trac.attachment import Attachment, AttachmentModule, \
                             IAttachmentChangeListener, LegacyAttachmentPolicy
 from trac.core import Component, ComponentMeta, implements, TracError
-from trac.perm import IPermissionPolicy, PermissionCache
+from trac.perm import IPermissionPolicy, PermissionCache, PermissionError
 from trac.resource import IResourceManager, Resource, resource_exists
 from trac.test import EnvironmentStub, Mock, MockRequest, makeSuite, mkdtemp
 from trac.util.datefmt import format_datetime, to_utimestamp, utc
@@ -620,6 +621,118 @@ class AttachmentModuleTestCase(unittest.TestCase):
         xml = minidom.parseString(result)
 
 
+class _DenyingPerm(object):
+    """Permission cache stub that rejects every `require()` call."""
+
+    def __call__(self, resource):
+        return self
+
+    def require(self, action, message=None):
+        raise PermissionError(action)
+
+
+class AttachmentXhrUploadTestCase(unittest.TestCase):
+    """Tests for the XMLHttpRequest (drag-and-drop) upload path."""
+
+    def setUp(self):
+        self.env = EnvironmentStub(enable=('trac.*', ResourceManagerStub,))
+        self.env.path = mkdtemp()
+
+    def tearDown(self):
+        self.env.reset_db_and_disk()
+
+    def _make_request(self, args, xhr=True, drag_and_drop=True, perm=None):
+        path_info = '/attachment/parent_realm/parent_id'
+        if drag_and_drop:
+            args = dict(args, attachment_dnd='1')
+        req = MockRequest(self.env, path_info=path_info, method='POST',
+                          args=args)
+        if xhr:
+            req.environ['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest'
+        if perm is not None:
+            req.callbacks['perm'] = lambda req: perm
+        return req
+
+    def _process(self, req):
+        module = AttachmentModule(self.env)
+        self.assertTrue(module.match_request(req))
+        with self.assertRaises(RequestDone):
+            module.process_request(req)
+        status = req.status_sent[0]
+        body = json.loads(req.response_sent.getvalue().decode('utf-8'))
+        return status, body
+
+    def test_xhr_upload_saves_attachment_and_answers_json(self):
+        with tempfile.NamedTemporaryFile('w+b', dir=self.env.path) as file_:
+            file_.write(b'attached data')
+            file_.flush()
+            upload = Mock(filename=file_.name, file=file_)
+            req = self._make_request({'action': 'new', 'attachment': upload})
+            status, body = self._process(req)
+            saved = list(Attachment.select(self.env, 'parent_realm',
+                                           'parent_id'))
+        self.assertTrue(status.startswith('200'))
+        self.assertTrue(body['ok'])
+        self.assertTrue(body['filename'])
+        self.assertEqual(1, len(saved))
+
+    def test_xhr_upload_without_file_answers_400_json(self):
+        req = self._make_request({'action': 'new'})
+        status, body = self._process(req)
+        self.assertTrue(status.startswith('400'))
+        self.assertEqual({'ok': False, 'message': 'No file uploaded'}, body)
+
+    def test_xhr_upload_empty_file_answers_400_json(self):
+        with tempfile.NamedTemporaryFile('rb', dir=self.env.path) as file_:
+            upload = Mock(filename=file_.name, file=file_)
+            req = self._make_request({'action': 'new', 'attachment': upload})
+            status, body = self._process(req)
+        self.assertTrue(status.startswith('400'))
+        self.assertFalse(body['ok'])
+        self.assertEqual("Can't upload empty file", body['message'])
+
+    def test_xhr_upload_exceeding_max_size_answers_400_json(self):
+        self.env.config.set('attachment', 'max_size', 10)
+        with tempfile.NamedTemporaryFile('w+b', dir=self.env.path) as file_:
+            file_.write(b' ' * 11)
+            file_.flush()
+            upload = Mock(filename=file_.name, file=file_)
+            req = self._make_request({'action': 'new', 'attachment': upload})
+            status, body = self._process(req)
+        self.assertTrue(status.startswith('400'))
+        self.assertFalse(body['ok'])
+        self.assertTrue(body['message'].startswith('Maximum attachment size'))
+
+    def test_xhr_upload_without_create_permission_answers_403_json(self):
+        with tempfile.NamedTemporaryFile('w+b', dir=self.env.path) as file_:
+            file_.write(b'data')
+            file_.flush()
+            upload = Mock(filename=file_.name, file=file_)
+            req = self._make_request({'action': 'new', 'attachment': upload},
+                                     perm=_DenyingPerm())
+            status, body = self._process(req)
+        self.assertTrue(status.startswith('403'))
+        self.assertFalse(body['ok'])
+
+    def test_other_uploads_still_redirect(self):
+        module = AttachmentModule(self.env)
+        for xhr, drag_and_drop in ((False, False), (True, False),
+                                   (False, True)):
+            with self.subTest(xhr=xhr, drag_and_drop=drag_and_drop), \
+                    tempfile.NamedTemporaryFile('w+b',
+                                                 dir=self.env.path) as file_:
+                file_.write(b'data')
+                file_.flush()
+                upload = Mock(filename=file_.name, file=file_)
+                req = self._make_request(
+                    {'action': 'new', 'attachment': upload}, xhr=xhr,
+                    drag_and_drop=drag_and_drop)
+                self.assertTrue(module.match_request(req))
+                with self.assertRaises(RequestDone):
+                    module.process_request(req)
+                self.assertTrue(req.status_sent[0].startswith('303'))
+
+
 class LegacyAttachmentPolicyTestCase(unittest.TestCase):
 
     def setUp(self):
@@ -769,6 +882,7 @@ def test_suite():
     suite = unittest.TestSuite()
     suite.addTest(makeSuite(AttachmentTestCase))
     suite.addTest(makeSuite(AttachmentModuleTestCase))
+    suite.addTest(makeSuite(AttachmentXhrUploadTestCase))
     suite.addTest(makeSuite(LegacyAttachmentPolicyTestCase))
     suite.addTest(makeSuite(TracAdminTestCase))
     return suite

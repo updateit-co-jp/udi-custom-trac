@@ -311,3 +311,35 @@ msgstr "ドラッグでこのルールの順番を変更する"
 msgid "Link to this diff"
 msgstr "この差分にリンクする"
 
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Drop files here to attach them"
+msgstr "ここにファイルをドロップして添付"
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Can't upload empty file"
+msgstr "空のファイルはアップロードできません"
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "File exceeds the maximum attachment size"
+msgstr "ファイルが添付の最大サイズを超えています"
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Uploading %(file)s (%(index)s of %(total)s)"
+msgstr "%(file)s をアップロード中 (%(index)s / %(total)s)"
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Attached %(count)s file(s)"
+msgstr "%(count)s 件のファイルを添付しました"
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Upload failed"
+msgstr "アップロードに失敗しました"
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Network error"
+msgstr "通信エラーが発生しました"
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Could not refresh the attachment list. Reload the page to update it."
+msgstr "添付ファイル一覧を更新できませんでした。ページを再読み込みしてください。"

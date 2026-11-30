@@ -306,3 +306,35 @@ msgstr ""
 msgid "Link to this diff"
 msgstr ""
 
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Drop files here to attach them"
+msgstr ""
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Can't upload empty file"
+msgstr ""
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "File exceeds the maximum attachment size"
+msgstr ""
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Uploading %(file)s (%(index)s of %(total)s)"
+msgstr ""
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Attached %(count)s file(s)"
+msgstr ""
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Upload failed"
+msgstr ""
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Network error"
+msgstr ""
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Could not refresh the attachment list. Reload the page to update it."
+msgstr ""
