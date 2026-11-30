@@ -75,8 +75,8 @@ const site = {
   guides: rstPages,
   // Update these together with each release; the top page shows them.
   release: {
-    tag: 'v1.8.0-dev-20261127',
-    date: '2026-11-27',
+    tag: 'v1.8.0-dev-20261130',
+    date: '2026-11-30',
     version: '1.8.0.dev0',
     kind: '開発版（Pre-release）',
   },
