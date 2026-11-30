@@ -24,8 +24,12 @@ jQuery(function($) {
   var succeeded = 0;
   var failures = [];
   var dragDepth = 0;
-  var statusBox = $('<div class="attachment-dnd-status"></div>')
+  var noticeTimer;
+  var refreshRequest;
+  var statusBox = $('<p class="attachment-dnd-status" role="status"></p>')
     .hide().prependTo(target);
+  var refreshWarning = $('<p class="attachment-dnd-status error" role="status"></p>')
+    .hide().insertAfter(statusBox);
   var dropHint = $('<p class="attachment-dnd-hint"></p>')
     .text(_("Drop files here to attach them"))
     .hide().appendTo(target);
@@ -41,12 +45,11 @@ jQuery(function($) {
   }
 
   function showNotice(text, isError) {
-    statusBox.empty().removeClass('error')
-      .toggleClass('error', !!isError)
-      .text(text).show();
+    statusBox.toggleClass('error', isError).text(text).show();
   }
 
   function enqueue(files) {
+    clearTimeout(noticeTimer);
     var tooLarge = [];
     $.each(files, function(i, file) {
       if (cfg.max_size >= 0 && file.size > cfg.max_size) {
@@ -86,6 +89,7 @@ jQuery(function($) {
     var form = new FormData();
     form.append('__FORM_TOKEN', cfg.token);
     form.append('action', 'new');
+    form.append('attachment_dnd', '1');
     form.append('attachment', file, file.name);
 
     var xhr = new XMLHttpRequest();
@@ -122,17 +126,13 @@ jQuery(function($) {
 
   function finish() {
     if (failures.length) {
-      statusBox.empty().addClass('error');
-      $('<span></span>').text(failures.join('\n')).appendTo(statusBox);
-      statusBox.css('white-space', 'pre-line');
+      showNotice(failures.join('\n'), true);
+    } else {
+      showNotice(_("Attached %(count)s file(s)", {count: succeeded}), false);
+      noticeTimer = setTimeout(function() { statusBox.hide(); }, 3000);
     }
     if (succeeded) {
       refreshList();
-    }
-    if (!failures.length) {
-      showNotice(_("Attached %(count)s file(s)", {count: succeeded}),
-                 false);
-      setTimeout(function() { statusBox.fadeOut(); }, 3000);
     }
     succeeded = 0;
     failures = [];
@@ -141,26 +141,38 @@ jQuery(function($) {
   // Replace the attachment list with the fresh one from the server,
   // keeping the heading node so that its folding handler stays bound.
   function refreshList() {
-    $.get(window.location.href, function(html) {
+    if (refreshRequest)
+      refreshRequest.abort();
+    refreshRequest = $.ajax({
+      url: window.location.href,
+      dataType: 'html',
+      cache: false
+    });
+    refreshRequest.done(function(html) {
       var doc = new DOMParser().parseFromString(html, 'text/html');
       var fresh = doc.getElementById('attachments');
-      if (!fresh) {
-        window.location.reload();
+      var freshList = fresh && fresh.querySelector('div.attachments');
+      var freshCount = fresh && fresh.querySelector('h3 .trac-count');
+      if (!freshList || !freshCount) {
+        showRefreshWarning();
         return;
       }
-      var heading = $(target).children('h3').get(0);
-      $.each($(target).contents().get(), function(i, node) {
-        if (node !== heading)
-          $(node).remove();
-      });
-      $.each($(fresh).contents().get(), function(i, node) {
-        if (node.nodeName !== 'H3')
-          $(target).append(document.importNode(node, true));
-      });
-      // restore the notice after the list was replaced
-      statusBox.prependTo(target);
-      dropHint.appendTo(target).hide();
-    }, 'html');
+      var currentList = $(target).children('div.attachments').get(0);
+      target.replaceChild(document.importNode(freshList, true), currentList);
+      $(target).children('h3').find('.trac-count').text(freshCount.textContent);
+      refreshWarning.hide();
+    }).fail(function(xhr, status) {
+      if (status !== 'abort')
+        showRefreshWarning();
+    }).always(function() {
+      refreshRequest = null;
+    });
+  }
+
+  function showRefreshWarning() {
+    refreshWarning
+      .text(_("Could not refresh the attachment list. Reload the page to update it."))
+      .show();
   }
 
   $(target).on('dragenter', function(event) {

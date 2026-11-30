@@ -215,7 +215,7 @@ class AttachmentModule(Component):
 
         if req.method == 'POST':
             if action == 'new':
-                if req.is_xhr:
+                if req.is_xhr and req.args.get('attachment_dnd') == '1':
                     self._do_save_xhr(req, attachment)  # always raises
                 else:
                     data = self._do_save(req, attachment)

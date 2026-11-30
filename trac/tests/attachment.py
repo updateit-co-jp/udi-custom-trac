@@ -641,8 +641,10 @@ class AttachmentXhrUploadTestCase(unittest.TestCase):
     def tearDown(self):
         self.env.reset_db_and_disk()
 
-    def _make_request(self, args, xhr=True, perm=None):
+    def _make_request(self, args, xhr=True, drag_and_drop=True, perm=None):
         path_info = '/attachment/parent_realm/parent_id'
+        if drag_and_drop:
+            args = dict(args, attachment_dnd='1')
         req = MockRequest(self.env, path_info=path_info, method='POST',
                           args=args)
         if xhr:
@@ -712,19 +714,23 @@ class AttachmentXhrUploadTestCase(unittest.TestCase):
         self.assertTrue(status.startswith('403'))
         self.assertFalse(body['ok'])
 
-    def test_plain_form_post_still_redirects(self):
-        """Non-XHR uploads keep the redirect to the attachment list."""
-        with tempfile.NamedTemporaryFile('w+b', dir=self.env.path) as file_:
-            file_.write(b'data')
-            file_.flush()
-            upload = Mock(filename=file_.name, file=file_)
-            req = self._make_request({'action': 'new', 'attachment': upload},
-                                     xhr=False)
-            module = AttachmentModule(self.env)
-            self.assertTrue(module.match_request(req))
-            with self.assertRaises(RequestDone):
-                module.process_request(req)
-        self.assertTrue(req.status_sent[0].startswith('303'))
+    def test_other_uploads_still_redirect(self):
+        module = AttachmentModule(self.env)
+        for xhr, drag_and_drop in ((False, False), (True, False),
+                                   (False, True)):
+            with self.subTest(xhr=xhr, drag_and_drop=drag_and_drop), \
+                    tempfile.NamedTemporaryFile('w+b',
+                                                 dir=self.env.path) as file_:
+                file_.write(b'data')
+                file_.flush()
+                upload = Mock(filename=file_.name, file=file_)
+                req = self._make_request(
+                    {'action': 'new', 'attachment': upload}, xhr=xhr,
+                    drag_and_drop=drag_and_drop)
+                self.assertTrue(module.match_request(req))
+                with self.assertRaises(RequestDone):
+                    module.process_request(req)
+                self.assertTrue(req.status_sent[0].startswith('303'))
 
 
 class LegacyAttachmentPolicyTestCase(unittest.TestCase):

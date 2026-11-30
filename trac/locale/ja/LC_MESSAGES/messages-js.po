@@ -339,3 +339,7 @@ msgstr "アップロードに失敗しました"
 #: trac/htdocs/js/attachment_dnd.js
 msgid "Network error"
 msgstr "通信エラーが発生しました"
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Could not refresh the attachment list. Reload the page to update it."
+msgstr "添付ファイル一覧を更新できませんでした。ページを再読み込みしてください。"

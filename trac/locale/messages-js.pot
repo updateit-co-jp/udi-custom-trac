@@ -334,3 +334,7 @@ msgstr ""
 #: trac/htdocs/js/attachment_dnd.js
 msgid "Network error"
 msgstr ""
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "Could not refresh the attachment list. Reload the page to update it."
+msgstr ""
