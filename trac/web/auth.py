@@ -15,8 +15,8 @@
 # Author: Jonas Borgström <jonas@edgewall.com>
 
 from abc import ABCMeta, abstractmethod
-from base64 import b64decode, b64encode
-from hashlib import md5, sha1
+from base64 import b64decode
+from hashlib import md5
 import hmac
 import os
 import re
@@ -346,8 +346,8 @@ class BasicAuthentication(PasswordFileAuthentication):
                           'package from PyPI' % u, file=sys.stderr)
 
         if any(h.startswith('{SHA}') for h in self.hash.values()):
-            print('Warning: %s contains unsalted SHA-1 password hashes. '
-                  'Regenerate those entries with bcrypt.' % filename,
+            print('Warning: %s contains unsupported unsalted SHA-1 password '
+                  'hashes. Regenerate those entries with bcrypt.' % filename,
                   file=sys.stderr)
 
         if self.hash == {}:
@@ -360,11 +360,9 @@ class BasicAuthentication(PasswordFileAuthentication):
         if the_hash is None:
             return False
 
-        # SHA-1
+        # Refuse unsalted SHA-1 even when a verifier is available.
         if the_hash.startswith('{SHA}'):
-            hash_ = str(b64encode(sha1(password.encode('utf-8')).digest()),
-                        'ascii')
-            return hmac.compare_digest(hash_, the_hash[5:])
+            return False
 
         # MD5
         if the_hash.startswith('$apr1$'):
