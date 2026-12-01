@@ -47,14 +47,14 @@
           <a href="{{ tagUrl }}" rel="noopener"><strong>{{ rel.tag }}</strong> を公開</a>
           <p>前回の公開以降に反映した主な変更です。</p>
           <ul class="plain-list">
-            <li>チケット画面へのドラッグ＆ドロップによる添付ファイルアップロードを追加</li>
-            <li>ドラッグ＆ドロップ時の表示フィードバックと、既存のリダイレクトを修正</li>
-            <li>クエリのフィルタラベルとチェックボックスの表示崩れを修正</li>
-            <li>jQuery をリサイザー、keyboard_nav、log_graph から削除</li>
-            <li>pkg_resources から importlib ベースの metadata / リソース取得へ移行</li>
-            <li>非対応の Python・プラットフォーム向けのプラグイン egg をスキップ</li>
-            <li>変更セット検索の結果にリポジトリ名を表示</li>
-            <li>Wiki・時間範囲・通知アドレスなどの細かな不具合を修正</li>
+            <li>Digest 認証を request-target に束縛し、プロキシ経由のリクエストに対応</li>
+            <li>salt なし SHA-1 ハッシュの Basic 認証を拒否し、移行の警告を表示</li>
+            <li>永続認証 cookie の有効期限をサーバー側でも強制</li>
+            <li>リポジトリ ZIP・revision log・Wiki 履歴に権限チェックを適用</li>
+            <li>チケットクエリのページング・件数計算の修正と、CC によるグルーピングの禁止</li>
+            <li>レポートの SQL 表示を REPORT_SQL_VIEW 権限で制御し、行のフィルタ後にページング</li>
+            <li>添付ファイルの閲覧権限を画像メタデータ読み込み前に確認</li>
+            <li>Wiki の範囲削除と履歴ページのパラメータ処理を修正</li>
           </ul>
         </div>
       </li>
