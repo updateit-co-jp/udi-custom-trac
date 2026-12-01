@@ -23,6 +23,7 @@ import re
 import sys
 import unittest
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from trac.attachment import Attachment
 from trac.notification.api import NotificationSystem
@@ -33,7 +34,7 @@ from trac.tests.notification import SMTP_TEST_PORT, SMTPThreadedServer, \
 from trac.ticket.model import Ticket
 from trac.ticket.notification import (
     BatchTicketChangeEvent, Subscription, TicketChangeEvent,
-    TicketNotificationSystem)
+    TicketNotificationSystem, TicketPreviousUpdatersSubscriber)
 from trac.ticket.test import insert_ticket
 from trac.ticket.web_ui import TicketModule
 from trac.util.datefmt import datetime_now, utc
@@ -265,6 +266,23 @@ class RecipientTestCase(unittest.TestCase):
         # Validate with and without a default domain
         for enable in False, True:
             _test_updater(enable)
+
+    def test_previous_updater_needs_current_ticket_view(self):
+        config_subscriber(self.env, updater=True)
+        self.env.insert_users([('reader', 'Reader', 'reader@example.org')])
+        ticket = insert_ticket(self.env)
+        when = datetime_now(utc)
+        ticket.save_changes('reader', 'Earlier update', when=when)
+        event = TicketChangeEvent('changed', ticket, when, 'editor')
+        subscriber = TicketPreviousUpdatersSubscriber(self.env)
+        for can_view in (True, False):
+            with self.subTest(can_view=can_view):
+                with patch.object(PermissionSystem, 'check_permission',
+                                  return_value=can_view) as check:
+                    recipients = list(subscriber.matches(event))
+                self.assertEqual(can_view, bool(recipients))
+                self.assertEqual(('TICKET_VIEW', 'reader', ticket.resource),
+                                 check.call_args.args[:3])
 
     def test_always_notify_owner(self):
         """The `always_notify_owner` option."""

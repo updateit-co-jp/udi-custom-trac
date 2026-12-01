@@ -31,7 +31,7 @@ from trac.notification.mail import (RecipientMatcher, create_message_id,
                                     get_from_author, get_message_addresses,
                                     set_header)
 from trac.notification.model import Subscription
-from trac.perm import PermissionSystem
+from trac.perm import PermissionCache, PermissionSystem
 from trac.ticket.api import translation_deactivated
 from trac.ticket.model import Ticket, sort_tickets_by_priority
 from trac.util import lazy
@@ -629,7 +629,8 @@ class TicketPreviousUpdatersSubscriber(Component):
                 WHERE ticket=%s
                 """, (event.target.id,))
                         if author != event.author]
-        return _ticket_change_subscribers(self, updaters)
+        return _ticket_change_subscribers(
+            self, updaters, event.target.resource if updaters else None)
 
     def description(self):
         return _("Ticket that I previously updated is modified")
@@ -771,7 +772,7 @@ def _is_ticket_change_event(event):
                               'attachment deleted')
 
 
-def _ticket_change_subscribers(subscriber, candidates):
+def _ticket_change_subscribers(subscriber, candidates, ticket_resource=None):
     if not candidates:
         return
     if not isinstance(candidates, (list, set, tuple)):
@@ -785,6 +786,10 @@ def _ticket_change_subscribers(subscriber, candidates):
         if not recipient:
             continue
         sid, auth, addr = recipient
+        if ticket_resource is not None:
+            perm = PermissionCache(subscriber.env, sid if auth else None)
+            if 'TICKET_VIEW' not in perm(ticket_resource):
+                continue
 
         # Default subscription
         for s in subscriber.default_subscriptions():
