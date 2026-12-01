@@ -451,6 +451,19 @@ class DigestAuthentication(PasswordFileAuthentication):
         write = start_response('401 Unauthorized', headers)
         write(b'')
 
+    def _matches_request_target(self, uri, environ):
+        target = environ.get('trac.request_target')
+        if target is not None:
+            return uri == target
+
+        # External WSGI gateways may only expose the decoded path.
+        path, _, query = uri.partition('?')
+        request_path = environ.get('SCRIPT_NAME', '') + \
+                       environ.get('PATH_INFO', '')
+        return (path.startswith('/') and
+                urllib.parse.unquote(path, 'iso-8859-1') == request_path and
+                query == environ.get('QUERY_STRING', ''))
+
     def do_auth(self, environ, start_response):
         header = environ.get('HTTP_AUTHORIZATION')
         if not header or not header.startswith('Digest'):
@@ -468,6 +481,10 @@ class DigestAuthentication(PasswordFileAuthentication):
         # Unknown user?
         self.check_reload()
         if auth['username'] not in self.hash:
+            self.send_auth_request(environ, start_response)
+            return None
+
+        if not self._matches_request_target(auth['uri'], environ):
             self.send_auth_request(environ, start_response)
             return None
 

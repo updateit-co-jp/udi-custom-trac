@@ -183,6 +183,7 @@ class WSGIRequestHandler(BaseHTTPRequestHandler):
         environ = self.server.environ.copy()
         environ['SERVER_PROTOCOL'] = self.request_version
         environ['REQUEST_METHOD'] = self.command
+        environ['trac.request_target'] = self.path
 
         if '?' in self.path:
             path_info, query_string = self.path.split('?', 1)
