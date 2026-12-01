@@ -332,6 +332,11 @@ ORDER BY COALESCE(t.id,0)=0,t.id""")
         self.assertEqual(['milestone1', 'milestone1'],
                          [t['milestone'] for t in tickets])
 
+    def test_cc_is_not_a_grouping_field(self):
+        query = Query.from_string(self.env, 'group=cc&col=id|cc')
+        self.assertIsNone(query.group)
+        self.assertIn('cc', query.get_columns())
+
     def test_all_grouped_by_milestone(self):
         query = Query(self.env, order='id', group='milestone')
         sql, args = query.get_sql()
