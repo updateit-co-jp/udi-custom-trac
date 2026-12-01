@@ -284,11 +284,15 @@ class WikiModule(Component):
         version = req.args.getint('version')
         old_version = req.args.getint('old_version', version)
 
-        with self.env.db_transaction:
+        with self.env.db_transaction as db:
             if version and old_version and version > old_version:
-                # delete from `old_version` exclusive to `version` inclusive:
-                for v in range(old_version, version):
-                    page.delete(v + 1)
+                # Only visit stored versions in (old_version, version].
+                for (v,) in db("""
+                        SELECT version FROM wiki
+                        WHERE name=%s AND version>%s AND version<=%s
+                        ORDER BY version
+                        """, (page.name, max(0, old_version), version)):
+                    page.delete(v)
             else:
                 # only delete that `version`, or the whole page if `None`
                 page.delete(version)

@@ -13,6 +13,7 @@
 
 import re
 import unittest
+from unittest.mock import patch
 
 from trac.perm import DefaultPermissionStore, PermissionCache
 from trac.test import EnvironmentStub, MockRequest, makeSuite
@@ -195,6 +196,25 @@ class WikiModuleTestCase(unittest.TestCase):
         self.assertIn('The page SandBox has been deleted.',
                       req.chrome.get('notices'))
         self.assertEqual(False, WikiPage(self.env, 'SandBox').exists)
+
+    def test_delete_page_version_range_with_gap(self):
+        page = WikiPage(self.env, 'SandBox')
+        for version in range(1, 7):
+            page.text = 'Contents for version %d' % version
+            page.save('trac', 'edit page')
+        page.delete(3)
+
+        mod = WikiModule(self.env)
+        req = MockRequest(self.env, path_info='/wiki/SandBox', method='POST',
+                          args={'action': 'delete', 'old_version': '1',
+                                'version': '5'})
+        self.assertTrue(mod.match_request(req))
+        with patch.object(WikiPage, 'delete', autospec=True,
+                          side_effect=WikiPage.delete) as delete:
+            self.assertRaises(RequestDone, mod.process_request, req)
+        self.assertEqual([2, 4, 5],
+                         [call.args[1] for call in delete.call_args_list])
+        self.assertEqual([6, 1], [entry[0] for entry in page.get_history()])
 
     def _render_template(self, req, template, data):
         content = Chrome(self.env).render_template(req, template, data,
