@@ -16,7 +16,7 @@ import os.path
 import unittest
 
 from trac.core import Component, TracError, implements
-from trac.perm import IPermissionPolicy
+from trac.perm import IPermissionPolicy, PermissionError
 from trac.resource import Resource
 from trac.test import MockRequest, makeSuite
 from trac.util.datefmt import utc
@@ -49,10 +49,13 @@ class TestLogModulePermissionPolicy(Component):
     implements(IPermissionPolicy)
 
     def check_permission(self, action, username, resource, perm):
-        if action == 'LOG_VIEW':
+        if action == 'LOG_VIEW' and resource is not None:
             if resource.realm != 'source':
                 raise AssertionError('Invalid realm %r' % resource.realm)
-            if resource.id == 'deny' or resource.id.endswith('/deny'):
+            if resource.id in ('deny', 'file-old') or \
+                    resource.id.endswith('/deny'):
+                return False
+            if resource.id == 'file' and resource.version == 97:
                 return False
             if resource.id == 'allow' or resource.id.endswith('/allow'):
                 return True
@@ -499,6 +502,42 @@ class LogModuleTestCase(RequestHandlerPermissionsTestCaseBase):
         self.assertEqual(['delete', 'move', 'add'],
                          [item['change'] for item in items])
         self.assertNotIn('next', req.chrome['links'])
+
+    def test_log_requires_permission_on_requested_revision(self):
+        self.env.config.set('trac', 'permission_policies',
+            'TestLogModulePermissionPolicy, DefaultPermissionPolicy')
+        req = MockRequest(self.env, authname='user',
+                          path_info='/log/mock/file', args={'rev': '97'})
+
+        with self.assertRaises(PermissionError) as cm:
+            self.process_request(req)
+        self.assertEqual('LOG_VIEW', cm.exception.action)
+        self.assertEqual(Resource('source', 'file', 97,
+                                  Resource('repository', 'mock')),
+                         cm.exception.resource)
+
+    def test_log_filters_revisions_and_copy_sources(self):
+        self.env.config.set('trac', 'permission_policies',
+            'TestLogModulePermissionPolicy, DefaultPermissionPolicy')
+        for args, expected in (
+                ({'revs': '94-100'}, [100, 94, 91]),
+                ({'mode': 'path_history'}, [100, 40]),
+                ({'mode': 'follow_copy', 'rev': '43'}, [43, 40]),
+                ({'mode': 'follow_copy', 'rev': '43', 'format': 'rss'},
+                 [43, 40]),
+                ({'mode': 'follow_copy', 'rev': '43', 'format': 'changelog'},
+                 [43, 40])):
+            with self.subTest(args=args):
+                req = MockRequest(self.env, authname='user',
+                                  path_info='/log/mock/file', args=args)
+                data = self.process_request(req)[1]
+                self.assertEqual(expected, [item['rev']
+                                            for item in data['items']])
+                self.assertEqual({'file'}, {item['path']
+                                            for item in data['items']})
+                if expected[0] == 100:
+                    self.assertIsNone(data['items'][0]['existing_rev'])
+                self.assertNotIn('next', req.chrome['links'])
 
     def test_log_link_checking_repository_resource(self):
         self.env.config.set('trac', 'permission_policies',

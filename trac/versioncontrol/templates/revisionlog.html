@@ -218,11 +218,15 @@
                 </a>
               </td>
               <td class="rev">
+                # if item.existing_rev is not none:
                 <a href="${href.browser(reponame, item.path,
                                         rev=item.existing_rev)}"
                    title="${_('Browse at revision %(rev)s',
                               rev=display_rev(item.existing_rev))}">
                   @${display_rev(item.existing_rev)}</a>
+                # else:
+                @${display_rev(item.rev)}
+                # endif
                 # if item.change == 'delete':
                 <a class="chgset" href="${href.changeset(item.rev)}"
                    title="${_('View removal changeset [%(rev)s]',
