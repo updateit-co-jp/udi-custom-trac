@@ -132,7 +132,8 @@ class Query(object):
         if self.order != 'id' and self.order not in field_names:
             self.order = 'priority'
 
-        if self.group not in field_names:
+        # Group labels and links can expose raw CC addresses.
+        if self.group == 'cc' or self.group not in field_names:
             self.group = None
 
         constraint_cols = {}

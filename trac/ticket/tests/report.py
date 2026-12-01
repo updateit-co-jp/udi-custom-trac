@@ -382,6 +382,22 @@ SELECT p.value AS __color__,
         data = self.report_module.process_request(req)[1]
         self.assertEqual('Report failed: <error>', data['message'])
 
+    def test_report_execution_details_require_sql_view(self):
+        permissions = PermissionSystem(self.env)
+        permissions.revoke_permission('anonymous', 'REPORT_SQL_VIEW')
+        permissions.grant_permission('editor', 'REPORT_SQL_VIEW')
+        table = 'missing_report_source'
+        rid = self._insert_report('Broken report', 'SELECT * FROM ' + table, '')
+        for user in ('reader', 'editor'):
+            with self.subTest(user=user):
+                req = MockRequest(self.env, authname=user,
+                                  path_info='/report/%d' % rid)
+                message = self._process_request(req)[1]['message']
+                if user == 'editor':
+                    self.assertIn(table, str(message))
+                else:
+                    self.assertEqual('Report execution failed.', message)
+
     def test_title_and_description_with_sub_vars(self):
         with self.env.db_transaction:
             id_ = self._insert_report(
