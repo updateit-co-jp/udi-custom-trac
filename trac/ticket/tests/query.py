@@ -18,7 +18,7 @@ import unittest
 
 from trac.core import Component, implements
 from trac.mimeview.api import Mimeview
-from trac.perm import IPermissionPolicy
+from trac.perm import IPermissionPolicy, PermissionSystem
 from trac.test import Mock, EnvironmentStub, MockPerm, MockRequest, makeSuite
 from trac.ticket.api import TicketSystem
 from trac.ticket.model import Milestone, Severity, Ticket, Version
@@ -170,6 +170,30 @@ class QueryTestCase(unittest.TestCase):
                                             'format=' + format)
                 self.assertEqual(str(self.n_tickets - len(hidden)),
                                  result.as_text())
+
+    def test_ticket_query_macro_hides_email_in_group_labels_and_links(self):
+        address = 'reader@example.org'
+        insert_ticket(self.env, owner=address, reporter=address)
+        permissions = PermissionSystem(self.env)
+        permissions.grant_permission('email-reader', 'EMAIL_VIEW')
+        macro = TicketQueryMacro(self.env)
+        for username in ('reader', 'email-reader'):
+            req = MockRequest(self.env, authname=username)
+            fmt = Mock(req=req, context=web_context(req))
+            for group in ('owner', 'reporter'):
+                for format in ('list', 'compact'):
+                    with self.subTest(username=username, group=group,
+                                      format=format):
+                        result = macro.expand_macro(
+                            fmt, 'TicketQuery',
+                            'group=%s,format=%s' % (group, format))
+                        html = str(result)
+                        if username == 'email-reader':
+                            self.assertIn(address, html)
+                        else:
+                            self.assertNotIn(address, html)
+                            self.assertNotIn('reader%40example.org', html)
+                            self.assertIn('reader', html)
 
     def _render_template(self, req, template, data):
         rendered = Chrome(self.env).render_template(req, template, data,

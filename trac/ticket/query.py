@@ -38,7 +38,8 @@ from trac.util.datefmt import (datetime_now, from_utimestamp,
                                to_timestamp, to_utimestamp, utc, user_time)
 from trac.util.html import tag
 from trac.util.presentation import Paginator
-from trac.util.text import (empty, escape_spreadsheet_cell, quote_query_string,
+from trac.util.text import (empty, escape_spreadsheet_cell,
+                            obfuscate_email_address, quote_query_string,
                             shorten_line)
 from trac.util.translation import _, cleandoc_, ngettext, tag_
 from trac.web import arg_list_to_args, parse_arg_list, IRequestHandler
@@ -1573,6 +1574,16 @@ class TicketQueryMacro(WikiMacroBase):
         def ticket_groups():
             groups = []
             for v, g in groupby(tickets, lambda t: t[query.group]):
+                members = list(g)
+                label = v
+                if query.group in ('owner', 'reporter') and \
+                        not Chrome(self.env).show_email_addresses and \
+                        any('EMAIL_VIEW' not in req.perm(self.realm, t['id'])
+                            for t in members):
+                    label = obfuscate_email_address(v)
+                if label != v:
+                    groups.append((label, members, None, None))
+                    continue
                 q = Query.from_string(self.env, query_string)
                 # produce the hint for the group
                 q.group = q.groupdesc = None
@@ -1586,7 +1597,7 @@ class TicketQueryMacro(WikiMacroBase):
                     constraint[str(query.group)] = v
                 q.order = order
                 href = q.get_href(formatter.context.href)
-                groups.append((v, [t for t in g], href, title))
+                groups.append((v, members, href, title))
             return groups
 
         if format == 'compact':
