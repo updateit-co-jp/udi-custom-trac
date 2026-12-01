@@ -21,6 +21,7 @@ import hmac
 import os
 import re
 import smtplib
+import ssl
 from email import policy
 from email.charset import BASE64, QP, SHORTEST, Charset
 from email.header import Header
@@ -721,7 +722,7 @@ class SmtpEmailSender(Component):
         """Password for authenticating with SMTP server.""")
 
     use_tls = BoolOption('notification', 'use_tls', 'false',
-        """Use SSL/TLS to send notifications over SMTP.""")
+        """Use STARTTLS and verify the SMTP server certificate and hostname.""")
 
     @lazy
     def smtp_class(self):
@@ -762,7 +763,7 @@ class SmtpEmailSender(Component):
                 if 'starttls' not in server.esmtp_features:
                     raise ConfigurationError(_("TLS enabled but server does "
                                                "not support TLS"))
-                server.starttls()
+                server.starttls(context=ssl.create_default_context())
                 server.ehlo()
             if self.smtp_user:
                 server.login(self.smtp_user, self.smtp_password)
@@ -775,10 +776,9 @@ class SmtpEmailSender(Component):
             if self.use_tls:
                 # avoid false failure detection when the server closes
                 # the SMTP connection with TLS enabled
-                import socket
                 try:
                     server.quit()
-                except socket.sslerror:
+                except ssl.SSLEOFError:
                     pass
             else:
                 server.quit()
