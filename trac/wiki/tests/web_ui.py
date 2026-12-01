@@ -15,7 +15,8 @@ import re
 import unittest
 from unittest.mock import patch
 
-from trac.perm import DefaultPermissionStore, PermissionCache
+from trac.core import Component, implements
+from trac.perm import DefaultPermissionStore, IPermissionPolicy, PermissionCache
 from trac.test import EnvironmentStub, MockRequest, makeSuite
 from trac.web.api import HTTPBadRequest, RequestDone
 from trac.web.chrome import Chrome
@@ -64,6 +65,16 @@ class DefaultWikiPolicyTestCase(unittest.TestCase):
                                              self.page.resource, perm_cache))
 
 
+class WikiHistoryPermissionPolicy(Component):
+
+    implements(IPermissionPolicy)
+
+    def check_permission(self, action, username, resource, perm):
+        if action == 'WIKI_VIEW' and resource and resource.realm == 'wiki' \
+                and resource.id == 'HistoryPage' and resource.version == 2:
+            return False
+
+
 class WikiModuleTestCase(unittest.TestCase):
 
     def setUp(self):
@@ -81,6 +92,33 @@ class WikiModuleTestCase(unittest.TestCase):
 
     def tearDown(self):
         self.env.reset_db()
+
+    def test_history_paginates_only_visible_versions(self):
+        self.env.enable_component(WikiHistoryPermissionPolicy)
+        self.env.config.set('trac', 'permission_policies',
+                            'WikiHistoryPermissionPolicy, '
+                            'DefaultPermissionPolicy')
+        page = WikiPage(self.env, 'HistoryPage')
+        for version in range(1, 4):
+            page.text = 'Contents %d' % version
+            page.save('author-%d' % version, 'comment-%d' % version)
+
+        for params, expected, has_next in (
+                ({'max': 1}, [3], True),
+                ({'max': 1, 'page': 2}, [1], False),
+                ({'max': 1, 'page': 3}, [3], True),
+                ({'max': 0}, [3, 1], False)):
+            with self.subTest(params=params):
+                req = MockRequest(self.env, authname='anonymous',
+                                  path_info='/wiki/HistoryPage',
+                                  args=dict(params, action='history'))
+                module = WikiModule(self.env)
+                self.assertTrue(module.match_request(req))
+                template, data = module.process_request(req)
+                self.assertEqual('history_view.html', template)
+                self.assertEqual(expected, [row['version']
+                                            for row in data['history']])
+                self.assertEqual(has_next, 'next' in req.chrome['links'])
 
     def test_invalid_post_request_raises_exception(self):
         req = MockRequest(self.env, method='POST', action=None)

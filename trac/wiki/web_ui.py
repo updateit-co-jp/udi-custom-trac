@@ -16,6 +16,7 @@
 # Author: Jonas Borgström <jonas@edgewall.com>
 #         Christopher Lenz <cmlenz@gmx.de>
 
+from itertools import islice
 import re
 
 from trac.attachment import AttachmentModule, Attachment
@@ -605,12 +606,18 @@ class WikiModule(Component):
 
         data = self._page_data(req, page, 'history')
 
+        def visible_history():
+            for row in page.get_history():
+                if 'WIKI_VIEW' in req.perm(page.resource(version=row[0])):
+                    yield row
+
         page_size = req.args.as_int('max', 100, min=0, max=1000)
         history_page = req.args.as_int('page', 1, min=1)
         if page_size:
             def get_page(number):
-                return list(page.get_history(
-                    page_size + 1, (number - 1) * page_size))
+                offset = (number - 1) * page_size
+                return list(islice(visible_history(), offset,
+                                   offset + page_size + 1))
 
             items = []
             if (history_page - 1) * page_size < page.version:
@@ -635,7 +642,7 @@ class WikiModule(Component):
             prevnext_nav(req, _('Previous Page'), _('Next Page'))
             revisions = items[:page_size]
         else:
-            revisions = page.get_history()
+            revisions = visible_history()
 
         history = []
         for version, date, author, comment in revisions:
