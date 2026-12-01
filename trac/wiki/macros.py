@@ -702,9 +702,12 @@ class ImageMacro(WikiMacroBase):
         else:
             return system_message(_("No filespec given"))
         if attachment:
-            try:
-                desc = get_resource_summary(self.env, attachment)
-            except ResourceNotFound:
+            if 'ATTACHMENT_VIEW' in formatter.perm(attachment):
+                try:
+                    desc = get_resource_summary(self.env, attachment)
+                except ResourceNotFound:
+                    pass
+            if desc is None:
                 link = None
                 raw_url = chrome_resource_path(formatter.context.req,
                                                'common/attachment.png')
@@ -712,11 +715,9 @@ class ImageMacro(WikiMacroBase):
                          id=attachment.id,
                          parent=get_resource_name(self.env, attachment.parent))
             else:
-                if 'ATTACHMENT_VIEW' in formatter.perm(attachment):
-                    url = get_resource_url(self.env, attachment,
-                                           formatter.href)
-                    raw_url = get_resource_url(self.env, attachment,
-                                               formatter.href, format='raw')
+                url = get_resource_url(self.env, attachment, formatter.href)
+                raw_url = get_resource_url(self.env, attachment,
+                                           formatter.href, format='raw')
 
         if desc:
             for key in ('title', 'alt'):
