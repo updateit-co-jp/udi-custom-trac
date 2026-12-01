@@ -153,9 +153,10 @@ class Environment(Component, ComponentManager):
     secure_cookies = BoolOption('trac', 'secure_cookies', False,
         """Restrict cookies to HTTPS connections.
 
-        When true, set the `secure` flag on all cookies so that they
-        are only sent to the server on HTTPS connections. Use this if
-        your Trac instance is only accessible through HTTPS.
+        Trac sets the `secure` flag on its cookies on HTTPS requests.
+        Enable this option to also set the flag when the web server
+        reports HTTP to Trac, for example behind a TLS-terminating
+        reverse proxy.
         """)
 
     anonymous_session_lifetime = IntOption(

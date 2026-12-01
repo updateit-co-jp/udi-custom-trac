@@ -210,7 +210,7 @@ class LoginModule(Component):
             req.outcookie['trac_auth']['domain'] = self.auth_cookie_domain
         req.outcookie['trac_auth']['path'] = self.auth_cookie_path \
                                              or req.base_path or '/'
-        if self.env.secure_cookies:
+        if req.scheme == 'https' or self.env.secure_cookies:
             req.outcookie['trac_auth']['secure'] = True
         req.outcookie['trac_auth']['httponly'] = True
         if lifetime > 0:
@@ -253,7 +253,7 @@ class LoginModule(Component):
         req.outcookie['trac_auth']['path'] = self.auth_cookie_path \
                                              or req.base_path or '/'
         req.outcookie['trac_auth']['expires'] = -10000
-        if self.env.secure_cookies:
+        if req.scheme == 'https' or self.env.secure_cookies:
             req.outcookie['trac_auth']['secure'] = True
         req.outcookie['trac_auth']['httponly'] = True
 
