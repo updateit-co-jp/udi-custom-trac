@@ -582,8 +582,6 @@ class ReportModule(Component):
                     row['__idx__'] = row_idx
                     if col in self._html_cols:
                         row[col] = value
-                    if col in ('report', 'ticket', 'id', '_id'):
-                        row['id'] = value
                     # Special casing based on column name
                     col = col.strip('_')
                     if col in ('reporter', 'cc', 'owner'):
@@ -591,6 +589,8 @@ class ReportModule(Component):
                     cell_group.append(cell)
                 cell_groups.append(cell_group)
             resource = self._row_resource(cols, result)
+            if resource.id is not None:
+                row['id'] = resource.id
             if email_cells:
                 for cell in email_cells:
                     emails = chrome.format_emails(context.child(resource),
@@ -674,7 +674,7 @@ class ReportModule(Component):
         realm = TicketSystem.realm
         resource_id = parent_realm = parent_id = None
         for col, value in zip(cols, row):
-            if col in ('report', 'ticket', 'id', '_id'):
+            if col in ('ticket', 'id', '_id'):
                 resource_id = cell_value(value)
             elif col.strip('_') == 'realm':
                 realm = cell_value(value)

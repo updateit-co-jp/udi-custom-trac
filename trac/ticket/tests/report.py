@@ -352,7 +352,8 @@ SELECT p.value AS __color__,
         insert_ticket(self.env, summary='Visible second')
         rid = self._insert_report(
             'Grouped report',
-            'SELECT id AS ticket, summary AS __group__ FROM ticket ORDER BY id',
+            'SELECT id AS ticket, summary AS __group__, '
+            '(SELECT MIN(id) FROM ticket) AS report FROM ticket ORDER BY id',
             '')
 
         def check_permission(action, username, resource, perm):
