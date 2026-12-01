@@ -429,7 +429,10 @@ class DigestAuthentication(PasswordFileAuthentication):
     def parse_auth_header(self, authorization):
         values = {}
         for value in urllib.request.parse_http_list(authorization):
-            n, v = value.split('=', 1)
+            n, sep, v = value.partition('=')
+            n, v = n.strip(), v.strip()
+            if not sep or not n or not v or n in values:
+                return {}
             if v[0] == '"' and v[-1] == '"':
                 values[n] = v[1:-1]
             else:
@@ -453,18 +456,17 @@ class DigestAuthentication(PasswordFileAuthentication):
 
     def do_auth(self, environ, start_response):
         header = environ.get('HTTP_AUTHORIZATION')
-        if not header or not header.startswith('Digest'):
+        if not header or not header.startswith('Digest '):
             self.send_auth_request(environ, start_response)
             return None
 
         auth = self.parse_auth_header(header[7:])
         required_keys = ['username', 'realm', 'nonce', 'uri', 'response',
                          'nc', 'cnonce']
-        # Invalid response?
-        for key in required_keys:
-            if key not in auth:
-                self.send_auth_request(environ, start_response)
-                return None
+        if auth.get('qop') != 'auth' or \
+                any(key not in auth for key in required_keys):
+            self.send_auth_request(environ, start_response)
+            return None
         # Unknown user?
         self.check_reload()
         if auth['username'] not in self.hash:
