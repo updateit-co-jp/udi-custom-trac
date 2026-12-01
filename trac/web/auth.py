@@ -16,7 +16,6 @@
 
 from abc import ABCMeta, abstractmethod
 from base64 import b64decode, b64encode
-from collections import OrderedDict
 from hashlib import md5, sha1
 import hmac
 import os
@@ -402,13 +401,13 @@ class DigestAuthentication(PasswordFileAuthentication):
     (:rfc:`2617`)."""
 
     NONCE_LIFETIME = 300
-    MAX_USED_NONCES = 4096
 
     def __init__(self, htdigest, realm):
         # FIXME pass a logger
         self._nonce_key = os.urandom(32)
         self._nonce_lock = threading.Lock()
-        self._used_nonces = OrderedDict()
+        self._used_nonces = {}
+        self._nonce_cleanup_at = 0
         self.realm = realm
         self.hash = {}
         PasswordFileAuthentication.__init__(self, htdigest)
@@ -469,14 +468,18 @@ class DigestAuthentication(PasswordFileAuthentication):
             now = int(monotonic())
             if not 0 <= now - issued < self.NONCE_LIFETIME:
                 return False
-            used_nonces = self._used_nonces
-            while used_nonces and next(iter(used_nonces.values())) <= now:
-                used_nonces.popitem(last=False)
-            if nonce in used_nonces or len(used_nonces) >= self.MAX_USED_NONCES:
+            # Nonces issued in the same second expire together.
+            if now >= self._nonce_cleanup_at:
+                cutoff = now - self.NONCE_LIFETIME
+                expired = [second for second in self._used_nonces
+                           if second <= cutoff]
+                for second in expired:
+                    del self._used_nonces[second]
+                self._nonce_cleanup_at = now + 1
+            used = self._used_nonces.setdefault(issued, set())
+            if nonce in used:
                 return False
-            # Keep entries ordered by consumption time. Each entry remains
-            # until at least the end of its nonce's validity.
-            used_nonces[nonce] = now + self.NONCE_LIFETIME
+            used.add(nonce)
             return True
 
     def send_auth_request(self, environ, start_response, stale='false'):

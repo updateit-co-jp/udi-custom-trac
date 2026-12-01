@@ -216,16 +216,26 @@ class DigestAuthenticationTestCase(unittest.TestCase):
         self.assertTrue(auth._consume_nonce(original))
         self.assertFalse(auth._consume_nonce(original))
 
+    def test_nonce_consumption_has_no_fixed_capacity(self):
+        auth = self._make_auth()
+        with patch('trac.web.auth.monotonic', return_value=1000):
+            for _ in range(4097):
+                self.assertTrue(auth._consume_nonce(auth._new_nonce()))
+
     @patch('trac.web.auth.monotonic', return_value=1000)
     def test_nonce_expires_and_used_entries_are_reclaimed(self, clock):
         auth = self._make_auth()
-        auth.MAX_USED_NONCES = 1
         first = auth._new_nonce()
         unused = auth._new_nonce()
+        clock.return_value += 1
         self.assertTrue(auth._consume_nonce(first))
-        clock.return_value += auth.NONCE_LIFETIME
+        recent = auth._new_nonce()
+        self.assertTrue(auth._consume_nonce(recent))
+        clock.return_value += auth.NONCE_LIFETIME - 1
         self.assertFalse(auth._consume_nonce(unused))
         self.assertTrue(auth._consume_nonce(auth._new_nonce()))
+        self.assertNotIn(1000, auth._used_nonces)
+        self.assertFalse(auth._consume_nonce(recent))
 
     def test_extra_entries_ignored(self):
         """Extra entries and comments are ignored."""
