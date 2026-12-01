@@ -14,7 +14,7 @@
 import unittest
 
 from trac.web.tests import api, auth, cgi_frontend, chrome, href, session, \
-                           wikisyntax, main
+                           standalone, wikisyntax, main
 
 def test_suite():
     suite = unittest.TestSuite()
@@ -24,6 +24,7 @@ def test_suite():
     suite.addTest(chrome.test_suite())
     suite.addTest(href.test_suite())
     suite.addTest(session.test_suite())
+    suite.addTest(standalone.test_suite())
     suite.addTest(wikisyntax.test_suite())
     suite.addTest(main.test_suite())
     return suite

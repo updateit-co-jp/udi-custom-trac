@@ -502,6 +502,55 @@ class DigestAuthentication(PasswordFileAuthentication):
         write = start_response('401 Unauthorized', headers)
         write(b'')
 
+    @staticmethod
+    def _matches_request_target(uri, environ):
+        target = environ.get('trac.request_target')
+        public_url = environ.get('trac.digest_public_url')
+        try:
+            target_url = (urllib.parse.urlsplit(target)
+                          if target and not target.startswith('/') else None)
+            uri_url = (urllib.parse.urlsplit(uri)
+                       if not uri.startswith('/') else None)
+        except ValueError:
+            return False
+
+        if target_url is not None and (
+                target_url.scheme not in ('http', 'https') or
+                not target_url.netloc or '#' in target):
+            return False
+
+        if uri_url is not None:
+            origin = public_url or target_url
+            if origin:
+                scheme, host = origin.scheme, origin.netloc
+            else:
+                scheme = environ.get('wsgi.url_scheme')
+                host = environ.get('HTTP_HOST')
+            if (uri_url.scheme not in ('http', 'https') or
+                    uri_url.scheme != scheme or not host or
+                    uri_url.netloc.lower() != host.lower() or '#' in uri):
+                return False
+            path = uri_url.path or '/'
+            uri = path + ('?' + uri_url.query if '?' in uri else '')
+
+        prefix = public_url.path.rstrip('/') if public_url else ''
+        if target is not None:
+            if target_url is not None:
+                path = target_url.path or '/'
+                target = path + ('?' + target_url.query if '?' in target else '')
+            return uri == prefix + target
+
+        # External WSGI gateways may only expose the decoded path.
+        path, _, query = uri.partition('?')
+        if not path.startswith('/') or \
+                (prefix and not path.startswith(prefix + '/')):
+            return False
+        path = path[len(prefix):]
+        request_path = environ.get('SCRIPT_NAME', '') + \
+                       environ.get('PATH_INFO', '')
+        return (urllib.parse.unquote(path, 'iso-8859-1') == request_path and
+                query == environ.get('QUERY_STRING', ''))
+
     def do_auth(self, environ, start_response):
         header = environ.get('HTTP_AUTHORIZATION')
         if not header or not header.startswith('Digest '):
@@ -518,6 +567,10 @@ class DigestAuthentication(PasswordFileAuthentication):
         # Unknown user?
         self.check_reload()
         if auth['username'] not in self.hash:
+            self.send_auth_request(environ, start_response)
+            return None
+
+        if not self._matches_request_target(auth['uri'], environ):
             self.send_auth_request(environ, start_response)
             return None
 

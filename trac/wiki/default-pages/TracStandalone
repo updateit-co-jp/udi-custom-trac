@@ -197,7 +197,8 @@ echo ${user}:${realm}:$(printf "${user}:${realm}:${password}" | md5sum - | sed -
 Here's the online help, as a reminder (`tracd -h` or `tracd --help`):
 {{{
 usage: tracd [-h] [--version] [-e PARENTDIR | -s]
-             [-a DIGESTAUTH | --basic-auth BASICAUTH] [-p PORT] [-b HOSTNAME]
+             [-a DIGESTAUTH | --basic-auth BASICAUTH] [--digest-public-url URL]
+             [-p PORT] [-b HOSTNAME]
              [--protocol {http,https,scgi,ajp,fcgi}] [--certfile CERTFILE]
              [--keyfile KEYFILE] [-q] [--base-path BASE_PATH]
              [--http10 | --http11] [-r | -d] [--pidfile PIDFILE] [--umask MASK]
@@ -217,6 +218,9 @@ options:
                         [projectdir],[htdigest_file],[realm]
   --basic-auth BASICAUTH
                         [projectdir],[htpasswd_file],[realm]
+  --digest-public-url URL
+                        public URL of tracd when a proxy strips a path prefix
+                        before forwarding Digest requests
   -p PORT, --port PORT  the port number to bind to
   -b HOSTNAME, --hostname HOSTNAME
                         the host name or IP address to bind to
@@ -254,6 +258,14 @@ Example: given a `$TRAC_ENV/htdocs/software-0.1.tar.gz` file, the corresponding 
 === Using tracd behind a proxy
 
 In some situations when you choose to use tracd behind Apache or another web server.
+
+If `tracd` performs Digest authentication and the proxy strips a public path
+prefix, pass the public root URL with `--digest-public-url`. For example, use
+`--digest-public-url=https://trac.example.org/trac` when the proxy forwards
+`/trac/login` to `/login` in single-environment mode. The proxy must preserve
+the remaining path and query string. Specify only the prefix removed by the
+proxy in this URL. Use `--base-path` for a prefix that is still present when the
+request reaches tracd.
 
 In this situation, you might experience issues with redirects, like being redirected to URLs with the wrong host or protocol. In this case (and only in this case), setting the `[trac] use_base_url_for_redirect` to `true` can help, as this will force Trac to use the value of `[trac] base_url` for doing the redirects.
 

@@ -14,6 +14,8 @@
 import base64
 import os
 import tempfile
+from hashlib import md5
+from urllib.parse import urlsplit
 
 try:
     import crypt
@@ -234,6 +236,104 @@ class DigestAuthenticationTestCase(unittest.TestCase):
         with open(self.filename, 'w', encoding='utf-8') as fd:
             fd.write('user1:trac:f21b2f8c5abd6baaeb3ffc28dce30e7c\n')
         return DigestAuthentication(self.filename, 'trac')
+
+    def _do_auth(self, auth, uri, **environ):
+        kd = lambda *x: md5(':'.join(x).encode('utf-8')).hexdigest()
+        nonce = auth._new_nonce()
+        a2 = kd('GET', uri)
+        response = kd('f21b2f8c5abd6baaeb3ffc28dce30e7c', nonce, '00000001',
+                      'cn', 'auth', a2)
+        environ.update({
+            'REQUEST_METHOD': 'GET',
+            'HTTP_AUTHORIZATION':
+                'Digest username="user1", realm="trac", nonce="%s", '
+                'uri="%s", response="%s", qop=auth, nc=00000001, '
+                'cnonce="cn"' % (nonce, uri, response),
+        })
+        statuses = []
+        def start_response(status, headers):
+            statuses.append((status, dict(headers)))
+            return lambda body: None
+        user = auth.do_auth(environ, start_response)
+        return user, nonce, statuses
+
+    def test_request_target_accepted(self):
+        auth = self._make_auth()
+        uri = '/login?referer=%2Fwiki%2FFoo'
+        user, nonce, statuses = self._do_auth(
+            auth, uri, **{'trac.request_target': uri})
+        self.assertEqual('user1', user)
+        self.assertEqual([], statuses)
+
+    def test_request_target_mismatch_rejected(self):
+        auth = self._make_auth()
+        target = '/login?referer=%2Fwiki%2FFoo'
+        for uri in ('/other?referer=%2Fwiki%2FFoo', '/login?referer=%2F',
+                    '/login', '/trac/login?referer=%2Fwiki%2FFoo'):
+            user, nonce, statuses = self._do_auth(
+                auth, uri, **{'trac.request_target': target})
+            self.assertIsNone(user, uri)
+            self.assertEqual('401 Unauthorized', statuses[0][0])
+            self.assertIn('stale="false"',
+                          statuses[0][1]['WWW-Authenticate'])
+            # A rejected request does not consume the nonce.
+            self.assertTrue(auth._consume_nonce(nonce))
+
+    def test_gateway_fallback(self):
+        auth = self._make_auth()
+        environ = {'SCRIPT_NAME': '/trac', 'PATH_INFO': '/wiki/Caf\xc3\xa9',
+                   'QUERY_STRING': 'a=1'}
+        user = self._do_auth(auth, '/trac/wiki/Caf%C3%A9?a=1', **environ)[0]
+        self.assertEqual('user1', user)
+        for uri in ('/trac/wiki/Other?a=1', '/trac/wiki/Caf%C3%A9?a=2',
+                    '/trac/wiki/Caf%C3%A9', 'wiki/Caf%C3%A9?a=1'):
+            self.assertIsNone(self._do_auth(auth, uri, **environ)[0], uri)
+
+    def test_gateway_fallback_with_public_prefix(self):
+        auth = self._make_auth()
+        environ = {'SCRIPT_NAME': '', 'PATH_INFO': '/login',
+                   'QUERY_STRING': '',
+                   'trac.digest_public_url':
+                       urlsplit('https://trac.example.org/trac')}
+        self.assertEqual('user1',
+                         self._do_auth(auth, '/trac/login', **environ)[0])
+        for uri in ('/login', '/tracx/login'):
+            self.assertIsNone(self._do_auth(auth, uri, **environ)[0], uri)
+
+    def test_absolute_request_target(self):
+        uri = 'https://trac.example.org/login?referer=%2F'
+        matches = DigestAuthentication._matches_request_target
+        environ = {
+            'trac.request_target': '/login?referer=%2F',
+            'wsgi.url_scheme': 'https',
+            'HTTP_HOST': 'trac.example.org',
+        }
+        self.assertTrue(matches(uri, environ))
+        self.assertTrue(matches(uri.replace('trac.example.org',
+                                            'TRAC.example.org'), environ))
+        self.assertFalse(matches(uri.replace('https:', 'http:'), environ))
+        self.assertFalse(matches(uri.replace('trac.example.org',
+                                             'evil.example.org'), environ))
+        self.assertFalse(matches(uri + '#frag', environ))
+        self.assertTrue(matches('/login?referer=%2F', {
+            'trac.request_target': uri,
+        }))
+        self.assertFalse(matches('/login?referer=%2F', {
+            'trac.request_target': 'ftp://trac.example.org/login?referer=%2F',
+        }))
+
+    def test_request_target_with_public_prefix(self):
+        matches = DigestAuthentication._matches_request_target
+        environ = {
+            'trac.request_target': '/login?referer=%2F',
+            'trac.digest_public_url': urlsplit('https://trac.example.org/trac'),
+        }
+        self.assertTrue(matches(
+            'https://trac.example.org/trac/login?referer=%2F', environ))
+        self.assertTrue(matches('/trac/login?referer=%2F', environ))
+        self.assertFalse(matches('/login?referer=%2F', environ))
+        self.assertFalse(matches(
+            'http://trac.example.org/trac/login?referer=%2F', environ))
 
     def test_nonce_remains_valid_after_other_challenges(self):
         auth = self._make_auth()
