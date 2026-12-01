@@ -75,11 +75,9 @@ class LoginModule(Component):
     auth_cookie_lifetime = IntOption('trac', 'auth_cookie_lifetime', 0,
         """Lifetime of the authentication cookie, in seconds.
 
-        This value determines how long the browser will cache
-        authentication information, and therefore, after how much
-        inactivity a user will have to log in again. The value
-        of 0 makes the cookie expire at the end of the browsing
-        session.
+        A positive value sets both the browser and server-side lifetime,
+        measured from login. The value of 0 makes the cookie expire at
+        the end of the browsing session.
         """)
 
     auth_cookie_path = Option('trac', 'auth_cookie_path', '',
@@ -176,10 +174,16 @@ class LoginModule(Component):
             raise TracError(_("Already logged in as %(user)s.",
                               user=req.authname))
 
+        now = int(time_now())
+        lifetime = self.auth_cookie_lifetime
         with self.env.db_transaction as db:
-            # Delete cookies older than 10 days
-            db("DELETE FROM auth_cookie WHERE time < %s",
-               (int(time_now()) - 86400 * 10,))
+            # Preserve the 10-day cleanup window for session cookies.
+            if lifetime > 0:
+                db("DELETE FROM auth_cookie WHERE time <= %s",
+                   (now - lifetime,))
+            else:
+                db("DELETE FROM auth_cookie WHERE time < %s",
+                   (now - 86400 * 10,))
             # Insert a new cookie if we haven't already got one
             cookie = None
             trac_auth = req.incookie.get('trac_auth')
@@ -191,8 +195,10 @@ class LoginModule(Component):
                 db("""
                     INSERT INTO auth_cookie (cookie, name, ipnr, time)
                          VALUES (%s, %s, %s, %s)
-                   """, (cookie, remote_user, req.remote_addr,
-                         int(time_now())))
+                   """, (cookie, remote_user, req.remote_addr, now))
+            elif lifetime > 0:
+                db("UPDATE auth_cookie SET time=%s WHERE cookie=%s",
+                   (now, cookie))
         req.authname = remote_user
         req.outcookie['trac_auth'] = cookie
         if self.auth_cookie_domain:
@@ -202,8 +208,8 @@ class LoginModule(Component):
         if self.env.secure_cookies:
             req.outcookie['trac_auth']['secure'] = True
         req.outcookie['trac_auth']['httponly'] = True
-        if self.auth_cookie_lifetime > 0:
-            req.outcookie['trac_auth']['expires'] = self.auth_cookie_lifetime
+        if lifetime > 0:
+            req.outcookie['trac_auth']['expires'] = lifetime
 
     def _do_logout(self, req):
         """Log the user out.
@@ -254,6 +260,10 @@ class LoginModule(Component):
         else:
             sql = "SELECT name FROM auth_cookie WHERE cookie=%s"
             args = (cookie.value,)
+        lifetime = self.auth_cookie_lifetime
+        if lifetime > 0:
+            sql += " AND time > %s"
+            args += (int(time_now()) - lifetime,)
         for name, in self.env.db_query(sql, args):
             return name
 

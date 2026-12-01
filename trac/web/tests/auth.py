@@ -91,6 +91,33 @@ class LoginModuleTestCase(unittest.TestCase):
         self.assertIsNone(self.module.authenticate(req))
         self.assertIn('trac_auth', req.outcookie)
 
+    def test_persistent_cookie_lifetime(self):
+        self.env.config.set('trac', 'auth_cookie_lifetime', '60')
+        self.env.db_transaction("""
+            INSERT INTO auth_cookie (cookie, name, ipnr, time)
+            VALUES ('123', 'john', '127.0.0.1', 1000)""")
+        req = MockRequest(self.env, remote_user=None, cookie='trac_auth=123')
+        with patch('trac.web.auth.time_now', return_value=1059):
+            self.assertEqual('john', self.module.authenticate(req))
+
+        req = MockRequest(self.env, remote_user=None, cookie='trac_auth=123')
+        with patch('trac.web.auth.time_now', return_value=1060):
+            self.assertIsNone(self.module.authenticate(req))
+        self.assertEqual('', req.outcookie['trac_auth'].value)
+
+    def test_login_renews_persistent_cookie_lifetime(self):
+        self.env.config.set('trac', 'auth_cookie_lifetime', '60')
+        self.env.db_transaction("""
+            INSERT INTO auth_cookie (cookie, name, ipnr, time)
+            VALUES ('123', 'john', '127.0.0.1', 1000)""")
+        req = MockRequest(self.env, authname='john', cookie='trac_auth=123')
+        with patch('trac.web.auth.time_now', return_value=1059):
+            self.module._do_login(req)
+        self.assertEqual('123', req.outcookie['trac_auth'].value)
+        self.assertEqual(60, req.outcookie['trac_auth']['expires'])
+        self.assertEqual([(1059,)], self.env.db_query(
+            "SELECT time FROM auth_cookie WHERE cookie='123'"))
+
     def test_known_cookie_ip_check_disabled(self):
         self.env.config.set('trac', 'check_auth_ip', 'no')
         self.env.db_transaction("""
