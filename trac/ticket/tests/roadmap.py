@@ -174,6 +174,17 @@ est laborum."""
         self.assertRaises(HTTPBadRequest,
                           MilestoneModule(self.env).process_request, req)
 
+    def test_grouping_uses_available_ticket_fields(self):
+        name = self.terms[0]
+        for requested, expected in [('cc', self.mmodule.default_group_by),
+                                    ('owner', 'owner')]:
+            with self.subTest(requested=requested):
+                req = MockRequest(self.env, path_info='/milestone/' + name,
+                                  args={'by': requested})
+                self.assertTrue(self.mmodule.match_request(req))
+                _, data = self.mmodule.process_request(req)
+                self.assertEqual(expected, data['grouped_by'])
+
     def test_milestone_redirects_to_roadmap(self):
         """The path /milestone redirects to /roadmap."""
         def test_milestone_redirect(authname=None):

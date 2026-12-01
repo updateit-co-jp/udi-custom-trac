@@ -1024,7 +1024,9 @@ class MilestoneModule(Component):
             by = self.default_group_by
         elif available_groups:
             by = available_groups[0]['name']
-        by = req.args.getfirst('by', by)
+        requested_group = req.args.getfirst('by')
+        if any(group['name'] == requested_group for group in available_groups):
+            by = requested_group
 
         tickets = get_tickets_for_milestone(self.env,
                                             milestone=milestone.name,

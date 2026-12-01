@@ -31,8 +31,9 @@ from trac.util import as_int, content_disposition
 from trac.util.datefmt import format_datetime, format_time, from_utimestamp
 from trac.util.html import tag
 from trac.util.presentation import Paginator
-from trac.util.text import (exception_to_unicode, quote_query_string,
-                            sub_vars, sub_vars_re, to_unicode)
+from trac.util.text import (escape_spreadsheet_cell, exception_to_unicode,
+                            quote_query_string, sub_vars, sub_vars_re,
+                            to_unicode)
 from trac.util.translation import _, tag_
 from trac.web.api import HTTPBadRequest, IRequestHandler, RequestDone
 from trac.web.chrome import (Chrome, INavigationContributor, add_ctxtnav,
@@ -912,7 +913,7 @@ class ReportModule(Component):
                                 delimiter=sep, quoting=csv.QUOTE_MINIMAL)
 
             def writerow(values):
-                writer.writerow(values)
+                writer.writerow(map(escape_spreadsheet_cell, values))
                 rv = out.getvalue()
                 out.truncate(0)
                 out.seek(0)

@@ -45,7 +45,8 @@ from trac.util.datefmt import (
 )
 from trac.util.html import Markup, tag, to_fragment
 from trac.util.text import (
-    exception_to_unicode, empty, is_obfuscated, shorten_line
+    empty, escape_spreadsheet_cell, exception_to_unicode, is_obfuscated,
+    shorten_line
 )
 from trac.util.presentation import separated
 from trac.util.translation import _, tag_, tagn_, N_, ngettext
@@ -1201,7 +1202,8 @@ class TicketModule(Component):
         writer = csv.writer(io.TextIOWrapper(content, encoding='utf-8',
                                              newline='\n', write_through=True),
                             delimiter=sep, quoting=csv.QUOTE_MINIMAL)
-        writer.writerow(['id'] + [f['name'] for f in fields])
+        writer.writerow(['id'] + [escape_spreadsheet_cell(f['name'])
+                                  for f in fields])
 
         context = web_context(req, ticket.resource)
         cols = [str(ticket.id)]
@@ -1215,7 +1217,7 @@ class TicketModule(Component):
                 value = user_time(req, format_date_or_datetime, format,
                                   value) if value else ''
             cols.append(value)
-        writer.writerow(cols)
+        writer.writerow(map(escape_spreadsheet_cell, cols))
         return content.getvalue(), '%s;charset=utf-8' % mimetype
 
     def _export_rss(self, req, ticket):

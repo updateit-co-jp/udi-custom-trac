@@ -1098,14 +1098,16 @@ ORDER BY COALESCE(c.%(ticket)s,'')='',c.%(ticket)s,t.id""" % quoted)
     def test_csv_escape(self):
         query = Mock(get_columns=lambda: ['id', 'col1'],
                      execute=lambda r: [{'id': 1,
-                                         'col1': 'value, needs escaped'}],
+                                         'col1': 'value, needs escaped'},
+                                        {'id': 2, 'col1': '+heading'}],
                      fields=TicketSystem(self.env).get_ticket_fields(),
                      time_fields=['time', 'changetime'])
         req = MockRequest(self.env)
         content, mimetype, ext = Mimeview(self.env).convert_content(
             req, 'trac.ticket.Query', query, 'csv')
         self.assertEqual(b'\xef\xbb\xbf'
-                         b'id,col1\r\n1,"value, needs escaped"\r\n',
+                         b'id,col1\r\n1,"value, needs escaped"\r\n'
+                         b"2,'+heading\r\n",
                          content)
 
     def test_csv_obfuscation(self):

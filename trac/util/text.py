@@ -277,6 +277,15 @@ def unicode_urlencode(params, safe=''):
 
 _qs_quote_safe = ''.join(chr(c) for c in range(0x21, 0x7f))
 
+def escape_spreadsheet_cell(value):
+    """Prefix text that a spreadsheet might interpret as a formula."""
+    if isinstance(value, str) and (
+            value.startswith(('\t', '\r', '\n')) or
+            value.lstrip().startswith(tuple('=+-@＝＋－＠'))):
+        return "'" + value
+    return value
+
+
 def quote_query_string(text):
     """Quote strings for query string
     """

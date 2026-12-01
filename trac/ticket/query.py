@@ -37,7 +37,8 @@ from trac.util.datefmt import (datetime_now, from_utimestamp,
                                to_timestamp, to_utimestamp, utc, user_time)
 from trac.util.html import tag
 from trac.util.presentation import Paginator
-from trac.util.text import empty, shorten_line, quote_query_string
+from trac.util.text import (empty, escape_spreadsheet_cell, quote_query_string,
+                            shorten_line)
 from trac.util.translation import _, cleandoc_, ngettext, tag_
 from trac.web import arg_list_to_args, parse_arg_list, IRequestHandler
 from trac.web.href import Href
@@ -1213,7 +1214,8 @@ class QueryModule(Component):
                                 delimiter=sep, quoting=csv.QUOTE_MINIMAL)
 
             def writerow(values):
-                writer.writerow(map(str, values))
+                writer.writerow(str(escape_spreadsheet_cell(value))
+                                for value in values)
                 rv = out.getvalue()
                 out.truncate(0)
                 out.seek(0)
