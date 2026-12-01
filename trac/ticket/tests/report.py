@@ -272,12 +272,13 @@ class ReportModuleTestCase(unittest.TestCase):
     def test_csv_escape(self):
         req = MockRequest(self.env)
         cols = ['TEST_COL', 'TEST_ZERO']
-        rows = [('value, needs escaped', 0)]
+        rows = [('value, needs escaped', 0), ('+heading', 0)]
 
         self.assertRaises(RequestDone,
                           self.report_module._send_csv, req, cols, rows)
         self.assertEqual(b'\xef\xbb\xbfTEST_COL,TEST_ZERO\r\n"'
-                         b'value, needs escaped",0\r\n',
+                         b'value, needs escaped",0\r\n'
+                         b"'+heading,0\r\n",
                          req.response_sent.getvalue())
 
     def test_send_sql(self):

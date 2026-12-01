@@ -782,6 +782,12 @@ class TicketModuleTestCase(unittest.TestCase):
     def test_newticket_with_component_as_custom_field(self):
         self._test_newticket_with_enum_as_custom_field('component')
 
+    def test_ticket_csv_escapes_spreadsheet_text(self):
+        ticket = self._insert_ticket(summary='+heading')
+        req = MockRequest(self.env)
+        content, _ = TicketModule(self.env).export_csv(req, ticket)
+        self.assertIn(b",'+heading,", content)
+
     def test_newticket_with_milestone_as_custom_field(self):
         self._test_newticket_with_enum_as_custom_field('milestone')
 
