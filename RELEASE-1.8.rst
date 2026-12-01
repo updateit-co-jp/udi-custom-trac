@@ -13,3 +13,11 @@ For example, if the proxy forwards ``https://trac.example.org/trac/login`` to
 ``tracd`` startup arguments. The proxy must preserve the remaining path and
 query string. Include only the stripped prefix in the public URL. For a prefix
 that remains in the forwarded path, keep using ``--base-path``.
+
+Authentication cookie storage
+-----------------------------
+
+Run ``trac-admin <environment> upgrade`` before serving requests with this
+version. The upgrade hashes stored authentication cookies and preserves
+existing sessions. Earlier database backups may still contain the original
+cookie values.
