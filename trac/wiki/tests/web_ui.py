@@ -98,16 +98,18 @@ class WikiModuleTestCase(unittest.TestCase):
         self.env.config.set('trac', 'permission_policies',
                             'WikiHistoryPermissionPolicy, '
                             'DefaultPermissionPolicy')
+        DefaultPermissionStore(self.env).grant_permission('anonymous',
+                                                          'WIKI_VIEW')
         page = WikiPage(self.env, 'HistoryPage')
         for version in range(1, 4):
             page.text = 'Contents %d' % version
             page.save('author-%d' % version, 'comment-%d' % version)
 
-        for params, expected, has_next in (
-                ({'max': 1}, [3], True),
-                ({'max': 1, 'page': 2}, [1], False),
-                ({'max': 1, 'page': 3}, [3], True),
-                ({'max': 0}, [3, 1], False)):
+        for params, expected, has_prev, has_next in (
+                ({'max': 1}, [3], False, True),
+                ({'max': 1, 'page': 2}, [1], True, False),
+                ({'max': 1, 'page': 3}, [3], False, True),
+                ({'max': 0}, [3, 1], False, False)):
             with self.subTest(params=params):
                 req = MockRequest(self.env, authname='anonymous',
                                   path_info='/wiki/HistoryPage',
@@ -118,6 +120,7 @@ class WikiModuleTestCase(unittest.TestCase):
                 self.assertEqual('history_view.html', template)
                 self.assertEqual(expected, [row['version']
                                             for row in data['history']])
+                self.assertEqual(has_prev, 'prev' in req.chrome['links'])
                 self.assertEqual(has_next, 'next' in req.chrome['links'])
 
     def test_invalid_post_request_raises_exception(self):
