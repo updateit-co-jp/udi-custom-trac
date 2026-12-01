@@ -438,11 +438,14 @@ class ReportModule(Component):
         else:
             if len(res) == 2:
                 e, sql = res
-                data['message'] = \
-                    tag_("Report execution failed: %(error)s %(sql)s",
-                         error=tag.pre(exception_to_unicode(e)),
-                         sql=tag(tag.hr(),
-                                 tag.pre(sql, style="white-space: pre")))
+                if 'REPORT_SQL_VIEW' in req.perm(report_resource):
+                    data['message'] = \
+                        tag_("Report execution failed: %(error)s %(sql)s",
+                             error=tag.pre(exception_to_unicode(e)),
+                             sql=tag(tag.hr(),
+                                     tag.pre(sql, style="white-space: pre")))
+                else:
+                    data['message'] = _("Report execution failed.")
         if data['message']:
             return 'report_view.html', data, None
 
