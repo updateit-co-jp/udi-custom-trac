@@ -31,3 +31,7 @@ Thumbs.db
 
 # Serena (local MCP project cache)
 /.serena/
+
+# Local work files
+/one-shot-scripts/
+/temp/

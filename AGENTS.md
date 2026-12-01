@@ -11,6 +11,12 @@
 - エラー処理・後始末・異常系まで実装する。期待されるエラーの扱いが判断できなければ質問する。例外の握りつぶしや根拠のない成功扱いは禁止。
 - 実装方針が破綻したら修正を積み重ねず、原因を再調査して計画を改める。タスク範囲外の問題は報告し、無断で修正しない。
 
+### 作業場所と一時ファイル
+
+- コマンドの作業ディレクトリと、作業対象のファイルは、リポジトリのルート（`./`）またはその配下に限る。シンボリックリンクを使う場合も参照先をリポジトリ内に限る。
+- 作業用スクリプトは `./one-shot-scripts/`、一時ファイルは `./temp/` に置く。各ディレクトリは必要に応じて作成し、どちらのファイルもコミットに含めない。macOS の `/private/tmp/`（`/tmp/` を含む）を作業場所や一時ファイルの置き場に使わない。
+- ローカルで uv やテストを実行する前に、リポジトリルートで `mkdir -p ./temp` を実行し、`TMPDIR="$PWD/temp"`、`UV_CACHE_DIR="$PWD/temp/uv-cache"`、`UV_PYTHON_INSTALL_DIR="$PWD/temp/uv-python"` を環境変数として設定する。
+
 ## プロジェクト構成
 
 - 本体は `trac/`（`ticket/`、`wiki/`、`web/`、`versioncontrol/` など）。オプションのコンポーネントと Git・Subversion バックエンドは `tracopt/`。
@@ -19,29 +25,26 @@
 
 ## ビルド・テスト・ローカル開発
 
-- uv を使う場合（推奨）: 初回は `uv sync --no-install-project` → `make PYTHON="uv run --no-sync python" compile` → `uv sync` の順で行う。翻訳をコンパイルする前に Trac 本体を入れようとすると失敗するため（`pip install -e .` も同じ）。対応は Python 3.13 以上（推奨 3.14 以上）。`.python-version` で 3.14 を指定している。以降は `uv run trac-admin ...` / `uv run tracd ...` / `uv run python -m unittest ...` で実行する。
-- uv で単体テストを実行する場合は `make PYTHON="uv run python" unit-test`。翻訳込み wheel は `make PYTHON="uv run python" wheel` で生成する（`make compile` を経由するため）。`uv build --wheel` も翻訳込み wheel を作れるが、`uv build`（sdist 経由）は sdist に翻訳ソース `.po` が含まれないため失敗する。uv 経路の総合確認は `contrib/uv-smoke.sh <python-version>` で行える。
-- 仮想環境を有効にし、`python -m pip install -e .` で編集可能インストールを行う（pip を使う場合）。
-- `trac-admin /path/to/test-env initenv` で開発用環境を作成し、`make server env=/path/to/test-env port=8000` でローカルサーバーを起動する。
-- 単体テストは `make unit-test`、ブラウザテストは `make functional-test`、両方は `make test`。個別実行の例は `make test=trac/ticket/tests/model.py`。
-- ローカルでビルドするには仮想環境で `python -m pip install -r requirements-build.txt` を実行し、`make wheel` で翻訳込みの wheel を `dist/` に生成する。
+- ローカル開発・テストは uv が導入済みの環境を前提とする。対応は Python 3.13 以上で、`.python-version` で推奨の 3.14 を指定している。初回は `uv sync --no-install-project` → `make PYTHON="uv run --no-sync python" compile` → `uv sync` の順で実行し、Trac 本体のインストール前に翻訳をコンパイルする。
+- 開発用環境は `uv run trac-admin ./temp/test-env initenv` で作成し、`make PYTHON="uv run python" server env=./temp/test-env port=8000` でローカルサーバーを起動する。
+- AI はタスクに必要なテストを実行できる。単体テストは `make PYTHON="uv run python" unit-test`、個別実行の例は `make PYTHON="uv run python" test=trac/ticket/tests/model.py`。ブラウザテストは `make PYTHON="uv run --group functional python" functional-test` を使い、両方を実行する場合はターゲットを `test` にする。
+- wheel のビルドは GitHub Actions が担当する。wheel の生成とインストールを含む `contrib/uv-smoke.sh` も GitHub Actions で実行する。
 - リリース時はリモートの `main` の先端に正式版なら `vX.Y.Z`、日付付き開発版なら `vX.Y.Z-dev-YYYYMMDD` のタグを付けて push する。タグ専用ワークフローが翻訳込みの wheel を GitHub Releases のドラフトに添付する。日付付き開発版の wheel バージョンは `X.Y.Z.devYYYYMMDD` となり、ドラフトはプレリリースに設定される。公開は手動で行う。
 
 ## コーディングスタイルと命名規則
 
-Python はスペース4個で字下げし、関数名・変数名は `snake_case`、クラス名は `CapWords` とする。JavaScript とテンプレートの字下げは周囲に合わせる。Python のチェックは Pylint を導入して `make pylint module=trac.ticket`、テンプレートのチェックは `make jinja` を使う。
+Python はスペース4個で字下げし、関数名・変数名は `snake_case`、クラス名は `CapWords` とする。JavaScript とテンプレートの字下げは周囲に合わせる。Python のチェックは `uv run --with pylint make pylint module=trac.ticket`、テンプレートのチェックは `make PYTHON="uv run python" jinja` を使う。
 
 ## テストの書き方
 
-`unittest.TestCase` に `test_*` メソッドを追加し、新規テストケースは該当する `test_suite()` に登録する。Trac 環境が必要な単体テストでは `trac.test.EnvironmentStub` を使う。`trac/tests/functional/` のブラウザテストは Selenium と Firefox を使う。CI のテスト依存関係は `.github/requirements.txt` を参照する。`make coverage START=` で単体テストの分岐カバレッジレポートを生成する。
+`unittest.TestCase` に `test_*` メソッドを追加し、新規テストケースは該当する `test_suite()` に登録する。Trac 環境が必要な単体テストでは `trac.test.EnvironmentStub` を使う。`trac/tests/functional/` のブラウザテストは Selenium と Firefox を使う。CI のテスト依存関係は `.github/requirements.txt` を参照する。`uv run --with coverage make coverage START=` で単体テストの分岐カバレッジレポートを生成する。
 
 ## コミット
 
 Forked Repository のため、元の最終開発版`1.7.1`を引きつぎ`1.8.0-dev` から開発を再開するものとする。
 
-GitHub側でISSUE（Branch）を切っていてそれについての作業あれば、ブランチにコミットをする。特に指定がなければmainに直接コミットプッシュを許可。
-
-PUSH先は`github.com:updateit-co-jp/udi-custom-trac.git`であり、フォーク元にプルリクを投げるなどは一切禁止とする。
+- 作業ブランチの指定があれば従う。対象の GitHub Issue に作業ブランチが割り当てられている場合は、そのブランチにコミットする。どちらもなければ `main` への直接コミットと push を許可する。
+- push、Issue やプルリクエストの作成などの GitHub 操作は、依頼された操作を依頼の範囲内で実施する。対象は `updateit-co-jp/udi-custom-trac` に限り、push 先は `git@github.com:updateit-co-jp/udi-custom-trac.git` とする。フォーク元への push やプルリクエストの作成は禁止する。
 
 ## Copyright 
 
@@ -60,5 +63,5 @@ All rights reserved.
 - `Status: COMPLETE / PARTIAL / BLOCKED`
 - `Summary:` 原因、実装内容、維持した互換性
 - `Changed Files:` **タスク全体**の対象を `A`（追加）/`M`（変更）/`D`（削除）+ 相対パスで列挙。0件なら`None`。
-- `Verification:` 実施項目と結果（PASS/FAIL/NOT RUN/BLOCKED）、ビルド・テストは人間実施で未実行と明記。
+- `Verification:` 実施項目と結果（PASS/FAIL/NOT RUN/BLOCKED）を記載する。未実行の項目には理由を添える。ビルドの結果を確認した場合は GitHub Actions の実行結果を記載する。
 - `Risks / Human Verification:` 残課題、手動確認項目、必要なビルド/テスト手順。

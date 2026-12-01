@@ -5,15 +5,21 @@
 #
 # Smoke test for the uv workflow: lock sync, unit tests, SQLite environment,
 # tracd HTTP response, and a translated wheel installed into a fresh uv venv.
-# The checkout is copied into a temporary directory first, so the build and
-# test artifacts (dist/, build/, Trac.egg-info/) never touch the working tree.
+# The checkout is copied under the ignored ./temp directory, so the build and
+# test artifacts (dist/, build/, Trac.egg-info/) stay out of the source tree.
 # Usage: contrib/uv-smoke.sh <python-version>   (run from the repository root)
 set -euo pipefail
 
 pyver=${1:?usage: contrib/uv-smoke.sh <python-version>}
-repo=$(pwd)
-work=$(mktemp -d "${TMPDIR:-/tmp}/uvsmoke-XXXX")
+repo=$(pwd -P)
+if [[ -L "$repo/temp" ]]; then
+    echo "./temp must be a directory inside the checkout" >&2
+    exit 1
+fi
+mkdir -p "$repo/temp"
+work=$(mktemp -d "$repo/temp/uvsmoke-XXXX")
 src="$work/src"
+export TMPDIR="$work"
 export UV_PROJECT_ENVIRONMENT="$work/venv"
 export UV_PYTHON="$pyver"
 
