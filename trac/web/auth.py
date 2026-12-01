@@ -26,7 +26,7 @@ import urllib.request
 
 from trac.config import BoolOption, IntOption, Option
 from trac.core import *
-from trac.web.api import IAuthenticator, IRequestHandler
+from trac.web.api import HTTPBadRequest, IAuthenticator, IRequestHandler
 from trac.web.chrome import Chrome, INavigationContributor
 from trac.util import hex_entropy, md5crypt
 from trac.util.compat import verify_hash
@@ -212,6 +212,10 @@ class LoginModule(Component):
         """
         if req.method != 'POST' or not req.is_authenticated:
             return
+
+        token = req.args.get('__FORM_TOKEN')
+        if not token or token != req.form_token:
+            raise HTTPBadRequest(_('Missing or invalid form token.'))
 
         if 'trac_auth' in req.incookie:
             self.env.db_transaction("DELETE FROM auth_cookie WHERE cookie=%s",
