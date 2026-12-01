@@ -16,11 +16,13 @@
 
 from abc import ABCMeta, abstractmethod
 from base64 import b64decode, b64encode
+from collections import OrderedDict
 from hashlib import md5, sha1
 import hmac
 import os
 import re
 import sys
+from time import monotonic
 import urllib.parse
 import urllib.request
 
@@ -399,11 +401,14 @@ class DigestAuthentication(PasswordFileAuthentication):
     """A simple HTTP digest authentication implementation
     (:rfc:`2617`)."""
 
-    MAX_NONCES = 100
+    NONCE_LIFETIME = 300
+    MAX_USED_NONCES = 4096
 
     def __init__(self, htdigest, realm):
         # FIXME pass a logger
-        self.active_nonces = []
+        self._nonce_key = os.urandom(32)
+        self._nonce_lock = threading.Lock()
+        self._used_nonces = OrderedDict()
         self.realm = realm
         self.hash = {}
         PasswordFileAuthentication.__init__(self, htdigest)
@@ -444,14 +449,39 @@ class DigestAuthentication(PasswordFileAuthentication):
                 values[n] = v
         return values
 
+    def _new_nonce(self):
+        payload = '%016x%s' % (int(monotonic()), hex_entropy())
+        signature = hmac.digest(self._nonce_key, payload.encode('ascii'),
+                                'sha256').hex()
+        return payload + signature
+
+    def _consume_nonce(self, nonce):
+        if not re.fullmatch('[0-9a-f]{112}', nonce):
+            return False
+        payload, signature = nonce[:48], nonce[48:]
+        expected = hmac.digest(self._nonce_key, payload.encode('ascii'),
+                               'sha256').hex()
+        if not hmac.compare_digest(signature, expected):
+            return False
+
+        issued = int(payload[:16], 16)
+        with self._nonce_lock:
+            now = int(monotonic())
+            if not 0 <= now - issued < self.NONCE_LIFETIME:
+                return False
+            used_nonces = self._used_nonces
+            while used_nonces and next(iter(used_nonces.values())) <= now:
+                used_nonces.popitem(last=False)
+            if nonce in used_nonces or len(used_nonces) >= self.MAX_USED_NONCES:
+                return False
+            # Keep entries ordered by consumption time. Each entry remains
+            # until at least the end of its nonce's validity.
+            used_nonces[nonce] = now + self.NONCE_LIFETIME
+            return True
+
     def send_auth_request(self, environ, start_response, stale='false'):
-        """Send a digest challenge to the browser. Record used nonces
-        to avoid replay attacks.
-        """
-        nonce = hex_entropy()
-        self.active_nonces.append(nonce)
-        if len(self.active_nonces) > self.MAX_NONCES:
-            self.active_nonces = self.active_nonces[-self.MAX_NONCES:]
+        """Send a digest challenge to the browser."""
+        nonce = self._new_nonce()
         headers = [('WWW-Authenticate',
                     'Digest realm="%s", nonce="%s", qop="auth", stale="%s"' %
                     (self.realm, nonce, stale)),
@@ -487,9 +517,7 @@ class DigestAuthentication(PasswordFileAuthentication):
         if auth['response'] != correct:
             self.send_auth_request(environ, start_response)
             return None
-        # Is the nonce active, if not ask the client to use a new one
-        if not auth['nonce'] in self.active_nonces:
+        if not self._consume_nonce(auth['nonce']):
             self.send_auth_request(environ, start_response, stale='true')
             return None
-        self.active_nonces.remove(auth['nonce'])
         return auth['username']

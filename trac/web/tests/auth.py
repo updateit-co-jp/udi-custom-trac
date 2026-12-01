@@ -49,6 +49,7 @@ from trac.web.auth import BasicAuthentication, DigestAuthentication, LoginModule
 
 from http.cookies import SimpleCookie as Cookie
 import unittest
+from unittest.mock import patch
 
 
 class LoginModuleTestCase(unittest.TestCase):
@@ -201,6 +202,30 @@ class DigestAuthenticationTestCase(unittest.TestCase):
 
     def tearDown(self):
         rmtree(self.dir)
+
+    def _make_auth(self):
+        with open(self.filename, 'w', encoding='utf-8') as fd:
+            fd.write('user1:trac:f21b2f8c5abd6baaeb3ffc28dce30e7c\n')
+        return DigestAuthentication(self.filename, 'trac')
+
+    def test_nonce_remains_valid_after_other_challenges(self):
+        auth = self._make_auth()
+        original = auth._new_nonce()
+        for _ in range(101):
+            auth._new_nonce()
+        self.assertTrue(auth._consume_nonce(original))
+        self.assertFalse(auth._consume_nonce(original))
+
+    @patch('trac.web.auth.monotonic', return_value=1000)
+    def test_nonce_expires_and_used_entries_are_reclaimed(self, clock):
+        auth = self._make_auth()
+        auth.MAX_USED_NONCES = 1
+        first = auth._new_nonce()
+        unused = auth._new_nonce()
+        self.assertTrue(auth._consume_nonce(first))
+        clock.return_value += auth.NONCE_LIFETIME
+        self.assertFalse(auth._consume_nonce(unused))
+        self.assertTrue(auth._consume_nonce(auth._new_nonce()))
 
     def test_extra_entries_ignored(self):
         """Extra entries and comments are ignored."""
