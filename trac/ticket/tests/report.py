@@ -14,6 +14,7 @@
 import doctest
 import unittest
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 import trac
 from trac.perm import PermissionSystem
@@ -344,6 +345,41 @@ SELECT p.value AS __color__,
         self.assertEqual([(1, 'joe')], results)
         self.assertEqual([], missing_args)
         self.assertIsNone(limit_offset)
+
+    def test_report_filters_rows_before_grouping_and_pagination(self):
+        hidden = insert_ticket(self.env, summary='Hidden group')
+        insert_ticket(self.env, summary='Visible first')
+        insert_ticket(self.env, summary='Visible second')
+        rid = self._insert_report(
+            'Grouped report',
+            'SELECT id AS ticket, summary AS __group__, '
+            '(SELECT MIN(id) FROM ticket) AS report FROM ticket ORDER BY id',
+            '')
+
+        def check_permission(action, username, resource, perm):
+            return not (action == 'TICKET_VIEW' and resource
+                        and resource.realm == 'ticket'
+                        and resource.id == str(hidden.id))
+
+        for args, expected in [
+                ({'max': '0'}, ['Visible first', 'Visible second']),
+                ({'max': '1', 'page': '2'}, ['Visible second'])]:
+            with self.subTest(args=args):
+                req = MockRequest(self.env, authname='reader',
+                                  path_info='/report/%d' % rid, args=args)
+                with patch.object(PermissionSystem, 'check_permission',
+                                  side_effect=check_permission):
+                    data = self._process_request(req)[1]
+                self.assertEqual(expected,
+                                 [name for name, _ in data['row_groups']])
+                self.assertEqual(2, data['numrows'])
+                if 'page' in args:
+                    paginator = data['paginator']
+                    self.assertIsNotNone(paginator)
+                    self.assertEqual(2, paginator.num_pages)
+                    self.assertTrue(paginator.has_previous_page)
+                else:
+                    self.assertIsNone(data['paginator'])
 
     def test_value_error_from_get_var_args(self):
         req = MockRequest(self.env, path_info='/report/1')

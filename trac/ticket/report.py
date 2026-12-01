@@ -432,7 +432,7 @@ class ReportModule(Component):
 
         try:
             res = self.execute_paginated_report(req, id, sql, args, limit,
-                                                offset)
+                                                offset, authorized_only=True)
         except TracError as e:
             data['message'] = _("Report failed: %(error)s", error=e)
         else:
@@ -450,7 +450,7 @@ class ReportModule(Component):
             return 'report_view.html', data, None
 
         cols, results, num_items, missing_args, limit_offset = res
-        need_paginator = limit > 0 and limit_offset
+        need_paginator = 0 < limit < num_items
         need_reorder = limit_offset is None
         results = [list(row) for row in results]
         numrows = len(results)
@@ -558,15 +558,11 @@ class ReportModule(Component):
         #  - group cells the same way headers are grouped
         chrome = Chrome(self.env)
         row_groups = []
-        authorized_results = []
         prev_group_value = None
         for row_idx, result in enumerate(results):
             col_idx = 0
             cell_groups = []
             row = {'cell_groups': cell_groups}
-            realm = TicketSystem.realm
-            parent_realm = ''
-            parent_id = ''
             email_cells = []
             for header_group in header_groups:
                 cell_group = []
@@ -586,29 +582,15 @@ class ReportModule(Component):
                     row['__idx__'] = row_idx
                     if col in self._html_cols:
                         row[col] = value
-                    if col in ('report', 'ticket', 'id', '_id'):
-                        row['id'] = value
                     # Special casing based on column name
                     col = col.strip('_')
                     if col in ('reporter', 'cc', 'owner'):
                         email_cells.append(cell)
-                    elif col == 'realm':
-                        realm = value
-                    elif col == 'parent_realm':
-                        parent_realm = value
-                    elif col == 'parent_id':
-                        parent_id = value
                     cell_group.append(cell)
                 cell_groups.append(cell_group)
-            if parent_realm:
-                resource = Resource(realm, row.get('id'),
-                                    parent=Resource(parent_realm, parent_id))
-            else:
-                resource = Resource(realm, row.get('id'))
-            # FIXME: for now, we still need to hardcode the realm in the action
-            if resource.realm.upper() + '_VIEW' not in req.perm(resource):
-                continue
-            authorized_results.append(result)
+            resource = self._row_resource(cols, result)
+            if resource.id is not None:
+                row['id'] = resource.id
             if email_cells:
                 for cell in email_cells:
                     emails = chrome.format_emails(context.child(resource),
@@ -632,11 +614,11 @@ class ReportModule(Component):
             return 'report.rss', data, 'application/rss+xml'
         elif format == 'csv':
             filename = 'report_%s.csv' % id if id else 'report.csv'
-            self._send_csv(req, cols, authorized_results, mimetype='text/csv',
+            self._send_csv(req, cols, results, mimetype='text/csv',
                            filename=filename)
         elif format == 'tab':
             filename = 'report_%s.tsv' % id if id else 'report.tsv'
-            self._send_csv(req, cols, authorized_results, '\t',
+            self._send_csv(req, cols, results, '\t',
                            mimetype='text/tab-separated-values',
                            filename=filename)
         else:
@@ -687,7 +669,25 @@ class ReportModule(Component):
                     args=", ".join(missing_args)))
             return 'report_view.html', data, None
 
-    def execute_paginated_report(self, req, id, sql, args, limit=0, offset=0):
+    @staticmethod
+    def _row_resource(cols, row):
+        realm = TicketSystem.realm
+        resource_id = parent_realm = parent_id = None
+        for col, value in zip(cols, row):
+            if col in ('ticket', 'id', '_id'):
+                resource_id = cell_value(value)
+            elif col.strip('_') == 'realm':
+                realm = cell_value(value)
+            elif col.strip('_') == 'parent_realm':
+                parent_realm = cell_value(value)
+            elif col.strip('_') == 'parent_id':
+                parent_id = cell_value(value)
+        parent = Resource(parent_realm, parent_id or '') \
+                 if parent_realm else None
+        return Resource(realm, resource_id, parent=parent)
+
+    def execute_paginated_report(self, req, id, sql, args, limit=0, offset=0,
+                                 authorized_only=False):
         """
         :param req: `Request` object.
         :param id: Integer id of the report.
@@ -695,6 +695,8 @@ class ReportModule(Component):
         :param args: SQL query arguments.
         :param limit: Maximum number of results to return (optional).
         :param offset: Offset to start of results (optional).
+        :param authorized_only: Filter rows by resource permissions before
+                                counting and applying the page limit.
         """
         sql, args, missing_args = self.sql_sub_vars(sql, args)
         if not sql:
@@ -713,18 +715,20 @@ class ReportModule(Component):
             if id == self.REPORT_LIST_ID or limit == 0:
                 sql = base_sql
             else:
-                # The number of tickets is obtained
-                count_sql = 'SELECT COUNT(*) FROM (\n%s\n) AS tab' % base_sql
-                self.log.debug("Report {%d} SQL (count): %s", id, count_sql)
-                try:
-                    cursor.execute(count_sql, args)
-                except Exception as e:
-                    self.log.warning('Exception caught while executing '
-                                     'Report {%d}: %r, args %r%s',
-                                     id, count_sql, args,
-                                     exception_to_unicode(e, traceback=True))
-                    return e, count_sql
-                num_items = cursor.fetchone()[0]
+                if not authorized_only:
+                    # Direct callers may use SQL pagination without filtering.
+                    count_sql = 'SELECT COUNT(*) FROM (\n%s\n) AS tab' \
+                                % base_sql
+                    self.log.debug("Report {%d} SQL (count): %s", id, count_sql)
+                    try:
+                        cursor.execute(count_sql, args)
+                    except Exception as e:
+                        self.log.warning('Exception caught while executing '
+                                         'Report {%d}: %r, args %r%s',
+                                         id, count_sql, args,
+                                         exception_to_unicode(e, traceback=True))
+                        return e, count_sql
+                    num_items = cursor.fetchone()[0]
 
                 sort_col = req.args.get('sort', '')
                 asc = req.args.getint('asc', 0, min=0, max=1)
@@ -807,6 +811,17 @@ class ReportModule(Component):
                 return e, sql
             rows = cursor.fetchall() or []
             cols = get_column_names(cursor)
+
+        if authorized_only:
+            visible_rows = []
+            for row in rows:
+                resource = self._row_resource(cols, row)
+                if resource.realm.upper() + '_VIEW' in req.perm(resource):
+                    visible_rows.append(row)
+            rows = visible_rows
+            num_items = len(rows)
+            if limit_offset is not None and num_items > limit:
+                rows = rows[offset:offset + limit]
 
         return cols, rows, num_items, missing_args, limit_offset
 
