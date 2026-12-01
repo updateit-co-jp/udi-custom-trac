@@ -47,7 +47,9 @@ from trac.util.compat import verify_hash
 from trac.util.text import unicode_to_base64
 from trac.test import EnvironmentStub, MockRequest, makeSuite, rmtree
 from trac.web.api import HTTPBadRequest
-from trac.web.auth import BasicAuthentication, DigestAuthentication, LoginModule
+from trac.web.auth import (BasicAuthentication, DigestAuthentication,
+                           LoginModule, _auth_cookie_hash)
+from trac.upgrades import db46
 
 from http.cookies import SimpleCookie as Cookie
 import unittest
@@ -76,7 +78,7 @@ class LoginModuleTestCase(unittest.TestCase):
     def test_known_cookie_access(self):
         self.env.db_transaction("""
             INSERT INTO auth_cookie (cookie, name, ipnr)
-            VALUES ('123', 'john', '127.0.0.1')""")
+            VALUES (%s, 'john', '127.0.0.1')""", (_auth_cookie_hash('123'),))
         req = MockRequest(self.env, remote_user=None)
         req.incookie['trac_auth'] = '123'
         self.assertEqual('john', self.module.authenticate(req))
@@ -86,7 +88,7 @@ class LoginModuleTestCase(unittest.TestCase):
         self.env.config.set('trac', 'check_auth_ip', 'yes')
         self.env.db_transaction("""
             INSERT INTO auth_cookie (cookie, name, ipnr)
-            VALUES ('123', 'john', '127.0.0.1')""")
+            VALUES (%s, 'john', '127.0.0.1')""", (_auth_cookie_hash('123'),))
         req = MockRequest(self.env, remote_addr='192.168.0.100',
                           remote_user=None)
         req.incookie['trac_auth'] = '123'
@@ -97,7 +99,7 @@ class LoginModuleTestCase(unittest.TestCase):
         self.env.config.set('trac', 'auth_cookie_lifetime', '60')
         self.env.db_transaction("""
             INSERT INTO auth_cookie (cookie, name, ipnr, time)
-            VALUES ('123', 'john', '127.0.0.1', 1000)""")
+            VALUES (%s, 'john', '127.0.0.1', 1000)""", (_auth_cookie_hash('123'),))
         req = MockRequest(self.env, remote_user=None, cookie='trac_auth=123')
         with patch('trac.web.auth.time_now', return_value=1059):
             self.assertEqual('john', self.module.authenticate(req))
@@ -111,20 +113,21 @@ class LoginModuleTestCase(unittest.TestCase):
         self.env.config.set('trac', 'auth_cookie_lifetime', '60')
         self.env.db_transaction("""
             INSERT INTO auth_cookie (cookie, name, ipnr, time)
-            VALUES ('123', 'john', '127.0.0.1', 1000)""")
+            VALUES (%s, 'john', '127.0.0.1', 1000)""", (_auth_cookie_hash('123'),))
         req = MockRequest(self.env, authname='john', cookie='trac_auth=123')
         with patch('trac.web.auth.time_now', return_value=1059):
             self.module._do_login(req)
         self.assertEqual('123', req.outcookie['trac_auth'].value)
         self.assertEqual(60, req.outcookie['trac_auth']['expires'])
         self.assertEqual([(1059,)], self.env.db_query(
-            "SELECT time FROM auth_cookie WHERE cookie='123'"))
+            "SELECT time FROM auth_cookie WHERE cookie=%s",
+            (_auth_cookie_hash('123'),)))
 
     def test_known_cookie_ip_check_disabled(self):
         self.env.config.set('trac', 'check_auth_ip', 'no')
         self.env.db_transaction("""
             INSERT INTO auth_cookie (cookie, name, ipnr)
-            VALUES ('123', 'john', '127.0.0.1')""")
+            VALUES (%s, 'john', '127.0.0.1')""", (_auth_cookie_hash('123'),))
         req = MockRequest(self.env, remote_addr='192.168.0.100',
                           remote_user=None)
         req.incookie['trac_auth'] = '123'
@@ -142,7 +145,18 @@ class LoginModuleTestCase(unittest.TestCase):
 
         self.assertEqual([('john', '127.0.0.1')], self.env.db_query(
             "SELECT name, ipnr FROM auth_cookie WHERE cookie=%s",
-            (auth_cookie,)))
+            (_auth_cookie_hash(auth_cookie),)))
+
+    def test_upgrade_preserves_cookie(self):
+        with self.env.db_transaction as db:
+            db("INSERT INTO auth_cookie (cookie, name, ipnr, time) "
+               "VALUES ('123', 'john', '127.0.0.1', 1000)")
+            db46.do_upgrade(self.env, 46, db.cursor())
+        self.assertEqual([(_auth_cookie_hash('123'), 1000)],
+                         self.env.db_query("SELECT cookie, time FROM "
+                                           "auth_cookie"))
+        req = MockRequest(self.env, remote_user=None, cookie='trac_auth=123')
+        self.assertEqual('john', self.module.authenticate(req))
 
     def test_login_ignore_case(self):
         """
@@ -159,7 +173,7 @@ class LoginModuleTestCase(unittest.TestCase):
         auth_cookie = req.outcookie['trac_auth'].value
         self.assertEqual([('john', '127.0.0.1')], self.env.db_query(
             "SELECT name, ipnr FROM auth_cookie WHERE cookie=%s",
-            (auth_cookie,)))
+            (_auth_cookie_hash(auth_cookie),)))
 
     def test_login_no_username(self):
         req = MockRequest(self.env, remote_user=None)
@@ -168,23 +182,24 @@ class LoginModuleTestCase(unittest.TestCase):
     def test_already_logged_in_same_user(self):
         self.env.db_transaction("""
             INSERT INTO auth_cookie (cookie, name, ipnr)
-            VALUES ('123', 'john', '127.0.0.1')""")
+            VALUES (%s, 'john', '127.0.0.1')""", (_auth_cookie_hash('123'),))
         req = MockRequest(self.env, authname='john')
         self.module._do_login(req)  # this shouldn't raise an error
 
     def test_already_logged_in_different_user(self):
         self.env.db_transaction("""
             INSERT INTO auth_cookie (cookie, name, ipnr)
-            VALUES ('123', 'john', '127.0.0.1')""")
+            VALUES (%s, 'john', '127.0.0.1')""", (_auth_cookie_hash('123'),))
         req = MockRequest(self.env, authname='john', remote_user='tom')
         self.assertRaises(TracError, self.module._do_login, req)
 
     def test_logout(self):
         self.env.db_transaction("""
             INSERT INTO auth_cookie (cookie, name, ipnr)
-            VALUES ('123', 'john', '127.0.0.1')""")
+            VALUES (%s, 'john', '127.0.0.1')""", (_auth_cookie_hash('123'),))
         req = MockRequest(self.env, authname='john', method='POST',
-                          form_token='token', args={'__FORM_TOKEN': 'token'})
+                          form_token='token', args={'__FORM_TOKEN': 'token'},
+                          cookie='trac_auth=123')
         self.module._do_logout(req)
         self.assertIn('trac_auth', req.outcookie)
         self.assertFalse(self.env.db_query(
@@ -197,7 +212,7 @@ class LoginModuleTestCase(unittest.TestCase):
     def test_logout_requires_valid_form_token(self):
         self.env.db_transaction("""
             INSERT INTO auth_cookie (cookie, name, ipnr)
-            VALUES ('123', 'john', '127.0.0.1')""")
+            VALUES (%s, 'john', '127.0.0.1')""", (_auth_cookie_hash('123'),))
         for args in ({}, {'__FORM_TOKEN': 'invalid'}):
             with self.subTest(args=args):
                 req = MockRequest(self.env, authname='john', method='POST',
@@ -207,20 +222,20 @@ class LoginModuleTestCase(unittest.TestCase):
                     self.module.process_request(req)
                 self.assertNotIn('trac_auth', req.outcookie)
                 self.assertEqual(
-                    [('123',)], self.env.db_query("SELECT cookie FROM "
+                    [(_auth_cookie_hash('123'),)], self.env.db_query("SELECT cookie FROM "
                                                   "auth_cookie"))
 
     def test_logout_protect(self):
         self.env.db_transaction("""
             INSERT INTO auth_cookie (cookie, name, ipnr)
-            VALUES ('123', 'john', '127.0.0.1')""")
+            VALUES (%s, 'john', '127.0.0.1')""", (_auth_cookie_hash('123'),))
         req = MockRequest(self.env, authname='john')
         self.module._do_logout(req)
         self.assertNotIn('trac_auth', req.outcookie)
         self.assertEqual(
             [('john', '127.0.0.1')],
             self.env.db_query("SELECT name, ipnr FROM auth_cookie "
-                              "WHERE cookie='123'"))
+                              "WHERE cookie=%s", (_auth_cookie_hash('123'),)))
 
 
 class DigestAuthenticationTestCase(unittest.TestCase):

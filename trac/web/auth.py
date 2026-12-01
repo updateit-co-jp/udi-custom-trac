@@ -16,7 +16,7 @@
 
 from abc import ABCMeta, abstractmethod
 from base64 import b64decode
-from hashlib import md5
+from hashlib import md5, sha256
 import hmac
 import os
 import re
@@ -36,6 +36,10 @@ from trac.util.datefmt import time_now
 from trac.util.html import tag
 from trac.util.text import exception_to_unicode
 from trac.util.translation import _, tag_
+
+
+def _auth_cookie_hash(value):
+    return sha256(value.encode('utf-8')).hexdigest()
 
 
 class LoginModule(Component):
@@ -195,10 +199,11 @@ class LoginModule(Component):
                 db("""
                     INSERT INTO auth_cookie (cookie, name, ipnr, time)
                          VALUES (%s, %s, %s, %s)
-                   """, (cookie, remote_user, req.remote_addr, now))
+                   """, (_auth_cookie_hash(cookie), remote_user,
+                          req.remote_addr, now))
             elif lifetime > 0:
                 db("UPDATE auth_cookie SET time=%s WHERE cookie=%s",
-                   (now, cookie))
+                   (now, _auth_cookie_hash(cookie)))
         req.authname = remote_user
         req.outcookie['trac_auth'] = cookie
         if self.auth_cookie_domain:
@@ -225,8 +230,9 @@ class LoginModule(Component):
             raise HTTPBadRequest(_('Missing or invalid form token.'))
 
         if 'trac_auth' in req.incookie:
+            cookie_hash = _auth_cookie_hash(req.incookie['trac_auth'].value)
             self.env.db_transaction("DELETE FROM auth_cookie WHERE cookie=%s",
-                                    (req.incookie['trac_auth'].value,))
+                                    (cookie_hash,))
         else:
             self.env.db_transaction("DELETE FROM auth_cookie WHERE name=%s",
                                     (req.authname,))
@@ -254,12 +260,13 @@ class LoginModule(Component):
     def _cookie_to_name(self, req, cookie):
         # This is separated from _get_name_for_cookie(), because the
         # latter is overridden in AccountManager.
+        cookie_hash = _auth_cookie_hash(cookie.value)
         if self.check_ip:
             sql = "SELECT name FROM auth_cookie WHERE cookie=%s AND ipnr=%s"
-            args = (cookie.value, req.remote_addr)
+            args = (cookie_hash, req.remote_addr)
         else:
             sql = "SELECT name FROM auth_cookie WHERE cookie=%s"
-            args = (cookie.value,)
+            args = (cookie_hash,)
         lifetime = self.auth_cookie_lifetime
         if lifetime > 0:
             sql += " AND time > %s"
