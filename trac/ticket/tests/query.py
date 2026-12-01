@@ -16,7 +16,9 @@ import difflib
 import re
 import unittest
 
+from trac.core import Component, implements
 from trac.mimeview.api import Mimeview
+from trac.perm import IPermissionPolicy
 from trac.test import Mock, EnvironmentStub, MockPerm, MockRequest, makeSuite
 from trac.ticket.api import TicketSystem
 from trac.ticket.model import Milestone, Severity, Ticket, Version
@@ -30,6 +32,17 @@ from trac.wiki.tests import formatter
 
 # Note: we don't want to replicate 1:1 all the SQL dialect abstraction
 #       methods from the trac.db layer here.
+
+class QueryTestTicketPolicy(Component):
+
+    implements(IPermissionPolicy)
+
+    denied_ids = ()
+
+    def check_permission(self, action, username, resource, perm):
+        if action == 'TICKET_VIEW' and resource and resource.realm == 'ticket':
+            return resource.id not in self.denied_ids
+
 
 class QueryTestCase(unittest.TestCase):
 
@@ -127,31 +140,36 @@ class QueryTestCase(unittest.TestCase):
         self.assertTrue(self.query_module.match_request(req))
         return self.query_module.process_request(req)
 
+    def _request_with_hidden_tickets(self, denied_ids):
+        self.env.enable_component(QueryTestTicketPolicy)
+        self.env.config.set('trac', 'permission_policies',
+                            'QueryTestTicketPolicy, DefaultPermissionPolicy')
+        QueryTestTicketPolicy(self.env).denied_ids = denied_ids
+        return MockRequest(self.env, authname='reader')
+
     def test_query_filters_before_grouping_and_pagination(self):
         hidden = self.tktids[:2]
-        self.req.perm = lambda realm, id=None: (
-            () if realm == 'ticket' and id in hidden else ('TICKET_VIEW',))
+        req = self._request_with_hidden_tickets(hidden)
         query = Query(self.env, group='summary', max=2, page=2)
-        tickets = query.execute(self.req)
+        tickets = query.execute(req)
         self.assertEqual(self.n_tickets - len(hidden), query.num_items)
         # Grouped queries supply an extra row to detect partial groups.
         self.assertEqual(self.tktids[4:7], [ticket['id'] for ticket in tickets])
-        data = query.template_data(web_context(self.req), tickets, req=self.req)
+        data = query.template_data(web_context(req), tickets, req=req)
         self.assertEqual(['Summary 4', 'Summary 5'],
                          [group for group, _ in data['groups']])
 
     def test_ticket_query_macro_counts_only_visible_tickets(self):
         hidden = self.tktids[:2]
-        self.req.perm = lambda realm, id=None: (
-            () if realm == 'ticket' and id in hidden else ('TICKET_VIEW',))
+        req = self._request_with_hidden_tickets(hidden)
         macro = TicketQueryMacro(self.env)
-        formatter = Mock(req=self.req, context=web_context(self.req))
+        formatter = Mock(req=req, context=web_context(req))
         for format in ('count', 'rawcount'):
             with self.subTest(format=format):
                 result = macro.expand_macro(formatter, 'TicketQuery',
                                             'format=' + format)
-                self.assertTrue(str(result).endswith('>8</%s>' %
-                                                     result.tag))
+                self.assertEqual(str(self.n_tickets - len(hidden)),
+                                 result.as_text())
 
     def _render_template(self, req, template, data):
         rendered = Chrome(self.env).render_template(req, template, data,
