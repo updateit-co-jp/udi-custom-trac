@@ -372,6 +372,13 @@ SELECT p.value AS __color__,
                 self.assertEqual(expected,
                                  [name for name, _ in data['row_groups']])
                 self.assertEqual(2, data['numrows'])
+                if 'page' in args:
+                    paginator = data['paginator']
+                    self.assertIsNotNone(paginator)
+                    self.assertEqual(2, paginator.num_pages)
+                    self.assertTrue(paginator.has_previous_page)
+                else:
+                    self.assertIsNone(data['paginator'])
 
     def test_value_error_from_get_var_args(self):
         req = MockRequest(self.env, path_info='/report/1')

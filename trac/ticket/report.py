@@ -450,7 +450,7 @@ class ReportModule(Component):
             return 'report_view.html', data, None
 
         cols, results, num_items, missing_args, limit_offset = res
-        need_paginator = limit > 0 and limit_offset
+        need_paginator = 0 < limit < num_items
         need_reorder = limit_offset is None
         results = [list(row) for row in results]
         numrows = len(results)
