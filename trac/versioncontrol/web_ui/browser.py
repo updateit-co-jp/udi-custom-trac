@@ -637,10 +637,12 @@ class BrowserModule(Component):
                                    timerange.to_seconds(timerange.oldest)),
                 }
 
-    def _iter_nodes(self, node):
+    def _iter_nodes(self, node, perm):
         stack = [node]
         while stack:
             node = stack.pop()
+            if not node.is_viewable(perm):
+                continue
             yield node
             if node.isdir:
                 stack.extend(sorted(node.get_entries(),
@@ -657,7 +659,8 @@ class BrowserModule(Component):
         else:
             archive_name = repos.reponame or 'repository'
         filename = '%s-%s.zip' % (archive_name, root_node.rev)
-        render_zip(req, filename, repos, root_node, self._iter_nodes)
+        render_zip(req, filename, repos, root_node,
+                   lambda node: self._iter_nodes(node, req.perm))
 
     def _render_file(self, req, context, repos, node, rev=None):
         req.perm(node.resource).require('FILE_VIEW')

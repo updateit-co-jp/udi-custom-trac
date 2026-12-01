@@ -127,6 +127,12 @@ class MockPropertyRenderer(Component):
 class BrowserModulePermissionsTestCase(RequestHandlerPermissionsTestCaseBase):
 
     authz_policy = """\
+[repository:allow@*/source:trunk/dir1@*]
+anonymous = !BROWSER_VIEW
+
+[repository:allow@*/source:trunk/dir2/file.txt@*]
+anonymous = !FILE_VIEW
+
 [repository:*allow*@*/source:*deny*]
 anonymous = !BROWSER_VIEW, !FILE_VIEW
 
@@ -503,6 +509,15 @@ anonymous = !BROWSER_VIEW, !FILE_VIEW
         self.assertEqual(b'Contents for trunk/dir2/file.txt',
                          z.read('trunk/dir2/file.txt'))
         self.assertEqual((2017, 3, 31, 12, 34, 56), zi.date_time)
+
+    def test_zip_archive_respects_node_permissions(self):
+        self.env.config.set('browser', 'downloadable_paths', '/allow/trunk')
+        req = MockRequest(self.env, path_info='/browser/allow/trunk',
+                          authname='anonymous', args={'format': 'zip'})
+        self.assertRaises(RequestDone, self.process_request, req)
+
+        with zipfile.ZipFile(req.response_sent) as archive:
+            self.assertEqual(['trunk/dir2/'], archive.namelist())
 
     def test_properties_with_property_renderer(self):
         req = MockRequest(self.env, path_info='/browser/properties/file.txt')
