@@ -456,6 +456,24 @@ class BasicAuthenticationTestCase(unittest.TestCase):
         self.assertIsNone(do_auth('colon', 'blah:blah:'))
         self.assertIsNone(do_auth('colon', 'blah:blah:blah'))
 
+    def test_invalid_credentials_encoding_returns_unauthorized(self):
+        self._write_default_htpasswd()
+        auth = BasicAuthentication(self.filename, 'realm')
+        environ = {'HTTP_AUTHORIZATION':
+                   'Basic ' + unicode_to_base64('md5:md5')}
+        statuses = []
+
+        def start_response(status, headers):
+            statuses.append(status)
+            return lambda body: None
+
+        with patch('trac.web.auth.b64decode',
+                   side_effect=UnicodeError('invalid credentials encoding')), \
+                patch.object(auth, 'test') as verify:
+            self.assertIsNone(auth.do_auth(environ, start_response))
+            verify.assert_not_called()
+        self.assertEqual(['401 Unauthorized'], statuses)
+
     @unittest.skipUnless(has_method_bcrypt, 'bcrypt unavailable')
     def test_bcrypt(self):
         self._write_default_htpasswd()
