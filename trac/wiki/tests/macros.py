@@ -14,12 +14,18 @@
 import io
 import os
 import unittest
+from unittest.mock import patch
 
 from trac.attachment import Attachment
 from trac.config import BoolOption, ConfigSection, IntOption, ListOption, \
                         Option
-from trac.test import locale_en, mkdtemp, rmtree
+from trac.perm import PermissionSystem
+from trac.test import EnvironmentStub, MockRequest, locale_en, makeSuite, \
+                      mkdtemp, rmtree
 from trac.util.datefmt import datetime_now, format_date, utc
+from trac.web.chrome import web_context
+from trac.wiki.formatter import LinkFormatter
+from trac.wiki.macros import ImageMacro
 from trac.wiki.model import WikiPage
 from trac.wiki.tests import formatter
 
@@ -1061,8 +1067,24 @@ ProviderMacro1 description
 """
 
 
+class ImageMacroPermissionTestCase(unittest.TestCase):
+
+    def test_denied_attachment_summary_is_not_read(self):
+        env = EnvironmentStub()
+        self.addCleanup(env.reset_db)
+        req = MockRequest(env, authname='reader')
+        fmt = LinkFormatter(env, web_context(req, 'wiki', 'WikiStart'))
+        with patch.object(PermissionSystem, 'check_permission',
+                          return_value=False), \
+                patch('trac.wiki.macros.get_resource_summary') as summary:
+            result = ImageMacro(env).expand_macro(fmt, 'Image', 'image.png')
+        summary.assert_not_called()
+        self.assertIn('attachment.png', str(result))
+
+
 def test_suite():
     suite = unittest.TestSuite()
+    suite.addTest(makeSuite(ImageMacroPermissionTestCase))
     suite.addTest(formatter.test_suite(IMAGE_MACRO_TEST_CASES,
                                        file=__file__,
                                        setup=image_setup,
