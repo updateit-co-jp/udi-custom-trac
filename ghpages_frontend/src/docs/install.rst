@@ -87,10 +87,10 @@ OS 管理者が Ubuntu の ``apache2-utils`` を導入し、``trac`` ユーザ�
 .. code-block::
 
    uv pip install --python .venv/bin/python passlib 'bcrypt<4.1.0'
-   (umask 077; htpasswd -cB "$PWD/htpasswd" admin)
+   (umask 077; htpasswd -cB -C 10 "$PWD/htpasswd" admin)
 
 ``-c`` は認証ファイルを新規作成する初回だけ指定します。既存ファイルへのユーザー追加には
-``htpasswd -B`` を使います。公開前に、管理者のログインと匿名ユーザーの権限を確認してください。
+``htpasswd -B -C 10`` を使います。公開前に、管理者のログインと匿名ユーザーの権限を確認してください。
 
 最初は VM 内で ``tracd`` を起動して応答を確認できます。次のコマンドを実行し、
 別の端末から ``http://127.0.0.1:8000/`` の表示を確認したら Ctrl+C で停止します。
