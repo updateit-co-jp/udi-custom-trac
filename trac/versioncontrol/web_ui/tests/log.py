@@ -506,6 +506,7 @@ class LogModuleTestCase(RequestHandlerPermissionsTestCaseBase):
     def test_log_requires_permission_on_requested_revision(self):
         self.env.config.set('trac', 'permission_policies',
             'TestLogModulePermissionPolicy, DefaultPermissionPolicy')
+        self.grant_perm('user', 'LOG_VIEW')
         req = MockRequest(self.env, authname='user',
                           path_info='/log/mock/file', args={'rev': '97'})
 
@@ -519,6 +520,7 @@ class LogModuleTestCase(RequestHandlerPermissionsTestCaseBase):
     def test_log_filters_revisions_and_copy_sources(self):
         self.env.config.set('trac', 'permission_policies',
             'TestLogModulePermissionPolicy, DefaultPermissionPolicy')
+        self.grant_perm('user', 'LOG_VIEW', 'CHANGESET_VIEW')
         for args, expected in (
                 ({'revs': '94-100'}, [100, 94, 91]),
                 ({'mode': 'path_history'}, [100, 40]),
