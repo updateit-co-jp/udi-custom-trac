@@ -1,10 +1,9 @@
----
-
 name: build
 
-# Runs only after a merge (push to main), not on every branch push or PR update,
-# because each run takes about an hour and runs queue up. The concurrency group
-# is per ref, so a newer main run cancels the older one still in progress.
+# Runs on pushes to main (merged changes) and on demand. Linux only: macOS and
+# Windows run in the platform-test workflow on release tags, because hosted
+# macOS runners often cannot be acquired and left this workflow incomplete.
+# Each run takes about an hour; a newer main run cancels the one still running.
 on:
   push:
     branches: ['main']
@@ -27,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os:  [ubuntu-26.04, macos-26]
+        os:  [ubuntu-26.04]
         python-version: ['3.15']
         tests: [functional]
 
@@ -82,12 +81,6 @@ jobs:
         - {os: ubuntu-26.04, python-version: '3.15', tracdb: ''}
         - {os: ubuntu-26.04, python-version: '3.14', tracdb: ''}
         - {os: ubuntu-26.04, python-version: '3.13', tracdb: ''}
-        - {os: macos-26,     python-version: '3.15', tracdb: sqlite,     tests: functional}
-        - {os: macos-26,     python-version: '3.15', tracdb: postgresql}
-        - {os: macos-26,     python-version: '3.15', tracdb: mysql}
-        - {os: macos-26,     python-version: '3.15', tracdb: ''}
-        - {os: macos-26,     python-version: '3.14', tracdb: ''}
-        - {os: macos-26,     python-version: '3.13', tracdb: ''}
 
     env:
       MATRIX_OS: ${{ matrix.os }}
@@ -148,9 +141,6 @@ jobs:
         - {os: ubuntu-26.04, python-version: '3.15'}
         - {os: ubuntu-26.04, python-version: '3.14'}
         - {os: ubuntu-26.04, python-version: '3.13'}
-        - {os: macos-26,     python-version: '3.15'}
-        - {os: macos-26,     python-version: '3.14'}
-        - {os: macos-26,     python-version: '3.13'}
 
     env:
       MATRIX_OS: ${{ matrix.os }}
@@ -191,216 +181,6 @@ jobs:
 
     - name: Prepare dependencies
       run: . .github/posix-prepare.sh
-
-
-  windows-test-minimum:
-    runs-on: ${{ matrix.os }}
-
-    timeout-minutes: 30
-
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025]
-        architecture: [x64]
-        python-version: ['3.15']
-        tests: [functional]
-
-    env:
-      MATRIX_TESTS: ${{ matrix.tests }}
-
-    defaults:
-      run:
-        shell: pwsh
-
-    steps:
-
-    - name: Checkout
-      uses: actions/checkout@v6
-
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v6
-      with:
-        python-version: ${{ matrix.python-version }}
-
-    - name: Set up pip cache
-      uses: actions/cache@v5
-      with:
-        path: ~\AppData\Local\pip\Cache
-        key: ${{ matrix.os }}--pip-py${{ matrix.python-version }}--${{ hashFiles('.github/requirements-minimum.txt') }}
-
-    - name: Run tests
-      run: . .github\windows-test-minimum.ps1
-
-    - name: Upload log files
-      uses: actions/upload-artifact@v7
-      if: always()
-      with:
-        name: log-${{ matrix.os }}--py${{ matrix.python-version }}-minimum-${{ job.status }}
-        path: |
-          testenv/*.log
-          testenv/trac/log
-          geckodriver.log
-        if-no-files-found: ignore
-
-
-  windows-test:
-    runs-on: ${{ matrix.os }}
-
-    timeout-minutes: 80
-
-    needs: [windows-prepare]
-
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025]
-        architecture: [x64]
-        python-version: ['3.15']
-        subversion-version: ['1.15.0']
-        tracdb: ['', sqlite, postgresql, mysql]
-        tests: [unit, functional-only]
-        exclude:
-        - {tracdb: sqlite, tests: functional-only}
-        - {tracdb: postgresql, tests: functional-only}
-        - {tracdb: mysql, tests: functional-only}
-
-    env:
-      MATRIX_TRACDB: ${{ matrix.tracdb }}
-      MATRIX_TESTS: ${{ matrix.tests }}
-      MATRIX_ARCH: ${{ matrix.architecture }}
-      MATRIX_PYVER: ${{ matrix.python-version }}
-      MATRIX_SVNVER: ${{ matrix.subversion-version }}
-      PIP_NO_PYTHON_VERSION_WARNING: '1'
-      PIP_DISABLE_PIP_VERSION_CHECK: '1'
-
-    defaults:
-      run:
-        shell: pwsh
-
-    steps:
-
-    - name: Checkout
-      uses: actions/checkout@v6
-
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v6
-      with:
-        python-version: ${{ matrix.python-version }}
-
-    - name: Set up pip cache
-      uses: actions/cache@v5
-      with:
-        path: ~\AppData\Local\pip\Cache
-        key: ${{ matrix.os }}--pip-py${{ matrix.python-version }}--${{ hashFiles('.github/requirements.txt') }}
-
-    - name: Set up svn cache
-      uses: actions/cache@v5
-      with:
-        path: ~\AppData\Local\subversion-${{ matrix.subversion-version }}\${{ matrix.architecture }}
-        key: ${{ matrix.os }}--${{ matrix.architecture }}-svn${{ matrix.subversion-version }}-py${{ matrix.python-version }}
-
-    - name: Run tests
-      run: . .github\windows-test.ps1
-
-    - name: Upload log files
-      uses: actions/upload-artifact@v7
-      if: always()
-      with:
-        name: log-${{ matrix.os }}--py${{ matrix.python-version }}-${{ matrix.tracdb }}-${{ matrix.tests }}-${{ job.status }}
-        path: |
-          testenv/*.log
-          testenv/trac/log
-          geckodriver.log
-        if-no-files-found: ignore
-
-
-  windows-prepare:
-    runs-on: ${{ matrix.os }}
-
-    timeout-minutes: 50
-
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025]
-        architecture: [x64]
-        python-version: ['3.15']
-        subversion-version: ['1.15.0']
-
-    env:
-      MATRIX_ARCH: ${{ matrix.architecture }}
-      MATRIX_PYVER: ${{ matrix.python-version }}
-      MATRIX_SVNVER: ${{ matrix.subversion-version }}
-      PIP_NO_PYTHON_VERSION_WARNING: '1'
-      PIP_DISABLE_PIP_VERSION_CHECK: '1'
-
-    defaults:
-      run:
-        shell: pwsh
-
-    steps:
-
-    - name: Checkout
-      uses: actions/checkout@v6
-
-    - name: Checkout py3c
-      uses: actions/checkout@v6
-      with:
-        repository: encukou/py3c
-        ref: v1.4
-        path: py3c
-
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v6
-      with:
-        python-version: ${{ matrix.python-version }}
-
-    - name: Set up pip cache
-      uses: actions/cache@v5
-      with:
-        path: ~\AppData\Local\pip\Cache
-        key: ${{ matrix.os }}--pip-py${{ matrix.python-version }}--${{ hashFiles('.github/requirements.txt') }}
-
-    - name: Set up svn cache
-      uses: actions/cache@v5
-      with:
-        path: ~\AppData\Local\subversion-${{ matrix.subversion-version }}\${{ matrix.architecture }}
-        key: ${{ matrix.os }}--${{ matrix.architecture }}-svn${{ matrix.subversion-version }}-py${{ matrix.python-version }}
-
-    - name: Set up vcpkg cache
-      uses: actions/cache@v5
-      with:
-        path: |
-          ~\AppData\Local\vcpkg\archives
-          ~\AppData\Local\vcpkg\downloads\7z*
-        key: ${{ matrix.os }}--${{ matrix.architecture }}-vcpkg--${{ hashFiles('.github/vcpkg.txt') }}
-
-    - name: Set up cache of subversion archive
-      uses: actions/cache@v5
-      with:
-        path: subversion-${{ matrix.subversion-version }}.zip
-        key: subversion-${{ matrix.subversion-version }}.zip
-
-    - name: Set up cache of swigwin binary
-      uses: actions/cache@v5
-      with:
-        path: swigwin-3.0.12.zip
-        key: swigwin-3.0.12.zip
-
-    - name: Set up msbuild
-      uses: microsoft/setup-msbuild@v3
-
-    - name: Prepare dependencies
-      run: . .github\windows-prepare.ps1
-
-    - name: Upload log files
-      uses: actions/upload-artifact@v7
-      if: always()
-      with:
-        name: svnlog-${{ matrix.os }}-${{ matrix.architecture }}--${{ matrix.subversion-version }}-py${{ matrix.python-version }}
-        path: subversion-*\*.log
-        if-no-files-found: ignore
 
 
   uv-smoke:
