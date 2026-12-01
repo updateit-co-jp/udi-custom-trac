@@ -115,19 +115,35 @@ class LogModule(Component):
             revranges = None
             rev = repos.normalize_rev(rev)
 
+        source = repos.resource.child('source', normpath)
+        req.perm(source(version=rev)).require('LOG_VIEW')
+
         # The `history()` method depends on the mode:
         #  * for ''stop on copy'' and ''follow copies'', it's `Node.history()`
         #    unless explicit ranges have been specified
         #  * for ''show only add, delete'' we're using
         #   `Repository.get_path_history()`
         cset_resource = repos.resource.child(self.realm)
+
+        def visible_history(entries):
+            previous_path = normpath
+            for old_path, old_rev, old_chg in entries:
+                old_path = repos.normalize_path(old_path)
+                if 'LOG_VIEW' not in req.perm(source(id=old_path,
+                                                     version=old_rev)):
+                    if mode != 'path_history' and old_path != previous_path:
+                        # Stop at a copy boundary into a restricted path.
+                        break
+                    continue
+                previous_path = old_path
+                if 'CHANGESET_VIEW' in req.perm(cset_resource(id=old_rev)):
+                    yield old_path, old_rev, old_chg
+
         show_graph = False
         curr_revrange = []
         if mode == 'path_history':
             def history():
-                for h in repos.get_path_history(path, rev):
-                    if 'CHANGESET_VIEW' in req.perm(cset_resource(id=h[1])):
-                        yield h
+                yield from visible_history(repos.get_path_history(path, rev))
 
         elif revranges:
             show_graph = path == '/' and not verbose \
@@ -135,29 +151,26 @@ class LogModule(Component):
                          and len(revranges) == 1
 
             def history():
-                separator = False
                 for a, b in reversed(revranges.pairs):
+                    if 'LOG_VIEW' not in req.perm(source(version=b)):
+                        continue
                     curr_revrange[:] = (a, b)
                     node = get_existing_node(req, repos, path, b)
-                    for p, rev, chg in node.get_history():
+                    separator = False
+                    for p, rev, chg in visible_history(node.get_history()):
                         if repos.rev_older_than(rev, a):
+                            if separator:
+                                yield p, rev, None
                             break
-                        if 'CHANGESET_VIEW' in req.perm(cset_resource(id=rev)):
-                            separator = True
-                            yield p, rev, chg
-                    else:
-                        separator = False
-                    if separator:
-                        yield p, rev, None
+                        separator = True
+                        yield p, rev, chg
         else:
             show_graph = path == '/' and not verbose \
                          and not repos.has_linear_changesets
 
             def history():
                 node = get_existing_node(req, repos, path, rev)
-                for h in node.get_history():
-                    if 'CHANGESET_VIEW' in req.perm(cset_resource(id=h[1])):
-                        yield h
+                yield from visible_history(node.get_history())
 
         # -- retrieve history, asking for limit+1 results
         info = []
@@ -168,7 +181,6 @@ class LogModule(Component):
         for old_path, old_rev, old_chg in history():
             if stop_rev and repos.rev_older_than(old_rev, stop_rev):
                 break
-            old_path = repos.normalize_path(old_path)
 
             item = {
                 'path': old_path, 'rev': old_rev, 'existing_rev': old_rev,
@@ -176,7 +188,12 @@ class LogModule(Component):
             }
 
             if old_chg == Changeset.DELETE:
-                item['existing_rev'] = repos.previous_rev(old_rev, old_path)
+                previous_rev = repos.previous_rev(old_rev, old_path)
+                if previous_rev is not None and \
+                        'LOG_VIEW' not in req.perm(source(id=old_path,
+                                                         version=previous_rev)):
+                    previous_rev = None
+                item['existing_rev'] = previous_rev
             if not (mode == 'path_history' and old_chg == Changeset.EDIT):
                 info.append(item)
             if old_path and old_path != previous_path and \

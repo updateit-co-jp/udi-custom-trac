@@ -21,6 +21,7 @@ import hmac
 import os
 import re
 import sys
+from time import monotonic
 import urllib.parse
 import urllib.request
 
@@ -344,6 +345,11 @@ class BasicAuthentication(PasswordFileAuthentication):
                           'without the "crypt" module. Install the passlib '
                           'package from PyPI' % u, file=sys.stderr)
 
+        if any(h.startswith('{SHA}') for h in self.hash.values()):
+            print('Warning: %s contains unsalted SHA-1 password hashes. '
+                  'Regenerate those entries with bcrypt.' % filename,
+                  file=sys.stderr)
+
         if self.hash == {}:
             print("Warning: found no users in file:", filename,
                   file=sys.stderr)
@@ -394,11 +400,14 @@ class DigestAuthentication(PasswordFileAuthentication):
     """A simple HTTP digest authentication implementation
     (:rfc:`2617`)."""
 
-    MAX_NONCES = 100
+    NONCE_LIFETIME = 300
 
     def __init__(self, htdigest, realm):
         # FIXME pass a logger
-        self.active_nonces = []
+        self._nonce_key = os.urandom(32)
+        self._nonce_lock = threading.Lock()
+        self._used_nonces = {}
+        self._nonce_cleanup_at = 0
         self.realm = realm
         self.hash = {}
         PasswordFileAuthentication.__init__(self, htdigest)
@@ -429,21 +438,53 @@ class DigestAuthentication(PasswordFileAuthentication):
     def parse_auth_header(self, authorization):
         values = {}
         for value in urllib.request.parse_http_list(authorization):
-            n, v = value.split('=', 1)
+            n, sep, v = value.partition('=')
+            n, v = n.strip(), v.strip()
+            if not sep or not n or not v or n in values:
+                return {}
             if v[0] == '"' and v[-1] == '"':
                 values[n] = v[1:-1]
             else:
                 values[n] = v
         return values
 
+    def _new_nonce(self):
+        payload = '%016x%s' % (int(monotonic()), hex_entropy())
+        signature = hmac.digest(self._nonce_key, payload.encode('ascii'),
+                                'sha256').hex()
+        return payload + signature
+
+    def _consume_nonce(self, nonce):
+        if not re.fullmatch('[0-9a-f]{112}', nonce):
+            return False
+        payload, signature = nonce[:48], nonce[48:]
+        expected = hmac.digest(self._nonce_key, payload.encode('ascii'),
+                               'sha256').hex()
+        if not hmac.compare_digest(signature, expected):
+            return False
+
+        issued = int(payload[:16], 16)
+        with self._nonce_lock:
+            now = int(monotonic())
+            if not 0 <= now - issued < self.NONCE_LIFETIME:
+                return False
+            # Nonces issued in the same second expire together.
+            if now >= self._nonce_cleanup_at:
+                cutoff = now - self.NONCE_LIFETIME
+                expired = [second for second in self._used_nonces
+                           if second <= cutoff]
+                for second in expired:
+                    del self._used_nonces[second]
+                self._nonce_cleanup_at = now + 1
+            used = self._used_nonces.setdefault(issued, set())
+            if nonce in used:
+                return False
+            used.add(nonce)
+            return True
+
     def send_auth_request(self, environ, start_response, stale='false'):
-        """Send a digest challenge to the browser. Record used nonces
-        to avoid replay attacks.
-        """
-        nonce = hex_entropy()
-        self.active_nonces.append(nonce)
-        if len(self.active_nonces) > self.MAX_NONCES:
-            self.active_nonces = self.active_nonces[-self.MAX_NONCES:]
+        """Send a digest challenge to the browser."""
+        nonce = self._new_nonce()
         headers = [('WWW-Authenticate',
                     'Digest realm="%s", nonce="%s", qop="auth", stale="%s"' %
                     (self.realm, nonce, stale)),
@@ -502,18 +543,17 @@ class DigestAuthentication(PasswordFileAuthentication):
 
     def do_auth(self, environ, start_response):
         header = environ.get('HTTP_AUTHORIZATION')
-        if not header or not header.startswith('Digest'):
+        if not header or not header.startswith('Digest '):
             self.send_auth_request(environ, start_response)
             return None
 
         auth = self.parse_auth_header(header[7:])
         required_keys = ['username', 'realm', 'nonce', 'uri', 'response',
                          'nc', 'cnonce']
-        # Invalid response?
-        for key in required_keys:
-            if key not in auth:
-                self.send_auth_request(environ, start_response)
-                return None
+        if auth.get('qop') != 'auth' or \
+                any(key not in auth for key in required_keys):
+            self.send_auth_request(environ, start_response)
+            return None
         # Unknown user?
         self.check_reload()
         if auth['username'] not in self.hash:
@@ -533,9 +573,7 @@ class DigestAuthentication(PasswordFileAuthentication):
         if auth['response'] != correct:
             self.send_auth_request(environ, start_response)
             return None
-        # Is the nonce active, if not ask the client to use a new one
-        if not auth['nonce'] in self.active_nonces:
+        if not self._consume_nonce(auth['nonce']):
             self.send_auth_request(environ, start_response, stale='true')
             return None
-        self.active_nonces.remove(auth['nonce'])
         return auth['username']
