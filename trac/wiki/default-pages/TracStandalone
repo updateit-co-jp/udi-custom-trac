@@ -143,7 +143,7 @@ Another way to share the password file is to specify "*" for the project name:
 
 This section describes how to use `tracd` with Apache .htpasswd files.
 
-Install the [https://pypi.org/project/passlib/ passlib] and [https://pypi.org/project/bcrypt/ bcrypt] packages in the environment that runs `tracd` to verify bcrypt passwords. Tracd accepts legacy `{SHA}` entries for compatibility. These entries use unsalted SHA-1 and are vulnerable to fast offline guessing if the password file is exposed. Replace each legacy entry by running the command for additional users below with the existing username and entering a new password. Omit `-c` when updating an existing password file.
+Install the [https://pypi.org/project/passlib/ passlib] and [https://pypi.org/project/bcrypt/ bcrypt] packages in the environment that runs `tracd` to verify bcrypt passwords. Tracd rejects legacy `{SHA}` entries because they use unsalted SHA-1. Before upgrading, replace each legacy entry by running the command for additional users below with the existing username and entering a new password. Omit `-c` when updating an existing password file.
 
 To create a .htpasswd file use Apache's `htpasswd` command (see [#GeneratingPasswordsWithoutApache below] for a method to create these files without using Apache):
 {{{#!sh

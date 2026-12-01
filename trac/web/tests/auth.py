@@ -422,11 +422,10 @@ class BasicAuthenticationTestCase(unittest.TestCase):
         self.assertTrue(auth.test('md5', 'md5'))
         self.assertFalse(auth.test('md5', 'other'))
 
-    def test_sha(self):
+    def test_unsalted_sha1_rejected(self):
         self._write_default_htpasswd()
         auth = BasicAuthentication(self.filename, 'realm')
-        self.assertTrue(auth.test('sha', 'sha'))
-        self.assertFalse(auth.test('sha', 'other'))
+        self.assertFalse(auth.test('sha', 'sha'))
 
     def test_colon_in_password(self):
         self._write_default_htpasswd()
@@ -484,8 +483,7 @@ class BasicAuthenticationTestCase(unittest.TestCase):
         self.assertFalse(auth.test('crypt', 'other'))
         self.assertTrue(auth.test('md5', 'md5'))
         self.assertFalse(auth.test('md5', 'other'))
-        self.assertTrue(auth.test('sha', 'sha'))
-        self.assertFalse(auth.test('sha', 'other'))
+        self.assertFalse(auth.test('sha', 'sha'))
         if has_method_bcrypt:
             self.assertTrue(auth.test('bcrypt', 'bcrypt'))
             self.assertFalse(auth.test('bcrypt', 'other'))
