@@ -44,6 +44,7 @@ from trac.core import TracError
 from trac.util.compat import verify_hash
 from trac.util.text import unicode_to_base64
 from trac.test import EnvironmentStub, MockRequest, makeSuite, rmtree
+from trac.web.api import HTTPBadRequest
 from trac.web.auth import BasicAuthentication, DigestAuthentication, LoginModule
 
 from http.cookies import SimpleCookie as Cookie
@@ -152,7 +153,8 @@ class LoginModuleTestCase(unittest.TestCase):
         self.env.db_transaction("""
             INSERT INTO auth_cookie (cookie, name, ipnr)
             VALUES ('123', 'john', '127.0.0.1')""")
-        req = MockRequest(self.env, authname='john', method='POST')
+        req = MockRequest(self.env, authname='john', method='POST',
+                          form_token='token', args={'__FORM_TOKEN': 'token'})
         self.module._do_logout(req)
         self.assertIn('trac_auth', req.outcookie)
         self.assertFalse(self.env.db_query(
@@ -161,6 +163,22 @@ class LoginModuleTestCase(unittest.TestCase):
     def test_logout_not_logged_in(self):
         req = MockRequest(self.env, method='POST')
         self.module._do_logout(req)  # this shouldn't raise an error
+
+    def test_logout_requires_valid_form_token(self):
+        self.env.db_transaction("""
+            INSERT INTO auth_cookie (cookie, name, ipnr)
+            VALUES ('123', 'john', '127.0.0.1')""")
+        for args in ({}, {'__FORM_TOKEN': 'invalid'}):
+            with self.subTest(args=args):
+                req = MockRequest(self.env, authname='john', method='POST',
+                                  path_info='/logout', form_token='token',
+                                  cookie='trac_auth=123', args=args)
+                with self.assertRaises(HTTPBadRequest):
+                    self.module.process_request(req)
+                self.assertNotIn('trac_auth', req.outcookie)
+                self.assertEqual(
+                    [('123',)], self.env.db_query("SELECT cookie FROM "
+                                                  "auth_cookie"))
 
     def test_logout_protect(self):
         self.env.db_transaction("""
