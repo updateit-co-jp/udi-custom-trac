@@ -27,6 +27,7 @@ from trac.config import BoolOption, IntOption, Option
 from trac.core import *
 from trac.db import get_column_names
 from trac.mimeview.api import IContentConverter, Mimeview
+from trac.perm import DefaultPermissionPolicy, PermissionCache, PermissionSystem
 from trac.resource import Resource
 from trac.ticket.api import TicketSystem, translation_deactivated
 from trac.ticket.model import Milestone, _datetime_to_db_str
@@ -268,16 +269,41 @@ class Query(object):
         """Get the number of matching tickets for the present query.
         """
         sql, args = self.get_sql(req, cached_ids, authname)
-        return self._count(sql, args)
+        return self._count(sql, args, self._ticket_filter(req))
 
-    def _count(self, sql, args):
+    def _ticket_filter(self, req):
+        if req is None:
+            return None
+        if type(req.perm) is PermissionCache and 'TICKET_VIEW' in req.perm(
+                TicketSystem.realm):
+            from trac.attachment import LegacyAttachmentPolicy
+            from trac.ticket.web_ui import DefaultTicketPolicy
+            from trac.wiki.web_ui import DefaultWikiPolicy
+
+            # These built-in policies cannot vary TICKET_VIEW by ticket.
+            uniform_policies = (DefaultPermissionPolicy, DefaultTicketPolicy,
+                                DefaultWikiPolicy, LegacyAttachmentPolicy)
+            if all(type(policy) in uniform_policies
+                   for policy in PermissionSystem(self.env).policies):
+                return None
+        return req.perm
+
+    def _count(self, sql, args, perm=None):
         # get_sql appends the result ordering on a separate line. It
         # cannot change the number of rows in the query.
         unordered_sql, separator, _order_by = sql.rpartition("\nORDER BY ")
         if separator:
             sql = unordered_sql
-        cnt = self.env.db_query("SELECT COUNT(*) FROM (%s) AS x"
-                                % sql, args)[0][0]
+        if perm is None:
+            cnt = self.env.db_query("SELECT COUNT(*) FROM (%s) AS x"
+                                    % sql, args)[0][0]
+        else:
+            with self.env.db_query as db:
+                cursor = db.cursor()
+                cursor.execute("SELECT id FROM (%s) AS x" % sql, args)
+                cnt = sum('TICKET_VIEW' in perm(TicketSystem.realm,
+                                                int(ticket_id))
+                          for ticket_id, in cursor)
         # "AS x" is needed for MySQL ("Subqueries in the FROM Clause")
         self.env.log.debug("Count results in Query: %d", cnt)
         return cnt
@@ -290,15 +316,17 @@ class Query(object):
 
         self.num_items = 0
         sql, args = self.get_sql(req, cached_ids, authname)
+        perm = self._ticket_filter(req)
         if self.max:
-            self.num_items = self._count(sql, args)
+            self.num_items = self._count(sql, args, perm)
             self.has_more_pages = self.num_items > self.max
 
+        limit = offset = 0
         if self.has_more_pages:
-            max = self.max
-            if self.group:
-                max += 1
-            sql += " LIMIT %d OFFSET %d" % (max, self.offset)
+            limit = self.max + bool(self.group)
+            offset = self.offset
+            if perm is None:
+                sql += " LIMIT %d OFFSET %d" % (limit, offset)
             if (self.page > int(ceil(float(self.num_items) / self.max)) and
                 self.num_items != 0):
                 raise TracError(_("Page %(page)s is beyond the number of "
@@ -310,8 +338,18 @@ class Query(object):
             cursor.execute(sql, args)
             columns = get_column_names(cursor)
             fields = [self.fields.by_name(column, None) for column in columns]
+            id_index = columns.index('id') if perm is not None else None
 
             for row in cursor:
+                if perm is not None:
+                    ticket_id = int(row[id_index])
+                    if 'TICKET_VIEW' not in perm(TicketSystem.realm, ticket_id):
+                        continue
+                    if offset:
+                        offset -= 1
+                        continue
+                    if limit and len(results) >= limit:
+                        break
                 result = {}
                 for name, field, val in zip(columns, fields, row):
                     if name == 'reporter':
@@ -1108,7 +1146,8 @@ class QueryModule(Component):
         return clauses
 
     def _execute_html_query(self, req, query, cached_ids=None):
-        if self.sqlite_cache_results and 0 < query.max <= 100:
+        if self.sqlite_cache_results and 0 < query.max <= 100 and \
+                query._ticket_filter(req) is None:
             with self.env.db_query as db:
                 cached_query = getattr(db, 'cached_ticket_query', None)
                 if cached_query is not None:

@@ -127,6 +127,32 @@ class QueryTestCase(unittest.TestCase):
         self.assertTrue(self.query_module.match_request(req))
         return self.query_module.process_request(req)
 
+    def test_query_filters_before_grouping_and_pagination(self):
+        hidden = self.tktids[:2]
+        self.req.perm = lambda realm, id=None: (
+            () if realm == 'ticket' and id in hidden else ('TICKET_VIEW',))
+        query = Query(self.env, group='summary', max=2, page=2)
+        tickets = query.execute(self.req)
+        self.assertEqual(self.n_tickets - len(hidden), query.num_items)
+        # Grouped queries supply an extra row to detect partial groups.
+        self.assertEqual(self.tktids[4:7], [ticket['id'] for ticket in tickets])
+        data = query.template_data(web_context(self.req), tickets, req=self.req)
+        self.assertEqual(['Summary 4', 'Summary 5'],
+                         [group for group, _ in data['groups']])
+
+    def test_ticket_query_macro_counts_only_visible_tickets(self):
+        hidden = self.tktids[:2]
+        self.req.perm = lambda realm, id=None: (
+            () if realm == 'ticket' and id in hidden else ('TICKET_VIEW',))
+        macro = TicketQueryMacro(self.env)
+        formatter = Mock(req=self.req, context=web_context(self.req))
+        for format in ('count', 'rawcount'):
+            with self.subTest(format=format):
+                result = macro.expand_macro(formatter, 'TicketQuery',
+                                            'format=' + format)
+                self.assertTrue(str(result).endswith('>8</%s>' %
+                                                     result.tag))
+
     def _render_template(self, req, template, data):
         rendered = Chrome(self.env).render_template(req, template, data,
                                                     {'fragment': False,
