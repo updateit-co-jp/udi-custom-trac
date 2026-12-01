@@ -344,6 +344,11 @@ class BasicAuthentication(PasswordFileAuthentication):
                           'without the "crypt" module. Install the passlib '
                           'package from PyPI' % u, file=sys.stderr)
 
+        if any(h.startswith('{SHA}') for h in self.hash.values()):
+            print('Warning: %s contains unsalted SHA-1 password hashes. '
+                  'Regenerate those entries with bcrypt.' % filename,
+                  file=sys.stderr)
+
         if self.hash == {}:
             print("Warning: found no users in file:", filename,
                   file=sys.stderr)
