@@ -18,6 +18,7 @@
 
 import hashlib
 import hmac
+from ipaddress import ip_address
 import os
 import re
 import smtplib
@@ -716,7 +717,10 @@ class SmtpEmailSender(Component):
         """SMTP server port to use for email notification.""")
 
     smtp_user = Option('notification', 'smtp_user', '',
-        """Username for authenticating with SMTP server.""")
+        """Username for authenticating with SMTP server. Authentication
+        requires TLS unless the SMTP server is localhost or a loopback
+        IP address.
+        """)
 
     smtp_password = Option('notification', 'smtp_password', '',
         """Password for authenticating with SMTP server.""")
@@ -736,6 +740,18 @@ class SmtpEmailSender(Component):
 
     def send(self, from_addr, recipients, message):
         global local_hostname
+
+        if self.smtp_user and not self.use_tls:
+            host = self.smtp_server
+            if host.lower() != 'localhost':
+                try:
+                    loopback = ip_address(host).is_loopback
+                except ValueError:
+                    loopback = False
+                if not loopback:
+                    raise ConfigurationError(
+                        _("Enable [notification] use_tls to authenticate "
+                          "with a non-loopback SMTP server."))
 
         # Ensure the message complies with RFC2822: use CRLF line endings
         message = fix_eol(message, CRLF)
