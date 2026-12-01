@@ -11,7 +11,9 @@
 # individuals. For the exact contribution history, see the revision
 # history and logs, available at https://trac.edgewall.org/log/.
 
+import ssl
 import unittest
+from unittest.mock import patch
 from email import message_from_bytes
 
 from trac.core import Component, implements
@@ -19,7 +21,8 @@ from trac.notification.api import (
     IEmailAddressResolver, IEmailSender, INotificationFormatter,
     INotificationSubscriber, NotificationEvent, NotificationSystem,
 )
-from trac.notification.mail import RecipientMatcher, get_message_addresses
+from trac.notification.mail import (RecipientMatcher, SmtpEmailSender,
+                                    get_message_addresses)
 from trac.notification.model import Subscription
 from trac.test import EnvironmentStub, makeSuite
 from trac.util.datefmt import datetime_now, utc
@@ -695,10 +698,29 @@ class RecipientMatcherTestCase(unittest.TestCase):
         self.assertEqual(None, matcher.match_recipient('anon@EXAMPLE.COM'))
 
 
+class SmtpEmailSenderTestCase(unittest.TestCase):
+
+    def setUp(self):
+        self.env = EnvironmentStub()
+        self.addCleanup(self.env.reset_db)
+        self.sender = SmtpEmailSender(self.env)
+
+    def test_starttls_verifies_the_server(self):
+        self.env.config.set('notification', 'use_tls', 'true')
+        with patch('trac.notification.mail.smtplib.SMTP') as smtp:
+            server = smtp.return_value
+            server.esmtp_features = {'starttls': ''}
+            self.sender.send('from@example.org', ['to@example.org'], 'test')
+        context = server.starttls.call_args.kwargs['context']
+        self.assertEqual(ssl.CERT_REQUIRED, context.verify_mode)
+        self.assertTrue(context.check_hostname)
+
+
 def test_suite():
     suite = unittest.TestSuite()
     suite.addTest(makeSuite(EmailDistributorTestCase))
     suite.addTest(makeSuite(RecipientMatcherTestCase))
+    suite.addTest(makeSuite(SmtpEmailSenderTestCase))
     return suite
 
 
