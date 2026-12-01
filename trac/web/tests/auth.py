@@ -14,6 +14,7 @@
 import base64
 import os
 import tempfile
+from urllib.parse import urlsplit
 
 try:
     import crypt
@@ -194,6 +195,26 @@ class LoginModuleTestCase(unittest.TestCase):
 
 
 class DigestAuthenticationTestCase(unittest.TestCase):
+
+    def test_absolute_request_target(self):
+        uri = 'https://trac.example.org/login?referer=%2F'
+        matches = DigestAuthentication._matches_request_target
+        self.assertTrue(matches(uri, {
+            'trac.request_target': '/login?referer=%2F',
+            'wsgi.url_scheme': 'https',
+            'HTTP_HOST': 'trac.example.org',
+        }))
+        self.assertTrue(matches('/login?referer=%2F', {
+            'trac.request_target': uri,
+        }))
+
+    def test_request_target_with_public_prefix(self):
+        self.assertTrue(DigestAuthentication._matches_request_target(
+            'https://trac.example.org/trac/login?referer=%2F', {
+                'trac.request_target': '/login?referer=%2F',
+                'trac.digest_public_url': urlsplit(
+                    'https://trac.example.org/trac'),
+            }))
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
