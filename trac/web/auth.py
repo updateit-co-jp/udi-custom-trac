@@ -213,6 +213,7 @@ class LoginModule(Component):
         if self.env.secure_cookies:
             req.outcookie['trac_auth']['secure'] = True
         req.outcookie['trac_auth']['httponly'] = True
+        req.outcookie['trac_auth']['samesite'] = 'Lax'
         if lifetime > 0:
             req.outcookie['trac_auth']['expires'] = lifetime
 
@@ -256,6 +257,7 @@ class LoginModule(Component):
         if self.env.secure_cookies:
             req.outcookie['trac_auth']['secure'] = True
         req.outcookie['trac_auth']['httponly'] = True
+        req.outcookie['trac_auth']['samesite'] = 'Lax'
 
     def _cookie_to_name(self, req, cookie):
         # This is separated from _get_name_for_cookie(), because the
