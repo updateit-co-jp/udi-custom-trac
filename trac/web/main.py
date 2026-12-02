@@ -186,8 +186,17 @@ class RequestDispatcher(Component):
         with `413 Request Entity Too Large` before the body is read.
         Must be a positive integer. (''since 1.8.0'')""")
 
+    restrict_frame_embedding = BoolOption('trac', 'restrict_frame_embedding',
+        True,
+        """Restrict framing of Trac pages to the same origin by default.
+
+        If Trac must be embedded on another origin, disable this option
+        and set a Content-Security-Policy response header with a
+        `frame-ancestors` directive listing the allowed origins.
+        (''since 1.8.0'')""")
+
     configurable_headers = ConfigSection('http-headers', """
-        Headers to be added to the HTTP request. (''since 1.2.3'')
+        Headers to be added to the HTTP response. (''since 1.2.3'')
 
         The header name must conform to
         [https://tools.ietf.org/html/rfc7230 RFC7230] and the following
@@ -484,6 +493,9 @@ class RequestDispatcher(Component):
         if invalids:
             self.log.warning('[http-headers] invalid headers are ignored: %s',
                              ', '.join('%r: %r' % i for i in invalids))
+        if self.restrict_frame_embedding and not any(
+                name.lower() == 'x-frame-options' for name, val in headers):
+            headers.append(('X-Frame-Options', 'SAMEORIGIN'))
         return tuple(headers)
 
     def _get_configurable_headers(self, req):

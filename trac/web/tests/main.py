@@ -660,6 +660,29 @@ class RequestDispatcherTestCase(unittest.TestCase):
                                   "'x-custom-(3)': 'custom3'"),
                       self.env.log_messages)
 
+    def test_frame_options(self):
+        for enabled, configured, expected in (
+                (True, None, 'SAMEORIGIN'),
+                (True, 'DENY', 'DENY'),
+                (False, None, None)):
+            with self.subTest(enabled=enabled, configured=configured):
+                self.env.config.set('trac', 'restrict_frame_embedding',
+                                    enabled)
+                if configured:
+                    self.env.config.set('http-headers', 'X-Frame-Options',
+                                        configured)
+                else:
+                    self.env.config.remove('http-headers', 'X-Frame-Options')
+                dispatcher = RequestDispatcher(self.env)
+                del dispatcher._configurable_headers
+                req = MockRequest(self.env)
+                dispatcher.set_default_callbacks(req)
+
+                self.assertRaises(RequestDone, req.send, self._content())
+                values = [value for name, value in req.headers_sent.items()
+                          if name.lower() == 'x-frame-options']
+                self.assertEqual([expected] if expected else [], values)
+
     def test_send_configurable_headers(self):
         def send(req):
             req.send(self._content())
