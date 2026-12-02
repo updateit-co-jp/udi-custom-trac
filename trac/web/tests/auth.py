@@ -108,6 +108,7 @@ class LoginModuleTestCase(unittest.TestCase):
         with patch('trac.web.auth.time_now', return_value=1060):
             self.assertIsNone(self.module.authenticate(req))
         self.assertEqual('', req.outcookie['trac_auth'].value)
+        self.assertEqual('Lax', req.outcookie['trac_auth']['samesite'])
 
     def test_login_renews_persistent_cookie_lifetime(self):
         self.env.config.set('trac', 'auth_cookie_lifetime', '60')
@@ -119,6 +120,7 @@ class LoginModuleTestCase(unittest.TestCase):
             self.module._do_login(req)
         self.assertEqual('123', req.outcookie['trac_auth'].value)
         self.assertEqual(60, req.outcookie['trac_auth']['expires'])
+        self.assertEqual('Lax', req.outcookie['trac_auth']['samesite'])
         self.assertEqual([(1059,)], self.env.db_query(
             "SELECT time FROM auth_cookie WHERE cookie=%s",
             (_auth_cookie_hash('123'),)))
