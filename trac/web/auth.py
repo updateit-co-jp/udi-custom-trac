@@ -585,7 +585,8 @@ class DigestAuthentication(PasswordFileAuthentication):
         # Is the response correct?
         correct = kd([a1, auth['nonce'], auth['nc'],
                       auth['cnonce'], auth['qop'], a2])
-        if auth['response'] != correct:
+        response = auth['response']
+        if not (response.isascii() and hmac.compare_digest(response, correct)):
             self.send_auth_request(environ, start_response)
             return None
         if not self._consume_nonce(auth['nonce']):
