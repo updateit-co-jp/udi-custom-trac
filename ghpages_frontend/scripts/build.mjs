@@ -49,8 +49,8 @@ const rstPages = [
   {
     source: 'ghpages_frontend/src/docs/migration-1.6.rst',
     output: 'migration-1.6.html',
-    title: '本家の Trac 1.6.x から引っ越してくる',
-    nav: '1.6.x からの移行',
+    title: '【WIP】本家の Trac 1.6.x から引っ越してくる',
+    nav: '1.6.x からの移行（WIP）',
     summary: '本家 Trac 1.6.x のデータを、リハーサルと切り戻し手順つきで移す。',
   },
   {
