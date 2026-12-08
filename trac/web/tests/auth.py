@@ -271,12 +271,13 @@ class DigestAuthenticationTestCase(unittest.TestCase):
             fd.write('user1:trac:f21b2f8c5abd6baaeb3ffc28dce30e7c\n')
         return DigestAuthentication(self.filename, 'trac')
 
-    def _do_auth(self, auth, uri, **environ):
+    def _do_auth(self, auth, uri, response=None, **environ):
         kd = lambda *x: md5(':'.join(x).encode('utf-8')).hexdigest()
         nonce = auth._new_nonce()
         a2 = kd('GET', uri)
-        response = kd('f21b2f8c5abd6baaeb3ffc28dce30e7c', nonce, '00000001',
-                      'cn', 'auth', a2)
+        if response is None:
+            response = kd('f21b2f8c5abd6baaeb3ffc28dce30e7c', nonce,
+                          '00000001', 'cn', 'auth', a2)
         environ.update({
             'REQUEST_METHOD': 'GET',
             'HTTP_AUTHORIZATION':
@@ -298,6 +299,16 @@ class DigestAuthenticationTestCase(unittest.TestCase):
             auth, uri, **{'trac.request_target': uri})
         self.assertEqual('user1', user)
         self.assertEqual([], statuses)
+
+    def test_invalid_response_rejected(self):
+        auth = self._make_auth()
+        uri = '/login'
+        for response in ('0' * 32, '\xe9' * 32):
+            with self.subTest(response=response):
+                user, nonce, statuses = self._do_auth(
+                    auth, uri, response, **{'trac.request_target': uri})
+                self.assertIsNone(user)
+                self.assertEqual('401 Unauthorized', statuses[0][0])
 
     def test_request_target_mismatch_rejected(self):
         auth = self._make_auth()
