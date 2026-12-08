@@ -507,6 +507,17 @@ class RequestDispatcherTestCase(unittest.TestCase):
         self.assertRaises(ConfigurationError, getattr,
                           RequestDispatcher(self.env), 'default_date_format')
 
+    def test_https_form_token_and_session_cookies_are_secure(self):
+        req = MockRequest(self.env, authname='anonymous')
+        req.environ['wsgi.url_scheme'] = 'https'
+        dispatcher = RequestDispatcher(self.env)
+        dispatcher._get_form_token(req)
+        dispatcher._get_session(req)
+
+        for name in ('trac_form_token', 'trac_session'):
+            with self.subTest(cookie=name):
+                self.assertTrue(req.outcookie[name]['secure'])
+
     def test_get_session_returns_session(self):
         """Session is returned when database is reachable."""
         sid, name, email = self._insert_session()

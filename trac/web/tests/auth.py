@@ -147,6 +147,23 @@ class LoginModuleTestCase(unittest.TestCase):
             "SELECT name, ipnr FROM auth_cookie WHERE cookie=%s",
             (_auth_cookie_hash(auth_cookie),)))
 
+    def test_auth_cookie_secure_flag(self):
+        for scheme, configured, secure in (('https', False, True),
+                                            ('http', False, False),
+                                            ('http', True, True)):
+            with self.subTest(scheme=scheme, secure_cookies=configured):
+                self.env.config.set('trac', 'secure_cookies', configured)
+                req = MockRequest(self.env, authname='john')
+                req.environ['wsgi.url_scheme'] = scheme
+                self.module._do_login(req)
+                self.assertEqual(secure,
+                                 bool(req.outcookie['trac_auth']['secure']))
+
+                req.outcookie.clear()
+                self.module._expire_cookie(req)
+                self.assertEqual(secure,
+                                 bool(req.outcookie['trac_auth']['secure']))
+
     def test_upgrade_preserves_cookie(self):
         with self.env.db_transaction as db:
             db("INSERT INTO auth_cookie (cookie, name, ipnr, time) "

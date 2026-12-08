@@ -281,7 +281,7 @@ class Session(DetachedSession):
         self.req.outcookie[COOKIE_KEY] = self.sid
         self.req.outcookie[COOKIE_KEY]['path'] = self.req.base_path or '/'
         self.req.outcookie[COOKIE_KEY]['expires'] = expires
-        if self.env.secure_cookies:
+        if self.req.scheme == 'https' or self.env.secure_cookies:
             self.req.outcookie[COOKIE_KEY]['secure'] = True
         self.req.outcookie[COOKIE_KEY]['httponly'] = True
 
