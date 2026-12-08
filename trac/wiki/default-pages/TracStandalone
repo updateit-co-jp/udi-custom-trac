@@ -100,7 +100,19 @@ Tracd allows you to run Trac without the need for Apache, but you can take advan
 **Attention:** Make sure you place the generated password files on a filesystem which supports sub-second timestamps, as Trac will monitor their modified time and changes happening on a filesystem with too coarse-grained timestamp resolution (like `ext2` or `ext3` on Linux, or HFS+ on OSX).
 }}}
 
-Tracd provides support for both Basic and Digest authentication. Digest is considered more secure. The examples below use Digest; to use Basic authentication, replace `--auth` with `--basic-auth` in the command line.
+Tracd supports both Basic and Digest authentication. The examples below use
+Digest for compatibility with Apache-style `htdigest` files. Tracd's Digest
+implementation uses MD5. Use HTTPS to protect the authentication exchange
+and the rest of the session.
+
+To migrate to Basic authentication over HTTPS, create a separate `htpasswd`
+file using a password format supported by tracd, such as bcrypt with the
+optional passlib and bcrypt packages installed as described below. Users need to
+supply or reset their passwords because an `htdigest` entry cannot be converted
+to a Basic password hash. Use `--basic-auth` with the new password file, preserving
+the Trac usernames so permissions and ticket ownership continue to apply.
+Verify login through the public HTTPS endpoint before retiring the old
+password file.
 
 The general format for using authentication is:
 {{{#!sh
