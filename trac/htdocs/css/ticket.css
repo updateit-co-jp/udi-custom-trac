@@ -356,12 +356,13 @@ fieldset.radio label { padding-right: 1em }
 #content.ticket .trac-nav a { margin-left: 1em; }
 
 /* Drag-and-drop attachment upload (attachment_dnd.js) */
-#attachments.attachment-dnd-active {
+#content.attachment-dnd-active {
   outline: 2px dashed #5a8ec7;
-  outline-offset: 4px;
+  outline-offset: -2px;
   background-color: rgba(90, 142, 199, 0.08);
 }
-#attachments .attachment-dnd-hint {
+#attachments .attachment-dnd-hint,
+#attachment .attachment-dnd-hint {
   margin: 0.5em 0;
   color: #5a8ec7;
   font-weight: bold;
@@ -375,4 +376,19 @@ fieldset.radio label { padding-right: 1em }
 #attachments .attachment-dnd-status.error {
   color: #c00;
   white-space: pre-line;
+}
+
+/* Inline attachment upload panel (attachment_dnd.js) */
+#attachments form.attachfile-inline {
+  margin: 0.5em 0;
+  padding: 0.5em 1em;
+  border: 1px solid #d7d7d7;
+  background-color: #f7f7f7;
+}
+#attachments form.attachfile-inline[hidden] {
+  display: none;
+}
+#attachments form.attachfile-inline .field,
+#attachments form.attachfile-inline .options {
+  margin: 0.5em 0;
 }

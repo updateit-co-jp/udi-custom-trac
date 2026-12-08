@@ -769,6 +769,11 @@ class TicketModule(Component):
                 'max_size': AttachmentModule(self.env).max_size,
                 'token': req.form_token,
             }})
+            # Let the attachment list render the inline upload panel
+            data['attachments'].update({
+                'inline_upload': True,
+                'author': get_reporter_id(req, 'author'),
+                'max_size': AttachmentModule(self.env).max_size})
         chrome = Chrome(self.env)
         chrome.add_wiki_toolbars(req)
         if not data['disable_submit']:

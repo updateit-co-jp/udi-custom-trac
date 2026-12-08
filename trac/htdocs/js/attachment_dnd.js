@@ -3,7 +3,7 @@
  * Copyright (c) 2006-2026 update it, Inc.
  * All rights reserved.
  *
- * Files dropped onto the attachment section are uploaded one by one
+ * Files dropped anywhere onto the page content are uploaded one by one
  * through the regular attachment form endpoint (action=new) using
  * XMLHttpRequest. The server applies the same validation, permission
  * and size checks as for the "Attach file" form; the client-side size
@@ -18,6 +18,9 @@ jQuery(function($) {
   var target = document.getElementById('attachments');
   if (!cfg || !target || !window.FormData)
     return;
+  // Files can be dropped anywhere in the page content; the attachment
+  // section only shows the status, the hint and the refreshed list.
+  var zone = document.getElementById('content') || document.body;
 
   var queue = [];
   var uploading = false;
@@ -40,7 +43,7 @@ jQuery(function($) {
   }
 
   function setActive(active) {
-    $(target).toggleClass('attachment-dnd-active', active);
+    $(zone).toggleClass('attachment-dnd-active', active);
     dropHint.toggle(active);
   }
 
@@ -48,7 +51,9 @@ jQuery(function($) {
     statusBox.toggleClass('error', isError).text(text).show();
   }
 
-  function enqueue(files) {
+  // `fields` are additional form fields (description, author, replace)
+  // sent with every file of this batch.
+  function enqueue(files, fields) {
     clearTimeout(noticeTimer);
     var tooLarge = [];
     $.each(files, function(i, file) {
@@ -60,7 +65,7 @@ jQuery(function($) {
         failures.push(_("Can't upload empty file") + ': ' + file.name);
         return;
       }
-      queue.push(file);
+      queue.push({file: file, fields: fields || {}});
     });
     $.each(tooLarge, function(i, name) {
       failures.push(_("File exceeds the maximum attachment size") +
@@ -72,11 +77,12 @@ jQuery(function($) {
   function uploadNext() {
     if (uploading)
       return;
-    var file = queue.shift();
-    if (!file) {
+    var entry = queue.shift();
+    if (!entry) {
       finish();
       return;
     }
+    var file = entry.file;
     uploading = true;
     var total = succeeded + failures.length + queue.length + 1;
     var index = succeeded + failures.length + 1;
@@ -90,6 +96,9 @@ jQuery(function($) {
     form.append('__FORM_TOKEN', cfg.token);
     form.append('action', 'new');
     form.append('attachment_dnd', '1');
+    $.each(entry.fields, function(name, value) {
+      form.append(name, value);
+    });
     form.append('attachment', file, file.name);
 
     var xhr = new XMLHttpRequest();
@@ -134,6 +143,8 @@ jQuery(function($) {
     if (succeeded) {
       refreshList();
     }
+    if (!failures.length)
+      closePanel(true);
     succeeded = 0;
     failures = [];
   }
@@ -175,7 +186,55 @@ jQuery(function($) {
       .show();
   }
 
-  $(target).on('dragenter', function(event) {
+  // Never let the browser open a file that is dropped outside the zone
+  // Inline upload panel opened by the "Attach file" button. The panel lives
+  // in the attachment list, which is replaced after an upload, so the
+  // handlers are delegated from the stable #attachments element.
+  function panel() {
+    return $(target).find('form.attachfile-inline');
+  }
+
+  function closePanel(reset) {
+    var form = panel();
+    if (reset && form.length)
+      form[0].reset();
+    form.prop('hidden', true);
+  }
+
+  $(target).on('submit', '#attachfile', function(event) {
+    var form = panel();
+    if (!form.length)
+      return;  // fall back to the separate attachment page
+    event.preventDefault();
+    form.prop('hidden', !form.prop('hidden'));
+    if (!form.prop('hidden'))
+      form.find('input[type=file]').focus();
+  }).on('click', '.attachfile-cancel', function() {
+    closePanel(true);
+  }).on('submit', 'form.attachfile-inline', function(event) {
+    event.preventDefault();
+    var form = this;
+    var files = form.elements['attachment'].files;
+    if (!files || !files.length) {
+      showNotice(_("No file uploaded"), true);
+      return;
+    }
+    var fields = {};
+    $.each(['description', 'author'], function(i, name) {
+      if (form.elements[name])
+        fields[name] = form.elements[name].value;
+    });
+    if (form.elements['replace'] && form.elements['replace'].checked)
+      fields['replace'] = 'on';
+    enqueue(files, fields);
+  });
+
+  $(window).on('dragover drop', function(event) {
+    if (hasFiles(event.originalEvent))
+      event.preventDefault();
+  });
+
+  $(zone).on('dragenter', function(event) {
     if (!hasFiles(event.originalEvent))
       return;
     event.preventDefault();

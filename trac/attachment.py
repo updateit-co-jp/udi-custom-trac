@@ -44,7 +44,8 @@ from trac.util.text import exception_to_unicode, path_to_unicode, \
 from trac.util.translation import _, tag_
 from trac.web import HTTPBadRequest, IRequestHandler, RequestDone
 from trac.web.chrome import (INavigationContributor, add_ctxtnav, add_link,
-                             add_stylesheet, web_context, add_warning)
+                             add_script, add_stylesheet, web_context,
+                             add_warning)
 from trac.web.href import Href
 from trac.wiki.api import IWikiSyntaxProvider
 from trac.wiki.formatter import format_to
@@ -227,6 +228,8 @@ class AttachmentModule(Component):
             data = self._render_confirm_delete(req, attachment)
         elif action == 'new':
             data = self._render_form(req, attachment)
+            add_stylesheet(req, 'common/css/ticket.css')
+            add_script(req, 'common/js/attachment_form_dnd.js')
         else:
             data = self._render_view(req, attachment)
 
