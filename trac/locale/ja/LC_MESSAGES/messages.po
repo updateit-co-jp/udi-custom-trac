@@ -621,14 +621,6 @@ msgstr "セクション '%(section)s' は存在しません。"
 msgid "Trac Error"
 msgstr "Trac エラー"
 
-#: trac/env.py:196
-msgid ""
-"Visit the Trac open source project at<br /><a "
-"href=\"https://trac.edgewall.org/\">https://trac.edgewall.org/</a>"
-msgstr ""
-"Trac オープンソースプロジェクトのページへ<br /><a "
-"href=\"https://trac.edgewall.org/\">https://trac.edgewall.org/</a>"
-
 #: trac/env.py:404
 #, python-format
 msgid ""
@@ -2879,14 +2871,10 @@ msgstr "検索:"
 msgid "Context Navigation"
 msgstr "コンテキストナビゲーション"
 
-#: trac/templates/theme.html:148
-msgid "Trac Powered"
-msgstr "Trac Powered"
-
-#: trac/templates/theme.html:157
+#: trac/templates/theme.html:151
 #, python-format
-msgid "Powered by %(trac_version)s By %(eo)s."
-msgstr "Powered by %(trac_version)s By %(eo)s."
+msgid "Powered by %(trac_version)s · Maintained by %(maintainer)s"
+msgstr "%(trac_version)s · メンテナンス %(maintainer)s"
 
 #: trac/ticket/admin.py:39
 msgid "(Undefined)"

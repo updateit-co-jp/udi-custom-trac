@@ -848,6 +848,15 @@ class Chrome(Component):
         logo = {}
         logo_src = self.logo_src
         if logo_src:
+            # Use SVG in the header when the default site image is missing,
+            # and keep the existing RSS image URL.
+            header_src = None
+            alt = self.logo_alt
+            if logo_src == 'site/your_project_logo.png' and not os.path.isfile(
+                    os.path.join(self.env.htdocs_dir, 'your_project_logo.png')):
+                header_src = href.chrome('common', 'UDI-trac_logo.svg')
+                if alt == type(self).logo_alt.default:
+                    alt = 'UDI-trac'
             abs_href = abs_href or href
             if logo_src.startswith(('http://', 'https://', '/')):
                 # Nothing further can be calculated
@@ -864,9 +873,11 @@ class Chrome(Component):
             height = self.logo_height if self.logo_height > -1 else None
             logo = {
                 'link': self.logo_link, 'src': logo_src,
-                'src_abs': logo_src_abs, 'alt': self.logo_alt,
+                'src_abs': logo_src_abs, 'alt': alt,
                 'width': width, 'height': height
             }
+            if header_src:
+                logo['header_src'] = header_src
         else:
             logo = {'link': self.logo_link, 'alt': self.logo_alt}
         return logo
@@ -1181,6 +1192,12 @@ class Chrome(Component):
             'admin_trac_url': self.env.project_admin_trac_url,
         }
         footer = self.env.project_footer
+        # Older environments may have saved the upstream default in trac.ini.
+        legacy_footer = ('Visit the Trac open source project at<br />'
+                         '<a href="https://trac.edgewall.org/">'
+                         'https://trac.edgewall.org/</a>')
+        if footer in (legacy_footer, legacy_footer.replace('https:', 'http:')):
+            footer = type(self.env).project_footer.default
         d['chrome'] = {
             'footer': Markup(footer and translation.gettext(footer))
         }

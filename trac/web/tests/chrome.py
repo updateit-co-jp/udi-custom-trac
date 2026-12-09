@@ -231,6 +231,29 @@ class ChromeTestCase(unittest.TestCase):
         self.assertEqual('http://www.example.org/foo.png',
                          req.chrome['logo']['src_abs'])
 
+    def test_project_footer(self):
+        default_footer = ('<a href="https://github.com/updateit-co-jp/'
+                          'udi-custom-trac">GitHub Repository</a>')
+        chrome = Chrome(self.env)
+        self.assertEqual(default_footer,
+                         chrome.populate_data()['chrome']['footer'])
+
+        for scheme in ('http', 'https'):
+            with self.subTest(scheme=scheme):
+                url = scheme + '://trac.edgewall.org/'
+                old_footer = ('Visit the Trac open source project at<br />'
+                              '<a href="%s">%s</a>' % (url, url))
+                self.env.config.set('project', 'footer', old_footer)
+                self.assertEqual(default_footer,
+                                 chrome.populate_data()['chrome']['footer'])
+
+        for custom_footer in ('<a href="https://trac.edgewall.org/">Help</a>',
+                              ''):
+            with self.subTest(footer=custom_footer):
+                self.env.config.set('project', 'footer', custom_footer)
+                self.assertEqual(custom_footer,
+                                 chrome.populate_data()['chrome']['footer'])
+
     def test_default_links(self):
         req = MockRequest(self.env)
         links = req.chrome['links']
@@ -413,6 +436,22 @@ class ChromeTestCase2(unittest.TestCase):
 
     def tearDown(self):
         self.env.reset_db_and_disk()
+
+    def test_bundled_header_logo_fallback(self):
+        req = MockRequest(self.env)
+        logo = req.chrome['logo']
+        self.assertEqual('/trac.cgi/chrome/common/UDI-trac_logo.svg',
+                         logo['header_src'])
+        self.assertEqual('UDI-trac', logo['alt'])
+        self.assertEqual('http://example.org/trac.cgi/chrome/site/'
+                         'your_project_logo.png', logo['src_abs'])
+
+        os.makedirs(self.env.htdocs_dir, exist_ok=True)
+        create_file(os.path.join(self.env.htdocs_dir, 'your_project_logo.png'))
+        logo = MockRequest(self.env).chrome['logo']
+        self.assertNotIn('header_src', logo)
+        self.assertEqual('/trac.cgi/chrome/site/your_project_logo.png',
+                         logo['src'])
 
     def test_permission_requestor(self):
         self.assertIn('EMAIL_VIEW', PermissionSystem(self.env).get_actions())
