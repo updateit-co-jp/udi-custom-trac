@@ -909,7 +909,8 @@ class Chrome(Component):
                     url = unicode_quote(chrome_resource_path(req, src),
                                         safe="/%")
                     rules.append('@font-face { font-family: %s; '
-                                 'src: url("%s") format("%s"); }' %
+                                 'src: url("%s") format("%s"); '
+                                 'font-display: swap; }' %
                                  (first_family, url, font_format))
                 else:
                     self.log.warning('Ignoring invalid [fonts] %s_src', kind)

@@ -89,7 +89,8 @@ class ChromeTestCase(unittest.TestCase):
                 self.assertIsInstance(css, Markup)
                 self.assertIn(
                     '@font-face { font-family: "%s"; src: '
-                    'url("/trac.cgi/chrome/site/fonts/%s") format("%s"); }' %
+                    'url("/trac.cgi/chrome/site/fonts/%s") format("%s"); '
+                    'font-display: swap; }' %
                     (family, file.replace(' ', '%20'), format_), css)
 
     def test_fonts_cjk_fallback(self):
