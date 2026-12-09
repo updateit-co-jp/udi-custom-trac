@@ -1547,6 +1547,14 @@ class MarkdownInputTestCase(unittest.TestCase):
                          Ticket(self.env, 1).get_change(1)['fields']
                          ['comment']['new'])
 
+    def test_add_comment_in_wiki_with_links_without_label(self):
+        self._ticket()
+        text = "see [comment:1:ticket:1] and [ticket:1] and [http://e.com/]"
+        req, data = self._update(comment=text, comment_format='wiki')
+        self.assertIsNone(data)
+        self.assertEqual(text, Ticket(self.env, 1).get_change(1)['fields']
+                               ['comment']['new'])
+
     def test_add_comment_without_format_is_wiki(self):
         self._ticket()
         self._update(comment="[[BR]] ---- __u__")

@@ -103,6 +103,18 @@ class MarkdownConvertTestCase(unittest.TestCase):
                          self.to_md("[wiki:Foo Foo]"))
         self.assertEqual("[../x Foo]\n", self.to_wiki("[Foo](../x)"))
 
+    def test_links_without_label(self):
+        self.assertEqual("[comment:1:ticket:2]\n",
+                         self.to_wiki("<comment:1:ticket:2>"))
+        self.assertEqual("<comment:1:ticket:2>\n",
+                         self.to_md("[comment:1:ticket:2]"))
+        self.assertEqual("<https://e.com/>\n", self.to_md("[https://e.com/]"))
+        self.assertEqual("[https://e.com/]\n",
+                         self.to_wiki("<https://e.com/>"))
+        self.assertEqual("[mailto:a@e.com a@e.com]\n",
+                         self.to_wiki("<a@e.com>"))
+        self.assertUnsupported(self.to_md, '[wiki:"A B"]', "spaces")
+
     def test_reply_links(self):
         """Text made by the reply buttons."""
         wiki = ("Replying to [comment:3 admin]:\n"
@@ -265,8 +277,6 @@ class MarkdownConvertTestCase(unittest.TestCase):
                 ("||=a=||\n||  a  ||", "alignment"),
                 ("||=a=||\n|-", "row"),
                 ("||=a=||=b=||\n|| a || b \\\n|| c ||", "continued"),
-                ("[http://e.com/]", "label"),
-                ("[wiki:Foo]", "label"),
                 ("[[Image(a.png, nolink)]] [[Foo]]", "macro")):
             self.assertUnsupported(self.to_md, wiki, expected)
 

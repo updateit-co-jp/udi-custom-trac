@@ -89,7 +89,7 @@ def _text_of(inlines):
         elif kind in ('b', 'i'):
             out.append(_text_of(node[1]))
         elif kind == 'a':
-            out.append(node[2])
+            out.append(node[2] or node[1])
         elif kind == 'img':
             out.append(node[2])
         elif kind in ('sb', 'hb'):
@@ -252,6 +252,7 @@ def _get_md_parser():
         md = MarkdownIt('commonmark').enable('table')
         # Keep destinations as typed; Trac handles URLs by itself.
         md.normalizeLink = lambda url: url
+        md.normalizeLinkText = lambda text: text
         _md_parser = md
     return _md_parser
 
@@ -421,9 +422,13 @@ class _MarkdownReader(object):
         if tok.attrGet('title'):
             _unsupported(_("Link titles are not supported."))
         href = tok.attrGet('href') or ''
-        if tok.markup == 'autolink':
-            return ('t', _label_text(inner, 'link'))
         label = _label_text(inner, 'link')
+        if tok.markup == 'autolink':
+            # <target> is a link without a label
+            if not _LINK_TARGET_RE.match(href) or ' ' in href:
+                _unsupported(_("Link targets must be a URL or a Trac link: "
+                               "%(target)s", target=href))
+            return ('a', href, None if label == href else label)
         if not _LINK_TARGET_RE.match(href):
             _unsupported(_("Link targets must be a URL or a Trac link: "
                            "%(target)s", target=href))
@@ -758,11 +763,10 @@ class _WikiReader(object):
             target = rel
         elif ns:
             target = ns + ':' + (target or '')
-        if not label or not label.strip():
-            _unsupported(_("Links need a label."))
         if target.count(' '):
             _unsupported(_("Link targets with spaces are not supported."))
-        return ('a', target, label.strip())
+        label = label.strip() if label else None
+        return ('a', target, label or None)
 
     def _macro(self, match):
         m = _IMAGE_RE.match(match)
@@ -885,6 +889,8 @@ class _MarkdownWriter(object):
         if kind == 'c':
             return self._code(node[1])
         if kind == 'a':
+            if node[2] is None:
+                return '<%s>' % node[1]
             return '[%s](%s)' % (self._text_re.sub(r'\\\1', node[2]),
                                  self._dest(node[1]))
         if kind == 'img':
@@ -996,6 +1002,8 @@ class _WikiWriter(object):
                 return '`' + node[1] + '`'
             return '{{{' + node[1] + '}}}'
         if kind == 'a':
+            if node[2] is None:
+                return '[%s]' % node[1]
             return '[%s %s]' % (node[1], node[2])
         if kind == 'img':
             _kind, src, alt, title = node
