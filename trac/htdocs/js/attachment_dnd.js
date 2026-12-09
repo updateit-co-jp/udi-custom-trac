@@ -149,34 +149,66 @@ jQuery(function($) {
     failures = [];
   }
 
-  // Replace the attachment list with the fresh one from the server,
-  // keeping the heading node so that its folding handler stays bound.
+  // Replace the attachments (list and download link) with the fresh ones
+  // from the server. The heading node and the upload forms are kept, so
+  // that the folding handler stays bound and the panel keeps its state.
+  function isUploadForm(node) {
+    return node.nodeType === 1 &&
+           (node.id === 'attachfile' ||
+            $(node).is('form.attachfile-inline'));
+  }
+
+  function applyFreshList(html) {
+    var doc = new DOMParser().parseFromString(html, 'text/html');
+    var fresh = doc.getElementById('attachments');
+    var freshList = fresh && fresh.querySelector('div.attachments');
+    var freshCount = fresh && fresh.querySelector('h3 .trac-count');
+    var currentList = $(target).children('div.attachments').get(0);
+    var anchor = currentList && document.getElementById('attachfile');
+    if (!freshList || !freshCount || !anchor || anchor.parentNode !== currentList)
+      return false;
+    $.each(Array.prototype.slice.call(currentList.childNodes), function(i, node) {
+      if (!isUploadForm(node))
+        currentList.removeChild(node);
+    });
+    $.each(Array.prototype.slice.call(freshList.childNodes), function(i, node) {
+      if (!isUploadForm(node))
+        currentList.insertBefore(document.importNode(node, true), anchor);
+    });
+    var freshButton = freshList.querySelector('#attachfilebutton');
+    var button = document.getElementById('attachfilebutton');
+    if (freshButton && button)
+      button.value = freshButton.value;
+    $(target).children('h3').find('.trac-count').text(freshCount.textContent);
+    return true;
+  }
+
+  // Plain fetch(): $.ajax would send X-Requested-With, for which the
+  // ticket page returns a preview fragment without the attachment list.
   function refreshList() {
     if (refreshRequest)
       refreshRequest.abort();
-    refreshRequest = $.ajax({
-      url: window.location.href,
-      dataType: 'html',
-      cache: false
-    });
-    refreshRequest.done(function(html) {
-      var doc = new DOMParser().parseFromString(html, 'text/html');
-      var fresh = doc.getElementById('attachments');
-      var freshList = fresh && fresh.querySelector('div.attachments');
-      var freshCount = fresh && fresh.querySelector('h3 .trac-count');
-      if (!freshList || !freshCount) {
+    var controller = new AbortController();
+    var request = refreshRequest = controller;
+    fetch(window.location.href, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: controller.signal
+    }).then(function(response) {
+      if (!response.ok)
+        throw new Error(response.status);
+      return response.text();
+    }).then(function(html) {
+      if (applyFreshList(html))
+        refreshWarning.hide();
+      else
         showRefreshWarning();
-        return;
-      }
-      var currentList = $(target).children('div.attachments').get(0);
-      target.replaceChild(document.importNode(freshList, true), currentList);
-      $(target).children('h3').find('.trac-count').text(freshCount.textContent);
-      refreshWarning.hide();
-    }).fail(function(xhr, status) {
-      if (status !== 'abort')
+    }).catch(function(error) {
+      if (!error || error.name !== 'AbortError')
         showRefreshWarning();
-    }).always(function() {
-      refreshRequest = null;
+    }).then(function() {
+      if (refreshRequest === request)
+        refreshRequest = null;
     });
   }
 
@@ -229,6 +261,14 @@ jQuery(function($) {
     enqueue(files, fields);
   });
 
+  // The file input of the inline panel, if `node` is it or its label
+  function fileFieldAt(node) {
+    var label = $(node).closest('form.attachfile-inline label');
+    var input = $(node).is('input[type=file]') ? $(node) :
+                label.find('input[type=file]');
+    return input.length ? input.get(0) : null;
+  }
+
   $(window).on('dragover drop', function(event) {
     if (hasFiles(event.originalEvent))
       event.preventDefault();
@@ -260,7 +300,16 @@ jQuery(function($) {
     dragDepth = 0;
     setActive(false);
     var files = event.originalEvent.dataTransfer.files;
-    if (files && files.length)
-      enqueue(files);
+    if (!files || !files.length)
+      return;
+    // Dropped on the file field of the inline panel: only select the
+    // files; they are uploaded with the other fields by "Add attachment".
+    var input = fileFieldAt(event.target);
+    if (input) {
+      input.files = files;
+      $(input).trigger('change');
+      return;
+    }
+    enqueue(files);
   });
 });
