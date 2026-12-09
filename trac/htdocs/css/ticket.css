@@ -392,3 +392,16 @@ fieldset.radio label { padding-right: 1em }
 #attachments form.attachfile-inline .options {
   margin: 0.5em 0;
 }
+
+/* Text format (Trac Wiki / Markdown) switch of the editors */
+.trac-format-switch { margin: 0 0 .3em; font-size: 90% }
+.trac-format-switch .trac-format-label { margin-right: .4em }
+.trac-format-switch .trac-format-button {
+  padding: 0 .7em; margin-right: .2em;
+  border: 1px solid #d7d7d7; border-radius: .3em; background: #f7f7f7;
+  cursor: pointer;
+}
+.trac-format-switch .trac-format-button[aria-pressed="true"] {
+  background: #e1e8f0; border-color: #8aa4c0; font-weight: bold;
+}
+.trac-format-switch .trac-format-error { margin: .3em 0 }

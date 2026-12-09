@@ -333,11 +333,16 @@
                   <th class="trac-textarea"><label for="field-description">${
                       _("Description:")}</label></th>
                   <td class="fullrow" colspan="3">
+                    # set description_input = text_inputs.get('description')
+                    ${jmacros.format_switch('field_description',
+                      description_input.format if description_input
+                      else 'wiki')}
                     <textarea id="field-description"
                               name="field_description"
                               class="wikitext trac-fullwidth trac-resizable"
                               rows="10" cols="68">${
-                      ticket.description}</textarea>
+                      description_input.text if description_input
+                      else ticket.description}</textarea>
                     <label for="field-description" class="trac-textarea-hint">
                       # trans wikiformatting = jmacros.wikiformatting_link()
 
@@ -542,12 +547,15 @@
                 # endif
               </div>
               # endif
+              # set comment_input = text_inputs.get('comment')
+              ${jmacros.format_switch('comment', comment_input.format
+                                      if comment_input else 'wiki')}
               <textarea id="comment" name="comment"
                         class="${classes('wikitext', 'trac-fullwidth',
                                          'trac-resizable',
                                          'trac-autofocus' if replyto)}"
                         rows="10" cols="78">${
-                comment}</textarea>
+                comment_input.text if comment_input else comment}</textarea>
               <label for="comment" class="trac-textarea-hint">
                 # trans wikiformatting = jmacros.wikiformatting_link()
 

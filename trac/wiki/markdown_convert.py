@@ -1,0 +1,1082 @@
+# -*- coding: utf-8 -*-
+#
+# Copyright (C) 2003-2026 Edgewall Software.
+# Copyright (c) 2006-2026 update it, Inc.
+# All rights reserved.
+#
+# This software is licensed as described in the file COPYING, which
+# you should have received as part of this distribution. The terms
+# are also available at https://trac.edgewall.org/wiki/TracLicense.
+
+"""Two-way conversion between Markdown and Trac Wiki text.
+
+Both formats are read into one small intermediate document model that only
+holds the structures both formats can express:
+
+Blocks
+  ``('p', inlines)``, ``('h', level, inlines)``, ``('quote', blocks)``,
+  ``('list', ordered, start, items)`` where an item is
+  ``(inlines, sublists)``, ``('code', text)`` and
+  ``('table', header, rows)`` where header and rows hold lists of inlines.
+
+Inlines
+  ``('t', text)``, ``('b', inlines)``, ``('i', inlines)``, ``('c', text)``,
+  ``('a', target, label)``, ``('img', src, alt, title)``, ``('sb',)`` and
+  ``('hb',)`` (soft and hard line break).
+
+Markdown is parsed with markdown-it-py (CommonMark with tables), Trac Wiki
+with the lexical rules of `trac.wiki.parser.WikiParser`. The text generated
+for the other format is read again and compared with the model of the
+source, so a conversion succeeds only if text, formatting, link targets and
+image attributes survive. Everything else is reported through
+`ConversionError`. HTML is never generated here: previews and saved
+tickets are rendered by the regular Trac Wiki formatter.
+"""
+
+import re
+
+from markdown_it import MarkdownIt
+
+from trac.util.translation import _
+from trac.wiki.parser import WikiParser
+
+__all__ = ['ConversionError', 'markdown_to_wiki', 'wiki_to_markdown']
+
+
+class ConversionError(Exception):
+    """Raised when a text can't be converted without losing information.
+
+    `messages` is the list of reasons, suitable for display.
+    """
+
+    def __init__(self, messages):
+        if isinstance(messages, str):
+            messages = [messages]
+        self.messages = list(dict.fromkeys(messages))
+        Exception.__init__(self, '; '.join(self.messages))
+
+
+class _Unsupported(Exception):
+    pass
+
+
+# ---------------------------------------------------------------------------
+# Common helpers
+
+_LINK_TARGET_RE = re.compile(r'(?:[a-zA-Z][-a-zA-Z0-9+._]*:|[/?#]|\.\.?(?:[/?#]|$))\S*$')
+_WEB_URL_RE = re.compile(r'https?://\S+$')
+_ATTACHMENT_RE = re.compile(r'[^\s:/\\,()\[\]\'"<>|!]+$')
+
+_FENCE_RE = re.compile(r'`+')
+_IMAGE_LIKE_RE = re.compile(r'!\[[^\]]*\]\([^)]*\)')
+
+
+def _unsupported(message):
+    raise _Unsupported(message)
+
+
+def _valid_image_src(src):
+    return bool(_WEB_URL_RE.match(src) or _ATTACHMENT_RE.match(src))
+
+
+def _text_of(inlines):
+    """Plain text of inlines, used for labels and messages."""
+    out = []
+    for node in inlines:
+        kind = node[0]
+        if kind in ('t', 'c'):
+            out.append(node[1])
+        elif kind in ('b', 'i'):
+            out.append(_text_of(node[1]))
+        elif kind == 'a':
+            out.append(node[2])
+        elif kind == 'img':
+            out.append(node[2])
+        elif kind in ('sb', 'hb'):
+            out.append(' ')
+    return ''.join(out)
+
+
+def _label_text(inlines, what):
+    """Return the text of a link label, which has to be plain text."""
+    out = []
+    for node in inlines:
+        if node[0] == 't':
+            out.append(node[1])
+        elif node[0] == 'img':
+            _unsupported(_("Images with a link are not supported."))
+        else:
+            _unsupported(_("Link labels must be plain text."))
+    return ''.join(out)
+
+
+# ---------------------------------------------------------------------------
+# Normalization, used to compare two document models
+
+_WS_RE = re.compile(r'\s+')
+
+
+def _norm_inlines(inlines, preserve):
+    flat = []
+
+    def add(node):
+        kind = node[0]
+        if kind == 'sb' and preserve:
+            kind, node = 'hb', ('hb',)
+        if kind == 't':
+            if not node[1]:
+                return
+            if flat and flat[-1][0] == 't':
+                flat[-1] = ('t', flat[-1][1] + node[1])
+                return
+        elif kind in ('sb', 'hb'):
+            if flat and flat[-1][0] in ('sb', 'hb'):
+                # a hard break absorbs the neighbouring soft break
+                if kind == 'hb' or flat[-1][0] == 'hb':
+                    flat[-1] = ('hb',)
+                return
+        flat.append(node)
+
+    for node in inlines:
+        kind = node[0]
+        if kind in ('b', 'i'):
+            add((kind, _norm_inlines(node[1], preserve)))
+        elif kind == 'a':
+            add(('a', node[1], node[2]))
+        else:
+            add(node)
+    # whitespace around breaks and at both ends is not significant
+    out = []
+    for idx, node in enumerate(flat):
+        if node[0] == 't':
+            text = _WS_RE.sub(' ', node[1])
+            before = out[-1][0] if out else None
+            after = flat[idx + 1][0] if idx + 1 < len(flat) else None
+            if before in (None, 'sb', 'hb'):
+                text = text.lstrip()
+            if after in (None, 'sb', 'hb'):
+                text = text.rstrip()
+            if not text:
+                continue
+            node = ('t', text)
+        out.append(node)
+    while out and out[-1][0] in ('sb', 'hb'):
+        out.pop()
+    while out and out[0][0] in ('sb', 'hb'):
+        out.pop(0)
+    # merge text split by removed nodes
+    merged = []
+    for node in out:
+        if node[0] == 't' and merged and merged[-1][0] == 't':
+            merged[-1] = ('t', merged[-1][1] + node[1])
+        else:
+            merged.append(node)
+    return merged
+
+
+def _norm_blocks(blocks, preserve):
+    out = []
+    for block in blocks:
+        kind = block[0]
+        if kind == 'p':
+            inl = _norm_inlines(block[1], preserve)
+            if inl:
+                out.append(('p', inl))
+        elif kind == 'h':
+            out.append(('h', block[1], _norm_inlines(block[2], preserve)))
+        elif kind == 'quote':
+            out.append(('quote', _norm_blocks(block[1], preserve)))
+        elif kind == 'list':
+            items = [(_norm_inlines(item[0], preserve),
+                      _norm_blocks(item[1], preserve))
+                     for item in block[3]]
+            if out and out[-1][0] == 'list' and out[-1][1] == block[1]:
+                out[-1] = ('list', block[1], out[-1][2], out[-1][3] + items)
+            else:
+                out.append(('list', block[1], block[2] if block[1] else 1,
+                            items))
+        elif kind == 'code':
+            out.append(('code', block[1].rstrip('\n')))
+        elif kind == 'table':
+            out.append(('table',
+                        [_norm_inlines(c, preserve) for c in block[1]],
+                        [[_norm_inlines(c, preserve) for c in row]
+                         for row in block[2]]))
+    return out
+
+
+def _first_difference(source, result):
+    """Return a short description of the first block that differs."""
+    for src, res in zip(source, result):
+        if src != res:
+            return _block_summary(src)
+    longer = source if len(source) > len(result) else result
+    if len(source) != len(result) and longer:
+        return _block_summary(longer[min(len(source), len(result))])
+    return ''
+
+
+def _block_summary(block):
+    kind = block[0]
+    if kind in ('p', 'h'):
+        text = _text_of(block[-1])
+    elif kind == 'code':
+        text = block[1]
+    elif kind == 'quote':
+        text = _first_text(block[1])
+    elif kind == 'list':
+        text = _text_of(block[3][0][0]) if block[3] else ''
+    elif kind == 'table':
+        text = ' | '.join(_text_of(c) for c in block[1])
+    else:
+        text = ''
+    text = ' '.join(text.split())
+    return text[:40] + ('...' if len(text) > 40 else '')
+
+
+def _first_text(blocks):
+    for block in blocks:
+        return _block_summary(block)
+    return ''
+
+
+# ---------------------------------------------------------------------------
+# Markdown reader
+
+_md_parser = None
+
+
+def _get_md_parser():
+    global _md_parser
+    if _md_parser is None:
+        md = MarkdownIt('commonmark').enable('table')
+        # Keep destinations as typed; Trac handles URLs by itself.
+        md.normalizeLink = lambda url: url
+        _md_parser = md
+    return _md_parser
+
+
+class _MarkdownReader(object):
+
+    def __init__(self, preserve):
+        self.preserve = preserve
+
+    def parse(self, text):
+        self.lines = text.split('\n')
+        tokens = _get_md_parser().parse(text)
+        blocks, idx = self._blocks(tokens, 0, None)
+        return _norm_blocks(blocks, self.preserve)
+
+    # Blocks
+
+    def _blocks(self, tokens, idx, end):
+        blocks = []
+        while idx < len(tokens):
+            tok = tokens[idx]
+            ttype = tok.type
+            if end and ttype == end:
+                return blocks, idx + 1
+            if ttype == 'paragraph_open':
+                blocks.append(('p', self._inlines(tokens[idx + 1].children)))
+                idx += 3
+            elif ttype == 'heading_open':
+                level = int(tok.tag[1:])
+                blocks.append(('h', level,
+                               self._inlines(tokens[idx + 1].children)))
+                idx += 3
+            elif ttype == 'blockquote_open':
+                inner, idx = self._blocks(tokens, idx + 1,
+                                          'blockquote_close')
+                blocks.append(('quote', inner))
+            elif ttype in ('bullet_list_open', 'ordered_list_open'):
+                node, idx = self._list(tokens, idx)
+                blocks.append(node)
+            elif ttype == 'fence':
+                if tok.info.strip():
+                    _unsupported(_("Code blocks with a language are not "
+                                   "supported."))
+                blocks.append(('code', tok.content.rstrip('\n')))
+                idx += 1
+            elif ttype == 'code_block':
+                blocks.append(('code', tok.content.rstrip('\n')))
+                idx += 1
+            elif ttype == 'table_open':
+                node, idx = self._table(tokens, idx)
+                blocks.append(node)
+            elif ttype == 'hr':
+                _unsupported(_("Horizontal rules are not supported."))
+            elif ttype == 'html_block':
+                _unsupported(_("Raw HTML is not supported."))
+            else:
+                _unsupported(_("Unsupported Markdown syntax: %(name)s",
+                               name=ttype))
+        return blocks, idx
+
+    def _list(self, tokens, idx):
+        open_tok = tokens[idx]
+        ordered = open_tok.type == 'ordered_list_open'
+        close = open_tok.type.replace('_open', '_close')
+        start = 1
+        if ordered:
+            start = int(open_tok.attrGet('start') or 1)
+        items = []
+        idx += 1
+        while tokens[idx].type != close:
+            if tokens[idx].type != 'list_item_open':
+                _unsupported(_("Unsupported Markdown syntax: %(name)s",
+                               name=tokens[idx].type))
+            inner, idx = self._blocks(tokens, idx + 1, 'list_item_close')
+            if not inner or inner[0][0] != 'p' or \
+                    any(b[0] != 'list' for b in inner[1:]):
+                _unsupported(_("List items must be a single paragraph, "
+                               "optionally followed by nested lists."))
+            items.append((inner[0][1], inner[1:]))
+        return ('list', ordered, start, items), idx + 1
+
+    def _table(self, tokens, idx):
+        rows = []
+        row = None
+        start = idx
+        idx += 1
+        while tokens[idx].type != 'table_close':
+            tok = tokens[idx]
+            if tok.type == 'tr_open':
+                row = []
+            elif tok.type == 'tr_close':
+                rows.append(row)
+            elif tok.type in ('th_open', 'td_open'):
+                if tok.attrGet('style'):
+                    _unsupported(_("Column alignment in tables is not "
+                                   "supported."))
+                row.append(self._inlines(tokens[idx + 1].children))
+                idx += 2
+            idx += 1
+        if not rows:
+            _unsupported(_("Tables need a header row."))
+        # cells beyond the header are dropped by the parser, don't lose them
+        first, last = tokens[start].map
+        for lineno in range(first, last):
+            if lineno == first + 1:
+                continue            # the delimiter row
+            cells = re.split(r'(?<!\\)\|', self.lines[lineno].strip())
+            count = len(cells) - (cells[0] == '') - (cells[-1] == '')
+            if count != len(rows[0]):
+                _unsupported(_("Table rows must all have the same number of "
+                               "cells."))
+        if any(len(r) != len(rows[0]) for r in rows):
+            _unsupported(_("Table rows must all have the same number of "
+                           "cells."))
+        for row in rows:
+            for cell in row:
+                if any(n[0] in ('hb', 'sb') for n in cell):
+                    _unsupported(_("Line breaks in table cells are not "
+                                   "supported."))
+        return ('table', rows[0], rows[1:]), idx + 1
+
+    # Inlines
+
+    def _inlines(self, children):
+        stack = [[]]
+        info = [None]
+        for tok in children or ():
+            ttype = tok.type
+            if ttype in ('text', 'text_special'):
+                if _IMAGE_LIKE_RE.search(tok.content):
+                    _unsupported(_("Image sizes are not supported."))
+                if stack[-1] and stack[-1][-1][0] == 'img' and \
+                        tok.content.startswith('{'):
+                    _unsupported(_("Image attributes are not supported."))
+                stack[-1].append(('t', tok.content))
+            elif ttype == 'softbreak':
+                stack[-1].append(('sb',))
+            elif ttype == 'hardbreak':
+                stack[-1].append(('hb',))
+            elif ttype == 'code_inline':
+                stack[-1].append(('c', tok.content))
+            elif ttype in ('em_open', 'strong_open'):
+                stack.append([])
+                info.append(ttype[:-5])
+            elif ttype in ('em_close', 'strong_close'):
+                inner = stack.pop()
+                info.pop()
+                stack[-1].append(('i' if ttype == 'em_close' else 'b',
+                                  inner))
+            elif ttype == 'link_open':
+                stack.append([])
+                info.append(tok)
+            elif ttype == 'link_close':
+                inner = stack.pop()
+                open_tok = info.pop()
+                stack[-1].append(self._link(open_tok, inner))
+            elif ttype == 'image':
+                stack[-1].append(self._image(tok))
+            elif ttype == 'html_inline':
+                _unsupported(_("Raw HTML is not supported."))
+            else:
+                _unsupported(_("Unsupported Markdown syntax: %(name)s",
+                               name=ttype))
+        return stack[0]
+
+    def _link(self, tok, inner):
+        if tok.attrGet('title'):
+            _unsupported(_("Link titles are not supported."))
+        href = tok.attrGet('href') or ''
+        if tok.markup == 'autolink':
+            return ('t', _label_text(inner, 'link'))
+        label = _label_text(inner, 'link')
+        if not _LINK_TARGET_RE.match(href):
+            _unsupported(_("Link targets must be a URL or a Trac link: "
+                           "%(target)s", target=href))
+        if not label.strip():
+            _unsupported(_("Links need a label."))
+        return ('a', href, label)
+
+    def _image(self, tok):
+        src = tok.attrGet('src') or ''
+        if not _valid_image_src(src):
+            _unsupported(_("Image sources must be a web URL or the name of "
+                           "an attachment of the ticket: %(src)s", src=src))
+        alt = ''.join(c.content for c in tok.children or ()
+                      if c.type in ('text', 'text_special', 'code_inline'))
+        return ('img', src, alt, tok.attrGet('title') or '')
+
+
+# ---------------------------------------------------------------------------
+# Wiki reader
+
+_TABLE_SEP_RE = re.compile(r'(?<!!)=?(?:\|\|)+=?')
+_LIST_RE = re.compile(r'(\s*)(?:([-*\u2022])|(\d+)\.)\s+(?=\S)')
+_ALPHA_LIST_RE = re.compile(r'\s*(?:[a-zA-Z]|[ivxIVX]{1,5})\.\s')
+_HEADING_RE = re.compile(r'(={1,6})\s+(.*?)\s*$')
+_IMAGE_RE = re.compile(r'\[\[Image\((.*)\)\]\]$')
+_SPLIT_ARGS_RE = re.compile(r'''((?:[^,"']|"[^"]*"|'[^']*')+)''')
+
+_ESCAPED = {'bolditalic', 'bold', 'bold_wc', 'italic', 'italic_wc',
+            'underline', 'strike', 'subscript', 'superscript', 'inlinecode',
+            'inlinecode2', 'lhref', 'anchor', 'macrolink', 'linebreak_wc',
+            'table_cell'}
+_FORMAT_TOKENS = {'bold': 'b', 'bold_wc': 'b', 'italic': 'i',
+                  'italic_wc': 'i'}
+
+
+def _match_type(fullmatch, helpers):
+    for itype, match in fullmatch.groupdict().items():
+        if match and itype not in helpers:
+            return itype, match
+    return None, None
+
+
+class _WikiReader(object):
+
+    def __init__(self, env, preserve):
+        self.preserve = preserve
+        self.parser = WikiParser(env)
+        self.rules = self.parser.rules
+        self.helpers = self.parser.helper_patterns
+
+    def parse(self, text):
+        lines = text.replace('\r\n', '\n').replace('\r', '\n').split('\n')
+        lines = [line.replace('\t', ' ' * 8) for line in lines]
+        return _norm_blocks(self._blocks(lines), self.preserve)
+
+    # Blocks
+
+    def _blocks(self, lines):
+        blocks = []
+        para = []
+        idx = 0
+
+        def flush():
+            if para:
+                blocks.append(('p', self._join_lines(para)))
+                del para[:]
+
+        while idx < len(lines):
+            line = lines[idx]
+            if not line.strip():
+                flush()
+                idx += 1
+                continue
+            if '}}}' not in line:
+                start = WikiParser._startblock_re.match(line)
+                if start:
+                    flush()
+                    node, idx = self._code(lines, idx, start)
+                    blocks.append(node)
+                    continue
+            if line.strip().startswith('>'):
+                flush()
+                quoted = []
+                while idx < len(lines) and lines[idx].strip().startswith('>'):
+                    text = lines[idx]
+                    quoted.append(text[text.find('>') + 1:])
+                    idx += 1
+                if all(not l or l[0] in '> ' for l in quoted):
+                    quoted = [l[bool(l and l[0] == ' '):] for l in quoted]
+                blocks.append(('quote', self._blocks(quoted)))
+                continue
+            if line.startswith('----'):
+                _unsupported(_("Horizontal rules are not supported."))
+            if line.startswith('||'):
+                flush()
+                node, idx = self._table(lines, idx)
+                blocks.append(node)
+                continue
+            if line.startswith(' ') and not _LIST_RE.match(line) and \
+                    not _ALPHA_LIST_RE.match(line):
+                if re.match(r'\s+(?!\s).*?::(?:\s+|$)', line):
+                    _unsupported(_("Definition lists are not supported."))
+                _unsupported(_("Indented text is not supported."))
+            if _ALPHA_LIST_RE.match(line) and not _LIST_RE.match(line):
+                _unsupported(_("Lists with letters or roman numerals are "
+                               "not supported."))
+            if _LIST_RE.match(line):
+                flush()
+                node, idx = self._list(lines, idx)
+                blocks.extend(node)
+                continue
+            heading = _HEADING_RE.match(line)
+            if heading:
+                flush()
+                blocks.append(self._heading(heading))
+                idx += 1
+                continue
+            if re.match(r'\|-', line.strip()):
+                _unsupported(_("Table row separators are not supported."))
+            para.append(line)
+            idx += 1
+        flush()
+        return blocks
+
+    def _heading(self, match):
+        depth = len(match.group(1))
+        text = match.group(2)
+        text = re.sub(r'\s*=+$', '', text) if text.endswith('=') else text
+        if re.search(r'\s#[\w:.-]+$', ' ' + text):
+            _unsupported(_("Heading anchors are not supported."))
+        return ('h', depth, self._inline_line(text.strip()))
+
+    def _code(self, lines, idx, start):
+        if start.group(2):
+            _unsupported(_("Wiki processors are not supported."))
+        depth = 1
+        buf = []
+        idx += 1
+        while idx < len(lines):
+            line = lines[idx]
+            if '}}}' not in line and WikiParser._startblock_re.match(line):
+                depth += 1
+            elif line.strip() == '}}}':
+                depth -= 1
+                if depth == 0:
+                    break
+            buf.append(line)
+            idx += 1
+        else:
+            _unsupported(_("The code block is not closed."))
+        if depth != 0 or any('{{{' in l.strip()[:3] and
+                             WikiParser._startblock_re.match(l)
+                             for l in buf):
+            _unsupported(_("Nested code blocks are not supported."))
+        if buf and buf[0].strip().startswith('#!'):
+            _unsupported(_("Wiki processors are not supported."))
+        return ('code', '\n'.join(buf)), idx + 1
+
+    def _table(self, lines, idx):
+        rows = []
+        while idx < len(lines) and lines[idx].startswith('||'):
+            rows.append(self._table_row(lines[idx]))
+            idx += 1
+        header = rows[0]
+        if any(kind != 'th' for kind, _c in header):
+            _unsupported(_("Tables need a header row as the first row."))
+        for row in rows[1:]:
+            if any(kind != 'td' for kind, _c in row):
+                _unsupported(_("Header cells are only supported in the "
+                               "first row of a table."))
+        if any(len(r) != len(header) for r in rows):
+            _unsupported(_("Table rows must all have the same number of "
+                           "cells."))
+        return ('table', [c for _k, c in header],
+                [[c for _k, c in row] for row in rows[1:]]), idx
+
+    def _table_row(self, line):
+        line = line.rstrip()
+        if line.endswith('\\'):
+            _unsupported(_("Table rows continued on the next line are not "
+                           "supported."))
+        seps = list(_TABLE_SEP_RE.finditer(line))
+        cells = []
+        for pos, sep in enumerate(seps):
+            end = seps[pos + 1].start() if pos + 1 < len(seps) else len(line)
+            raw = line[sep.end():end]
+            pipes = len(sep.group().strip('='))
+            if pipes > 2 and (pos + 1 < len(seps) or raw.strip()):
+                _unsupported(_("Merged table cells are not supported."))
+            if pos + 1 == len(seps) and not raw.strip():
+                break
+            if raw.strip():
+                if raw.startswith(' ') != raw.endswith(' ') or \
+                        raw.startswith('  ') and raw.endswith('  '):
+                    _unsupported(_("Column alignment in tables is not "
+                                   "supported."))
+            kind = 'th' if sep.group().endswith('=') else 'td'
+            cells.append((kind, self._inline_range(line, sep.end(), end)))
+        if not cells or line[:2] != '||':
+            _unsupported(_("Unsupported table syntax."))
+        return cells
+
+    def _list(self, lines, idx):
+        """Read a list; returns (blocks, next index)."""
+        root = []                 # [(indent, ordered, start, items)]
+        stack = []                # open lists, deepest last
+        last_items = []
+
+        def new_list(indent, ordered, start):
+            node = [indent, ordered, start, []]
+            if stack:
+                parent_item = stack[-1][3][-1]
+                parent_item[1].append(node)
+            else:
+                root.append(node)
+            stack.append(node)
+            return node
+
+        while idx < len(lines):
+            line = lines[idx]
+            match = _LIST_RE.match(line)
+            if not match:
+                if _ALPHA_LIST_RE.match(line):
+                    _unsupported(_("Lists with letters or roman numerals "
+                                   "are not supported."))
+                if line.startswith(' ') and line.strip() and \
+                        not line.strip().startswith('>') and \
+                        not WikiParser._startblock_re.match(line):
+                    stack[-1][3][-1][2].append(line)
+                    idx += 1
+                    continue
+                break
+            indent = len(match.group(1))
+            ordered = match.group(3) is not None
+            start = int(match.group(3)) if ordered else 1
+            while stack and stack[-1][0] > indent:
+                stack.pop()
+            if stack and stack[-1][0] == indent and stack[-1][1] != ordered:
+                stack.pop()
+            if not stack or stack[-1][0] < indent:
+                node = new_list(indent, ordered, start)
+            else:
+                node = stack[-1]
+            item = [None, [], [line[match.end():]]]
+            node[3].append(item)
+            idx += 1
+        return [self._list_node(n) for n in root], idx
+
+    def _list_node(self, node):
+        indent, ordered, start, items = node
+        out = []
+        for item in items:
+            inl = self._join_lines([l.strip() for l in item[2]])
+            out.append((inl, [self._list_node(n) for n in item[1]]))
+        return ('list', ordered, start, out)
+
+    # Inlines
+
+    def _join_lines(self, lines):
+        result = []
+        for pos, line in enumerate(lines):
+            nodes = self._inline_line(line.strip())
+            result.extend(nodes)
+            if pos + 1 < len(lines) and not (nodes and nodes[-1][0] == 'hb'):
+                result.append(('sb',))
+        return result
+
+    def _inline_line(self, text):
+        return self._inline_range(text, 0, len(text))
+
+    def _inline_range(self, text, start, end):
+        out = []
+        stack = [(None, out)]
+
+        def add_text(value):
+            if value:
+                stack[-1][1].append(('t', value))
+
+        pos = start
+        for fullmatch in self.rules.finditer(text, start, end):
+            add_text(text[pos:fullmatch.start()])
+            pos = fullmatch.end()
+            itype, match = _match_type(fullmatch, self.helpers)
+            if match[0] == '!':
+                add_text(match[1:])
+            elif itype in _FORMAT_TOKENS:
+                kind = _FORMAT_TOKENS[itype]
+                if stack[-1][0] == (kind, itype):
+                    _k, inner = stack.pop()
+                    stack[-1][1].append((kind, inner))
+                elif any(s[0] == (kind, itype) for s in stack):
+                    _unsupported(_("Overlapping bold and italic text is "
+                                   "not supported."))
+                else:
+                    stack.append(((kind, itype), []))
+            elif itype in ('inlinecode', 'inlinecode2'):
+                code = fullmatch.group('inline' if itype == 'inlinecode'
+                                       else 'inline2')
+                stack[-1][1].append(('c', code))
+            elif itype == 'lhref':
+                stack[-1][1].append(self._lhref(fullmatch))
+            elif itype == 'macrolink':
+                stack[-1][1].append(self._macro(match))
+            elif itype == 'linebreak_wc':
+                stack[-1][1].append(('hb',))
+            elif itype in ('bolditalic', 'underline', 'strike', 'subscript',
+                           'superscript'):
+                _unsupported(_("Unsupported text style: %(markup)s",
+                               markup=match))
+            elif itype == 'anchor':
+                _unsupported(_("Anchors are not supported."))
+            elif itype == 'table_cell':
+                add_text(match)
+            elif itype in ('heading', 'list', 'definition', 'indent',
+                           'table_row_sep'):
+                add_text(match)
+            else:
+                # email, bracketed and short TracLinks, WikiPageNames,
+                # #123 and friends: left as text, Trac links them itself
+                add_text(match)
+        add_text(text[pos:end])
+        if len(stack) != 1:
+            _unsupported(_("Bold or italic text is not closed."))
+        return out
+
+    def _lhref(self, fullmatch):
+        rel = fullmatch.group('rel')
+        ns = fullmatch.group('lns')
+        target = fullmatch.group('ltgt')
+        label = fullmatch.group('label')
+        if rel:
+            target = rel
+        elif ns:
+            target = ns + ':' + (target or '')
+        if not label or not label.strip():
+            _unsupported(_("Links need a label."))
+        if target.count(' '):
+            _unsupported(_("Link targets with spaces are not supported."))
+        return ('a', target, label.strip())
+
+    def _macro(self, match):
+        m = _IMAGE_RE.match(match)
+        if not m:
+            _unsupported(_("Unsupported macro or link: %(markup)s",
+                           markup=match))
+        args = [a.strip() for a in _SPLIT_ARGS_RE.split(m.group(1))[1::2]]
+        if not args:
+            _unsupported(_("Unsupported macro or link: %(markup)s",
+                           markup=match))
+        src = args.pop(0)
+        if not _valid_image_src(src):
+            _unsupported(_("Image sources must be a web URL or the name of "
+                           "an attachment of the ticket: %(src)s", src=src))
+        nolink = False
+        alt = title = ''
+        for arg in args:
+            if arg == 'nolink':
+                nolink = True
+                continue
+            kv = re.match(r'(alt|title)=(.*)$', arg, re.S)
+            if not kv:
+                _unsupported(_("Unsupported image option: %(option)s",
+                               option=arg))
+            value = kv.group(2)
+            quoted = re.match(r'(["\'])(.*)\1$', value, re.S)
+            if quoted:
+                value = quoted.group(2)
+            if kv.group(1) == 'alt':
+                alt = value
+            else:
+                title = value
+        if not nolink:
+            _unsupported(_("Images with a link are not supported. Add "
+                           "nolink to the Image macro."))
+        return ('img', src, alt, title)
+
+
+# ---------------------------------------------------------------------------
+# Writers
+
+class _MarkdownWriter(object):
+
+    _text_re = re.compile(r'([\\`*_\[\]<>&|~])')
+
+    def __init__(self, preserve):
+        self.preserve = preserve
+
+    def write(self, blocks):
+        return '\n\n'.join(self._block(b) for b in blocks) + \
+               ('\n' if blocks else '')
+
+    def _block(self, block):
+        kind = block[0]
+        if kind == 'p':
+            return self._lines(self._inlines(block[1]))
+        if kind == 'h':
+            return '#' * block[1] + ' ' + \
+                   self._inlines(block[2]).replace('\n', ' ')
+        if kind == 'quote':
+            inner = '\n\n'.join(self._block(b) for b in block[1])
+            return '\n'.join('> ' + l if l else '>'
+                             for l in inner.split('\n'))
+        if kind == 'list':
+            return self._list(block)
+        if kind == 'code':
+            body = block[1]
+            runs = [len(m) for m in _FENCE_RE.findall(body)]
+            fence = '`' * max(3, max(runs or [0]) + 1)
+            return '%s\n%s\n%s' % (fence, body, fence) if body else \
+                   '%s\n%s' % (fence, fence)
+        if kind == 'table':
+            return self._table(block)
+        raise AssertionError(kind)
+
+    def _lines(self, text):
+        """Escape characters that would start a block at a line start."""
+        out = []
+        for line in text.split('\n'):
+            line = re.sub(r'^(\s*)([#>+=-])', r'\1\\\2', line)
+            line = re.sub(r'^(\s*\d+)([.)])', r'\1\\\2', line)
+            out.append(line)
+        return '\n'.join(out)
+
+    def _list(self, block):
+        _kind, ordered, start, items = block
+        out = []
+        for num, (inl, subs) in enumerate(items):
+            marker = '%d. ' % (start + num) if ordered else '- '
+            pad = ' ' * len(marker)
+            text = self._lines(self._inlines(inl)).split('\n')
+            lines = [marker + text[0]] + [pad + l for l in text[1:]]
+            for sub in subs:
+                lines.extend(pad + l for l in self._list(sub).split('\n'))
+            out.append('\n'.join(lines))
+        return '\n'.join(out)
+
+    def _table(self, block):
+        _kind, header, rows = block
+
+        def row(cells):
+            return '| ' + ' | '.join(
+                self._inlines(c).replace('|', '\\|') or ' '
+                for c in cells) + ' |'
+        lines = [row(header), '| ' + ' | '.join('---' for _ in header) + ' |']
+        lines.extend(row(r) for r in rows)
+        return '\n'.join(lines)
+
+    def _inlines(self, inlines):
+        return ''.join(self._inline(n) for n in inlines)
+
+    def _inline(self, node):
+        kind = node[0]
+        if kind == 't':
+            return self._text_re.sub(r'\\\1', node[1])
+        if kind == 'b':
+            return '**' + self._inlines(node[1]) + '**'
+        if kind == 'i':
+            return '*' + self._inlines(node[1]) + '*'
+        if kind == 'c':
+            return self._code(node[1])
+        if kind == 'a':
+            return '[%s](%s)' % (self._text_re.sub(r'\\\1', node[2]),
+                                 self._dest(node[1]))
+        if kind == 'img':
+            alt = self._text_re.sub(r'\\\1', node[2])
+            title = ' "%s"' % node[3].replace('\\', '\\\\') \
+                                     .replace('"', '\\"') if node[3] else ''
+            return '![%s](%s%s)' % (alt, self._dest(node[1]), title)
+        if kind == 'sb':
+            return '\n'
+        if kind == 'hb':
+            return '\\\n'
+        raise AssertionError(kind)
+
+    @staticmethod
+    def _code(text):
+        runs = [len(m) for m in _FENCE_RE.findall(text)]
+        tick = '`' * (max(runs or [0]) + 1 if runs else 1)
+        pad = ' ' if text.startswith('`') or text.endswith('`') or \
+                     (text.startswith(' ') and text.endswith(' ') and
+                      text.strip()) else ''
+        return tick + pad + text + pad + tick
+
+    @staticmethod
+    def _dest(dest):
+        if re.search(r'[\s()<>]', dest):
+            return '<%s>' % dest.replace('<', '%3C').replace('>', '%3E')
+        return dest.replace('\\', '\\\\')
+
+
+class _WikiWriter(object):
+
+    def __init__(self, env, preserve):
+        self.preserve = preserve
+        parser = WikiParser(env)
+        self.rules = parser.rules
+        self.helpers = parser.helper_patterns
+
+    def write(self, blocks):
+        return '\n\n'.join(self._block(b) for b in blocks) + \
+               ('\n' if blocks else '')
+
+    def _block(self, block):
+        kind = block[0]
+        if kind == 'p':
+            return self._inlines(block[1])
+        if kind == 'h':
+            marks = '=' * block[1]
+            return '%s %s %s' % (marks,
+                                 self._inlines(block[2]).replace('\n', ' '),
+                                 marks)
+        if kind == 'quote':
+            inner = '\n\n'.join(self._block(b) for b in block[1])
+            return '\n'.join('> ' + l if l else '>'
+                             for l in inner.split('\n'))
+        if kind == 'list':
+            return self._list(block, 0)
+        if kind == 'code':
+            return '{{{\n%s\n}}}' % block[1] if block[1] else '{{{\n}}}'
+        if kind == 'table':
+            return self._table(block)
+        raise AssertionError(kind)
+
+    def _list(self, block, depth):
+        _kind, ordered, start, items = block
+        indent = ' ' * (1 + 2 * depth)
+        out = []
+        for num, (inl, subs) in enumerate(items):
+            marker = '%d. ' % (start if num == 0 else 1) if ordered else '* '
+            pad = indent + ' ' * len(marker)
+            text = self._inlines(inl).split('\n')
+            lines = [indent + marker + text[0]] + [pad + l for l in text[1:]]
+            for sub in subs:
+                lines.append(self._list(sub, depth + 1))
+            out.append('\n'.join(lines))
+        return '\n'.join(out)
+
+    def _table(self, block):
+        _kind, header, rows = block
+
+        def row(cells, head):
+            parts = []
+            for c in cells:
+                text = self._inlines(c) or ' '
+                parts.append(' %s ' % text)
+            if head:
+                return ''.join('||= %s =' % p.strip() if p.strip() else
+                               '||=  =' for p in parts) + '||'
+            return '||' + '||'.join(parts) + '||'
+        lines = [row(header, True)]
+        lines.extend(row(r, False) for r in rows)
+        return '\n'.join(lines)
+
+    def _inlines(self, inlines):
+        out = []
+        for node in inlines:
+            out.append(self._inline(node))
+        return ''.join(out)
+
+    def _inline(self, node):
+        kind = node[0]
+        if kind == 't':
+            return self._escape(node[1])
+        if kind == 'b':
+            return '**' + self._inlines(node[1]) + '**'
+        if kind == 'i':
+            return "''" + self._inlines(node[1]) + "''"
+        if kind == 'c':
+            if '`' not in node[1] and node[1]:
+                return '`' + node[1] + '`'
+            return '{{{' + node[1] + '}}}'
+        if kind == 'a':
+            return '[%s %s]' % (node[1], node[2])
+        if kind == 'img':
+            _kind, src, alt, title = node
+            args = [src, 'nolink']
+            for key, value in (('alt', alt), ('title', title)):
+                if value:
+                    if re.search(r'[,"\']|^\s|\s$|^\w+=', value) or \
+                            ')' in value:
+                        if '"' in value:
+                            value = "'%s'" % value
+                        else:
+                            value = '"%s"' % value
+                    args.append('%s=%s' % (key, value))
+            return '[[Image(%s)]]' % ', '.join(args)
+        if kind == 'sb':
+            return '\n'
+        if kind == 'hb':
+            return '\n' if self.preserve else '\\\\\n'
+        raise AssertionError(kind)
+
+    def _escape(self, text):
+        out = []
+        pos = 0
+        for fullmatch in self.rules.finditer(text):
+            itype, match = _match_type(fullmatch, self.helpers)
+            if itype in _ESCAPED or match[0] == '!':
+                out.append(text[pos:fullmatch.start()])
+                out.append('!' + match)
+                pos = fullmatch.end()
+        out.append(text[pos:])
+        return ''.join(out)
+
+
+# ---------------------------------------------------------------------------
+# Public API
+
+def _convert(source, reader, writer, back_reader, preserve):
+    source = source.replace('\r\n', '\n').replace('\r', '\n')
+    try:
+        model = reader.parse(source)
+    except _Unsupported as e:
+        raise ConversionError(str(e))
+    result = writer.write(model)
+    try:
+        again = back_reader.parse(result)
+    except _Unsupported as e:
+        raise ConversionError(
+            [_("The text can't be converted without changing it: "
+               "%(reason)s", reason=str(e))])
+    expected = _norm_blocks(model, preserve)
+    actual = _norm_blocks(again, preserve)
+    if expected != actual:
+        where = _first_difference(expected, actual)
+        raise ConversionError(
+            _("The text can't be converted without changing its content "
+              "or formatting: %(where)s", where=where or '-'))
+    return result
+
+
+def markdown_to_wiki(env, text, preserve_newlines=False):
+    """Convert Markdown `text` to Trac Wiki text.
+
+    Raises `ConversionError` if the text uses something the Trac Wiki
+    can't express or the result can't be read back unchanged.
+    """
+    if not text or not text.strip():
+        return ''
+    return _convert(text, _MarkdownReader(preserve_newlines),
+                    _WikiWriter(env, preserve_newlines),
+                    _WikiReader(env, preserve_newlines), preserve_newlines)
+
+
+def wiki_to_markdown(env, text, preserve_newlines=False):
+    """Convert Trac Wiki `text` to Markdown.
+
+    Raises `ConversionError` if the text uses something Markdown (with the
+    supported syntax) can't express or the result can't be read back
+    unchanged.
+    """
+    if not text or not text.strip():
+        return ''
+    return _convert(text, _WikiReader(env, preserve_newlines),
+                    _MarkdownWriter(preserve_newlines),
+                    _MarkdownReader(preserve_newlines), preserve_newlines)

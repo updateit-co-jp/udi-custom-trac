@@ -170,10 +170,14 @@
   ${jmacros.form_token_input()}
 
   <div>
+    # set edited_input = (text_inputs|default({})).get('edited_comment')
+    ${jmacros.format_switch('edited_comment', edited_input.format
+                            if edited_input else 'wiki')}
     <textarea name="edited_comment"
               class="wikitext trac-fullwidth trac-resizable trac-autofocus"
               rows="10" cols="78">
-${edited_comment if edited_comment is not none else change.comment
+${edited_input.text if edited_input else
+  edited_comment if edited_comment is not none else change.comment
       }</textarea>
     <input type="hidden" name="cnum_edit" value="${cnum}"/>
   </div>

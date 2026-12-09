@@ -21,6 +21,7 @@ import unittest
 from datetime import timedelta
 
 from trac.test import locale_en
+from trac.ticket.model import Ticket
 from trac.tests.contentgen import random_sentence, random_unique_camel, \
                                   random_word
 from trac.tests.functional import FunctionalTestCaseSetup, b, \
@@ -121,6 +122,277 @@ class TestTicketPreview(FunctionalTestCaseSetup):
         tc.find('ticket not yet created')
         tc.find(summary)
         tc.find(desc)
+
+
+class MarkdownEditorTestCase(FunctionalTestCaseSetup):
+    """Base class for the tests of the Markdown / Trac Wiki switches."""
+
+    def setUp(self):
+        super().setUp()
+        self._testenv.set_config('trac', 'auto_preview_timeout', '0.25')
+
+    # Helpers (selenium is imported on use, the module is also loaded
+    # when it isn't installed)
+
+    @property
+    def driver(self):
+        return b.driver
+
+    def wait(self, condition, timeout=10):
+        from selenium.webdriver.support.ui import WebDriverWait
+        return WebDriverWait(self.driver, timeout).until(condition)
+
+    def find(self, selector):
+        from selenium.webdriver.common.by import By
+        return self.driver.find_element(By.CSS_SELECTOR, selector)
+
+    def find_all(self, selector):
+        from selenium.webdriver.common.by import By
+        return self.driver.find_elements(By.CSS_SELECTOR, selector)
+
+    def switch(self, field):
+        return '.trac-format-switch[data-field="%s"]' % field
+
+    def choose(self, field, format):
+        self.find('%s [data-format="%s"]' % (self.switch(field),
+                                             format)).click()
+
+    def format_of(self, field):
+        return self.find('%s input[type=hidden]' % self.switch(field)) \
+               .get_property('value')
+
+    def wait_for_format(self, field, format):
+        self.wait(lambda d: self.format_of(field) == format)
+
+    def type_text(self, selector, text):
+        textarea = self.find(selector)
+        textarea.clear()
+        textarea.send_keys(text)
+        return textarea
+
+    def toolbar_displayed(self, textarea_selector):
+        return self.driver.execute_script(
+            "var t = document.querySelector(arguments[0]);"
+            "var bar = t.previousElementSibling;"
+            "while (bar && !bar.classList.contains('wikitoolbar'))"
+            "  bar = bar.previousElementSibling;"
+            "return !!bar && bar.offsetParent !== null;", textarea_selector)
+
+    def expand_modify_ticket(self):
+        self.driver.execute_script(
+            "jQuery('#modify').parent().removeClass('collapsed')")
+        self.wait(lambda d: self.find('#modify').is_displayed())
+
+    def error_text(self, field):
+        error = self.find('%s .trac-format-error' % self.switch(field))
+        return error.text if error.is_displayed() else ''
+
+
+class TestTicketMarkdownNewTicket(MarkdownEditorTestCase):
+    def runTest(self):
+        """Switch the description of a new ticket between Trac Wiki and
+        Markdown, preview it and create the ticket."""
+        self._tester.go_to_front()
+        tc.follow(r"\bNew Ticket\b")
+        field = 'field_description'
+        area = '#field-description'
+        self.assertEqual('wiki', self.format_of(field))
+        self.assertTrue(self.toolbar_displayed(area))
+
+        self.choose(field, 'markdown')
+        self.wait_for_format(field, 'markdown')
+        self.assertFalse(self.toolbar_displayed(area))
+
+        markdown = ("## Heading\n\n**bold** and [link](https://e.com/)\n\n"
+                    "| a | b |\n|---|---|\n| 1 | 2 |")
+        self.type_text(area, markdown)
+        tc.formvalue('propertyform', 'field_summary', 'Markdown ticket')
+        # automatic preview: converted and rendered by the Wiki formatter
+        self.wait(lambda d: self.find_all('#ticket .description .searchable h2'))
+        self.assertEqual('Heading', self.find('#ticket .description .searchable h2')
+                         .get_property('textContent').strip()[:7])
+        self.assertEqual(['a', 'b'],
+                         [th.get_property('textContent').strip() for th in
+                          self.find_all('#ticket .description .searchable th')])
+        self.assertTrue(self.find_all(
+            '#ticket .description a.ext-link[href="https://e.com/"]'))
+
+        # back to Trac Wiki
+        self.choose(field, 'wiki')
+        self.wait_for_format(field, 'wiki')
+        self.assertTrue(self.toolbar_displayed(area))
+        value = self.find(area).get_property('value')
+        self.assertIn("== Heading ==", value)
+        self.assertIn("||= a =||= b =||", value)
+
+        # create it in Markdown
+        self.choose(field, 'markdown')
+        self.wait_for_format(field, 'markdown')
+        tc.submit('submit')
+        tc.url(r'.*/ticket/\d+#ticket')
+        self._tester.ticketcount += 1
+        self.assertTrue(self.find_all('#ticket .description .searchable h2'))
+        self.assertEqual(2, len(self.find_all('#ticket .description .searchable th')))
+        # the ticket keeps Trac Wiki text; editing starts in Trac Wiki
+        self.assertEqual('wiki', self.format_of(field))
+        self.assertIn("== Heading ==", self.find(area).get_property('value'))
+
+
+class TestTicketMarkdownComment(MarkdownEditorTestCase):
+    def runTest(self):
+        """Switch, preview and save the comment of a ticket, and keep the
+        draft when it can't be converted."""
+        tid = self._tester.create_ticket()
+        self._tester.go_to_ticket(tid)
+        self.expand_modify_ticket()
+        field = 'comment'
+        area = '#comment'
+        self.assertEqual('wiki', self.format_of(field))
+
+        # a failing conversion keeps the format and the draft
+        self.type_text(area, "text\n----\n")
+        self.choose(field, 'markdown')
+        self.wait(lambda d: 'Horizontal rules' in self.error_text(field))
+        self.assertEqual('wiki', self.format_of(field))
+        self.assertEqual("text\n----\n", self.find(area).get_property('value'))
+        self.assertTrue(self.toolbar_displayed(area))
+        # the reason goes away with the next edit
+        self.find(area).send_keys("x")
+        self.assertEqual('', self.error_text(field))
+
+        # an answer to a conversion that was overtaken by typing is dropped
+        self.type_text(area, "**stale**")
+        self.driver.execute_script(
+            "var t = document.querySelector(arguments[0]);"
+            "document.querySelector(arguments[1]).click();"
+            "t.value += ' typed meanwhile';"
+            "jQuery(t).trigger('input');",
+            area, '%s [data-format="markdown"]' % self.switch(field))
+        time.sleep(1.5)
+        self.assertEqual('wiki', self.format_of(field))
+        self.assertEqual("**stale** typed meanwhile",
+                         self.find(area).get_property('value'))
+
+        # Markdown, with an automatic preview
+        self.type_text(area, "# Big\n\n* item *one*\n* item two")
+        self.choose(field, 'markdown')
+        self.wait_for_format(field, 'markdown')
+        self.assertFalse(self.toolbar_displayed(area))
+        self.type_text(area, "# Big\n\n- item *one*\n- item two")
+        self.wait(lambda d: self.find_all('#ticketchange li em'))
+        self.assertEqual(2, len(self.find_all('#ticketchange li')))
+
+        # saving something that has no Trac Wiki equivalent is refused
+        self.type_text(area, "text\n\n---\n")
+        tc.submit('preview')
+        self.assertIn('Horizontal rules are not supported',
+                      self.find('#trac-preview-warning').text)
+        self.assertEqual('markdown', self.format_of(field))
+        self.assertEqual("text\n\n---\n",
+                         self.find(area).get_property('value').replace(
+                             '\r\n', '\n'))
+        self.assertFalse(self.toolbar_displayed(area))
+        tc.submit('submit')
+        self.assertIn('Horizontal rules are not supported',
+                      self.find('#trac-preview-warning').text)
+        self.assertFalse(self.find_all('#changelog .comment'))
+
+        # a Markdown comment is saved as Trac Wiki and rendered the same way
+        self.type_text(area, "[Example](https://e.com/) *it*")
+        tc.submit('submit')
+        tc.url(r'.*/ticket/%s#comment:1' % tid)
+        self.assertTrue(self.find_all(
+            '#changelog .comment a.ext-link[href="https://e.com/"]'))
+        self.assertTrue(self.find_all('#changelog .comment em'))
+        self.assertEqual('wiki', self.format_of(field))
+
+
+class TestTicketMarkdownEditComment(MarkdownEditorTestCase):
+    def runTest(self):
+        """Switch the format of an existing comment while editing it."""
+        tid = self._tester.create_ticket()
+        self._tester.go_to_ticket(tid)
+        tc.formvalue('propertyform', 'comment', "'''bold''' and ''it''")
+        tc.submit('submit')
+        field = 'edited_comment'
+        area = '#trac-comment-editor textarea'
+
+        # switching only keeps the saved text and creates no history
+        tc.go('%s/ticket/%s?cnum_edit=1#comment:1' % (self._tester.url, tid))
+        self.assertEqual('wiki', self.format_of(field))
+        self.choose(field, 'markdown')
+        self.wait_for_format(field, 'markdown')
+        self.assertFalse(self.toolbar_displayed(area))
+        self.assertEqual("**bold** and *it*",
+                         self.find(area).get_property('value').strip())
+        self.choose(field, 'wiki')
+        self.wait_for_format(field, 'wiki')
+        self.assertEqual("'''bold''' and ''it''",
+                         self.find(area).get_property('value').strip())
+        self.choose(field, 'markdown')
+        self.wait_for_format(field, 'markdown')
+        tc.submit('edit_comment')
+        tc.url(r'.*/ticket/%s#comment:1' % tid)
+        self.assertFalse(self.find_all('#changelog .trac-lastedit'))
+
+        # a change in Markdown
+        tc.go('%s/ticket/%s?cnum_edit=1#comment:1' % (self._tester.url, tid))
+        self.choose(field, 'markdown')
+        self.wait_for_format(field, 'markdown')
+        self.type_text(area, "## New *text*")
+        self.wait(lambda d: self.find_all(
+            '#trac-comment-editor + .comment h2 em'))
+        # unsupported text is refused and kept
+        self.type_text(area, "<b>html</b>")
+        tc.submit('edit_comment')
+        self.assertIn('Raw HTML is not supported',
+                      self.find('#trac-preview-warning').text)
+        self.assertEqual('markdown', self.format_of(field))
+        self.assertEqual("<b>html</b>",
+                         self.find(area).get_property('value').strip())
+        self.type_text(area, "## New *text*")
+        tc.submit('edit_comment')
+        tc.url(r'.*/ticket/%s#comment:1' % tid)
+        self.assertTrue(self.find_all('#changelog .comment h2 em'))
+        self.assertTrue(self.find_all('#changelog .trac-lastedit'))
+
+
+class TestTicketMarkdownDescription(MarkdownEditorTestCase):
+    def runTest(self):
+        """Switch the description of an existing ticket, which keeps text
+        that Markdown can't express as long as it isn't changed."""
+        # a ticket from before Markdown, whose text can't be converted
+        env = self._testenv.get_trac_environment()
+        ticket = Ticket(env)
+        ticket.populate({'summary': 'Legacy', 'reporter': 'admin',
+                         'description': "= Title =\n----\n[[BR]]\n"})
+        tid = ticket.insert()
+        self._tester.ticketcount += 1
+        self._tester.go_to_ticket(tid)
+        self.expand_modify_ticket()
+        field = 'field_description'
+        area = '#field-description'
+        # no equivalent in Markdown: the format stays
+        self.choose(field, 'markdown')
+        self.wait(lambda d: 'Horizontal rules' in self.error_text(field))
+        self.assertEqual('wiki', self.format_of(field))
+        # the ticket can still be commented without touching the description
+        tc.formvalue('propertyform', 'comment', 'Thank you')
+        tc.submit('submit')
+        tc.url(r'.*/ticket/%s#comment:1' % tid)
+        self.assertEqual("= Title =\n----\n[[BR]]",
+                         self.find(area).get_property('value').strip()
+                         .replace('\r\n', '\n'))
+        self.assertFalse(self.find_all('#changelog .trac-field-description'))
+        # changing it is refused, whichever the input format
+        self.expand_modify_ticket()
+        textarea = self.find(area)
+        textarea.send_keys("\nmore")
+        tc.submit('submit')
+        self.assertIn('Horizontal rules are not supported',
+                      self.find('#trac-preview-warning').text)
+        self.assertEqual('wiki', self.format_of(field))
+        self.assertIn("more", self.find(area).get_property('value'))
 
 
 class TestTicketNoSummary(FunctionalTestCaseSetup):
@@ -1865,6 +2137,10 @@ def functionalSuite(suite=None):
     suite.addTest(TestTicketMaxSummarySize())
     suite.addTest(TestTicketAddAttachment())
     suite.addTest(TestTicketPreview())
+    suite.addTest(TestTicketMarkdownNewTicket())
+    suite.addTest(TestTicketMarkdownComment())
+    suite.addTest(TestTicketMarkdownEditComment())
+    suite.addTest(TestTicketMarkdownDescription())
     suite.addTest(TestTicketNoSummary())
     suite.addTest(TestTicketManipulator())
     suite.addTest(TestTicketAltFormats())

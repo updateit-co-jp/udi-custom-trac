@@ -59,6 +59,25 @@
 <a tabindex="42" href="${href.wiki('WikiFormatting')}">WikiFormatting</a>
 # endmacro
 
+# macro format_switch(name, format='wiki')
+{# Switch between Trac Wiki and Markdown for the textarea `name`.
+   The chosen format is submitted as `<name>_format` (see markdown_editor.js).
+ #}
+<div class="trac-format-switch" data-field="${name}">
+  <span class="trac-format-label">${_("Format:")}</span>
+  <button type="button" class="trac-format-button" data-format="wiki"
+          aria-pressed="${'true' if format != 'markdown' else 'false'}">${
+    _("Trac Wiki")}</button>
+  <button type="button" class="trac-format-button" data-format="markdown"
+          aria-pressed="${'true' if format == 'markdown' else 'false'}">${
+    _("Markdown")}</button>
+  <input type="hidden" name="${name}_format" value="${format}" />
+  <div class="trac-format-error warning system-message" role="alert"
+       style="display: none"></div>
+</div>
+# endmacro
+## jinjacheck: "input" OK
+
 # macro warnings(messages, id='warning', close_message=True)
   # if messages:
   <div id="${id}" class="warning system-message">
