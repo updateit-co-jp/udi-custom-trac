@@ -160,6 +160,7 @@ jQuery(function($) {
       refreshList();
     }
     if (panelUsed) {
+      setPanelBusy(false);
       if (panelFailed)
         keepUnsentFiles();
       else
@@ -266,6 +267,13 @@ jQuery(function($) {
     }
   }
 
+  // While files from the panel are being uploaded the panel is locked, so
+  // that it cannot be submitted twice, edited or reset; the completion
+  // handling then always applies to the form as it was submitted.
+  function setPanelBusy(busy) {
+    panel().data('busy', busy).find(':input').prop('disabled', busy);
+  }
+
   function closePanel(reset) {
     var form = panel();
     if (reset && form.length)
@@ -286,6 +294,8 @@ jQuery(function($) {
   }).on('submit', 'form.attachfile-inline', function(event) {
     event.preventDefault();
     var form = this;
+    if ($(form).data('busy'))
+      return;
     var files = form.elements['attachment'].files;
     if (!files || !files.length) {
       showNotice(_("No file uploaded"), true);
@@ -298,6 +308,7 @@ jQuery(function($) {
     });
     if (form.elements['replace'] && form.elements['replace'].checked)
       fields['replace'] = 'on';
+    setPanelBusy(true);
     enqueue(files, fields, true);
   });
 
@@ -346,6 +357,8 @@ jQuery(function($) {
     // files; they are uploaded with the other fields by "Add attachment".
     var input = fileFieldAt(event.target);
     if (input) {
+      if (input.disabled)
+        return;
       input.files = files;
       $(input).trigger('change');
       return;
