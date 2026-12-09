@@ -57,7 +57,7 @@ Markdown is only a way of typing: the text is converted to Trac Wiki on the serv
  * The Wiki toolbar is shown while Trac Wiki is selected.
  * The preview (manual and automatic) and saving use the same conversion. When a page is shown again after an error, the text you submitted and its format are restored.
  * Switching the format of an existing description or comment, without editing it, keeps the saved Trac Wiki text and does not create a history entry.
- * A request without a format (for example from a script) is taken as Trac Wiki and is not checked.
+ * A request without a format (for example from a script) is checked as Trac Wiki. A changed description or comment must be convertible before it can be saved.
 
 === Supported formatting
 
@@ -71,8 +71,8 @@ Both formats are converted into each other for the following. The Markdown is [h
  * '''Bullet list''': Markdown {{{- item}}}; Trac Wiki {{{* item}}}
  * '''Numbered list''': Markdown {{{1. item}}}; Trac Wiki {{{1. item}}}
  * '''Inline code''': Markdown {{{`code`}}}; Trac Wiki the same, or the code between three opening and three closing braces
- * '''Code block without a language''': Markdown a fence of three backticks before and after the code; Trac Wiki the code between a line of three opening braces and a line of three closing braces
- * '''Link''': Markdown {{{[label](https://example.com/)}}}; Trac Wiki {{{[https://example.com/ label]}}}
+ * '''Code block without a language''': Markdown a fence of three backticks before and after the code; Trac Wiki the code between a line of three opening braces and a line of three closing braces. Include at least one line inside the block.
+ * '''Link''': Markdown {{{[label](https://example.com/)}}}; Trac Wiki {{{[https://example.com/ label]}}}. Use inline links in Markdown; reference link definitions are unsupported.
  * '''Trac link''': Markdown {{{[label](ticket:12)}}} or {{{[label](comment:3)}}}; Trac Wiki {{{[ticket:12 label]}}} or {{{[comment:3 label]}}}
  * '''Table''': Markdown {{{| a | b |}}} lines with a header row and a delimiter row; Trac Wiki {{{||= a =||= b =||}}} for the header row and {{{|| 1 || 2 ||}}} for the others
  * '''Image''': Markdown {{{![alt](https://example.com/a.png "title")}}}; Trac Wiki {{{[[Image(https://example.com/a.png, nolink, alt=alt, title=title)]]}}}

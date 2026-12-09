@@ -1480,10 +1480,26 @@ class MarkdownInputTestCase(unittest.TestCase):
                          Ticket(self.env, 1)['description'])
 
     def test_create_without_format_is_wiki(self):
-        """Submissions without a format are saved as typed."""
-        text = "= Title =\n----\n[[BR]]"
+        text = "= Title =\n''body''"
         self._create(field_description=text)
         self.assertEqual(text, Ticket(self.env, 1)['description'])
+
+    def test_create_unsupported_text_without_format_is_rejected(self):
+        text = "= Title =\n[[BR]]"
+        req, data = self._create(field_description=text)
+        self.assertEqual(0, self._count())
+        self.assertIn('Unsupported macro', str(req.chrome['warnings'][0]))
+        self.assertEqual({'format': 'wiki', 'text': text},
+                         data['text_inputs']['description'])
+
+    def test_create_unknown_format_is_rejected(self):
+        req, data = self._create(field_description='draft',
+                                 field_description_format='unknown')
+        self.assertEqual(0, self._count())
+        self.assertEqual('Description: Invalid text format',
+                         str(req.chrome['warnings'][0]))
+        self.assertEqual({'format': 'wiki', 'text': 'draft'},
+                         data['text_inputs']['description'])
 
     def test_create_unsupported_markdown_is_rejected(self):
         text = "text\n\n---\n"
@@ -1557,10 +1573,27 @@ class MarkdownInputTestCase(unittest.TestCase):
 
     def test_add_comment_without_format_is_wiki(self):
         self._ticket()
-        self._update(comment="[[BR]] ---- __u__")
-        self.assertEqual("[[BR]] ---- __u__",
+        self._update(comment="''text''")
+        self.assertEqual("''text''",
                          Ticket(self.env, 1).get_change(1)['fields']
                          ['comment']['new'])
+
+    def test_changed_fields_without_format_are_validated(self):
+        original = self._ticket(description="old description")
+        original.save_changes('user1', 'old comment')
+        req, data = self._update(field_description='[[BR]]', comment='[[BR]]')
+        self.assertIsNotNone(data)
+        self.assertEqual(2, len(req.chrome['warnings']))
+        req, data = self._post('/ticket/1', edit_comment='1', cnum_edit='1',
+                               edited_comment='[[BR]]',
+                               view_time=self._view_time())
+        self.assertIsNotNone(data)
+        self.assertIn('Unsupported macro', str(req.chrome['warnings'][0]))
+        ticket = Ticket(self.env, 1)
+        self.assertEqual('old description', ticket['description'])
+        self.assertEqual('old comment', ticket.get_change(1)
+                                        ['fields']['comment']['new'])
+        self.assertIsNone(ticket.get_change(2))
 
     def test_add_comment_with_unsupported_markdown_is_rejected(self):
         self._ticket()
@@ -1658,7 +1691,7 @@ class MarkdownInputTestCase(unittest.TestCase):
         old = "= Title =\n----\n[[BR]]\n"
         self._ticket(description=old)
         self._update(field_description=old.replace('\n', '\r\n'),
-                     field_description_format='wiki', comment='x')
+                     comment='x')
         self.assertEqual(old, Ticket(self.env, 1)['description'])
         self.assertEqual({'comment'},
                          set(Ticket(self.env, 1).get_change(1)['fields']))
@@ -1670,6 +1703,13 @@ class MarkdownInputTestCase(unittest.TestCase):
                                  field_description_format='wiki')
         self.assertEqual(old, Ticket(self.env, 1)['description'])
         self.assertEqual(1, len(req.chrome['warnings']))
+
+    def test_whitespace_that_changes_wiki_formatting_is_validated(self):
+        self._ticket(description='text')
+        req, data = self._update(field_description=' text')
+        self.assertEqual('text', Ticket(self.env, 1)['description'])
+        self.assertIn('Indented text', str(req.chrome['warnings'][0]))
+        self.assertEqual(' text', data['text_inputs']['description']['text'])
 
     def test_switching_the_format_only_keeps_the_saved_text(self):
         old = "= Title =\n'''bold''' and ''it''\n * a\n * b\n"

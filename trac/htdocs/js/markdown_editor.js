@@ -89,6 +89,11 @@
       pending++;
       clearError();
     });
+    $textarea.on("trac:restore-wiki", function() {
+      pending++;
+      clearError();
+      showFormat("wiki");
+    });
 
     // the toolbar is added when the page is ready
     showFormat(hidden.val());

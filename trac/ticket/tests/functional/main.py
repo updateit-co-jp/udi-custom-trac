@@ -395,6 +395,38 @@ class TestTicketMarkdownDescription(MarkdownEditorTestCase):
         self.assertIn("more", self.find(area).get_property('value'))
 
 
+class TestTicketMarkdownRevertDescription(MarkdownEditorTestCase):
+    def runTest(self):
+        """Reverting a Markdown draft restores the saved Wiki and its mode."""
+        env = self._testenv.get_trac_environment()
+        original = "= Title =\n''original''"
+        ticket = Ticket(env)
+        ticket.populate({'summary': 'Revert description', 'reporter': 'admin',
+                         'description': original})
+        tid = ticket.insert()
+        self._tester.ticketcount += 1
+        self._tester.go_to_ticket(tid)
+        self.expand_modify_ticket()
+        field = 'field_description'
+        area = '#field-description'
+        self.choose(field, 'markdown')
+        self.wait_for_format(field, 'markdown')
+        self.type_text(area, '# New title\n\n*changed*')
+        revert = '#ticketchange button[name=revert_description]'
+        self.wait(lambda d: self.find_all(revert))
+        self.find(revert).click()
+        self.wait_for_format(field, 'wiki')
+        self.assertEqual(original, self.find(area).get_property('value'))
+        self.assertTrue(self.toolbar_displayed(area))
+
+        tc.formvalue('propertyform', 'comment', 'Keeping the description')
+        tc.submit('submit')
+        tc.url(r'.*/ticket/%s#comment:1' % tid)
+        ticket = Ticket(env, tid)
+        self.assertEqual(original, ticket['description'])
+        self.assertNotIn('description', ticket.get_change(1)['fields'])
+
+
 class TestTicketNoSummary(FunctionalTestCaseSetup):
     def runTest(self):
         """Creating a ticket without summary should fail"""
@@ -2141,6 +2173,7 @@ def functionalSuite(suite=None):
     suite.addTest(TestTicketMarkdownComment())
     suite.addTest(TestTicketMarkdownEditComment())
     suite.addTest(TestTicketMarkdownDescription())
+    suite.addTest(TestTicketMarkdownRevertDescription())
     suite.addTest(TestTicketNoSummary())
     suite.addTest(TestTicketManipulator())
     suite.addTest(TestTicketAltFormats())

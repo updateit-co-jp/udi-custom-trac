@@ -73,6 +73,8 @@
                 input.val(field_value == "1" ? [field_value] : []);
               } else {
                 input.val(field_value);
+                if (field_name === "description")
+                  input.triggerHandler("trac:restore-wiki");
               }
             } else { // Special case for CC checkbox
               input = $("#propertyform input[name=cc_update]").val([]);

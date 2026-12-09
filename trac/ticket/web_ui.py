@@ -442,8 +442,9 @@ class TicketModule(Component):
 
     @staticmethod
     def _same_text(a, b):
-        return (a or '').replace('\r\n', '\n').strip() == \
-               (b or '').replace('\r\n', '\n').strip()
+        def normalize(text):
+            return (text or '').replace('\r\n', '\n').replace('\r', '\n')
+        return normalize(a) == normalize(b)
 
     def _text_to_wiki(self, text, text_format, baseline=None):
         """Return the Trac Wiki text for the `text` typed in the given
@@ -477,8 +478,8 @@ class TicketModule(Component):
 
         `baselines` maps the argument names to convert (`field_description`,
         `comment`, `edited_comment`) to the saved text of the field, or
-        `None` for a field without saved text. Submissions without a
-        `<name>_format` argument are plain Trac Wiki and left alone.
+        `None` for a field without saved text. A missing `<name>_format`
+        argument selects Trac Wiki.
 
         The converted text replaces the submitted one in `req.args`, so that
         validation, preview and saving only deal with Trac Wiki text. The
@@ -488,13 +489,18 @@ class TicketModule(Component):
         inputs = {}
         valid = True
         for name, baseline in baselines.items():
-            text_format = req.args.get(name + '_format')
-            if name not in req.args or text_format not in self._text_formats:
+            if name not in req.args or name == 'field_description' and \
+                    'revert_description' in req.args:
                 continue
+            text_format = req.args.get(name + '_format', 'wiki')
             key, label = self._text_editors[name]
             text = req.args.get(name) or ''
-            inputs[key] = {'format': text_format, 'text': text}
+            known_format = text_format in self._text_formats
+            inputs[key] = {'format': text_format if known_format else 'wiki',
+                           'text': text}
             try:
+                if not known_format:
+                    raise ConversionError(_("Invalid text format"))
                 req.args[name] = self._text_to_wiki(text, text_format,
                                                     baseline)
             except ConversionError as e:

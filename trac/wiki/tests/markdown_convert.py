@@ -342,6 +342,58 @@ class MarkdownConvertTestCase(unittest.TestCase):
         self.assertEqual(4, html.count('<br />'))
         self.assertEqual(wiki, self.to_wiki(self.to_md(wiki, True), True))
 
+    def test_rendered_consecutive_hard_breaks(self):
+        old = r"a\\\\b"
+        markdown = "a\\\n\\\nb\n"
+        for preserve in (False, True):
+            with self.subTest(preserve=preserve):
+                self.assertEqual(markdown, self.to_md(old, preserve))
+                new = self.to_wiki(markdown, preserve)
+                self.assertEqual(self.render(old, preserve),
+                                 self.render(new, preserve))
+                self.assertIn('a<br /><br />b', self.render(new, preserve))
+
+    def test_rendered_code_preserves_tabs_and_blank_lines(self):
+        old = "  {{{\n  \tcode\n  \n  }}}"
+        markdown = "```\n\tcode\n\n```\n"
+        self.assertEqual(markdown, self.to_md(old))
+        self.assertEqual('<pre class="wiki">\tcode\n\n</pre>',
+                         self.render(self.to_wiki(markdown)))
+        self.assertEqual(self.render(old),
+                         self.render(self.to_wiki(markdown)))
+        self.assertUnsupported(self.to_wiki, "```\n```", 'Empty code blocks')
+
+    def test_rendered_lists_keep_separate_start_numbers(self):
+        old = "1. first\n\n7. seventh"
+        markdown = "1. first\n\n7) seventh\n"
+        self.assertEqual(markdown, self.to_md(old))
+        self.assertEqual(self.render(old),
+                         self.render(self.to_wiki(markdown)))
+        self.assertIn('</ol><ol start="7">', self.render(self.to_wiki(markdown)))
+
+    def test_rendered_link_label_preserves_literal_quotes(self):
+        url = 'https://e.com/'
+        self.assertEqual('[Label](%s)\n' % url,
+                         self.to_md('[%s "Label"]' % url))
+        markdown = '["Label"](%s)' % url
+        wiki = self.to_wiki(markdown)
+        self.assertIn('"Label"</a>', self.render(wiki))
+        self.assertEqual(markdown + '\n', self.to_md(wiki))
+
+    def test_table_inside_quote_counts_its_own_cells(self):
+        markdown = "> | a | b |\n> | --- | --- |\n> | 1 | 2 |\n"
+        wiki = self.to_wiki(markdown)
+        self.assertEqual(markdown, self.to_md(wiki))
+        self.assertIn('<table class="wiki">', self.render(wiki))
+        self.assertUnsupported(self.to_wiki, markdown + '> | 3 |\n',
+                               'same number')
+        self.assertUnsupported(self.to_wiki, markdown + '> | 3 | 4 | 5 |\n',
+                               'same number')
+
+    def test_reference_definition_is_not_silently_discarded(self):
+        self.assertUnsupported(self.to_wiki, '[ref]: https://e.com/',
+                               'Reference link definitions')
+
     def test_roundtrip_stable(self):
         for md in ("# A\n\ntext with [l](ticket:1) and ![i](p.png) "
                    "and `c`\n\n- 1\n  - 2\n\n| h |\n| --- |\n| c |\n\n"

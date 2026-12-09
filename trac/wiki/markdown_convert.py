@@ -36,7 +36,9 @@ tickets are rendered by the regular Trac Wiki formatter.
 import re
 
 from markdown_it import MarkdownIt
+from markdown_it.rules_block.table import table
 
+from trac.util.text import unquote_label
 from trac.util.translation import _
 from trac.wiki.parser import WikiParser
 
@@ -129,12 +131,6 @@ def _norm_inlines(inlines, preserve):
             if flat and flat[-1][0] == 't':
                 flat[-1] = ('t', flat[-1][1] + node[1])
                 return
-        elif kind in ('sb', 'hb'):
-            if flat and flat[-1][0] in ('sb', 'hb'):
-                # a hard break absorbs the neighbouring soft break
-                if kind == 'hb' or flat[-1][0] == 'hb':
-                    flat[-1] = ('hb',)
-                return
         flat.append(node)
 
     for node in inlines:
@@ -160,9 +156,9 @@ def _norm_inlines(inlines, preserve):
                 continue
             node = ('t', text)
         out.append(node)
-    while out and out[-1][0] in ('sb', 'hb'):
+    while out and out[-1][0] == 'sb':
         out.pop()
-    while out and out[0][0] in ('sb', 'hb'):
+    while out and out[0][0] == 'sb':
         out.pop(0)
     # merge text split by removed nodes
     merged = []
@@ -190,13 +186,10 @@ def _norm_blocks(blocks, preserve):
             items = [(_norm_inlines(item[0], preserve),
                       _norm_blocks(item[1], preserve))
                      for item in block[3]]
-            if out and out[-1][0] == 'list' and out[-1][1] == block[1]:
-                out[-1] = ('list', block[1], out[-1][2], out[-1][3] + items)
-            else:
-                out.append(('list', block[1], block[2] if block[1] else 1,
-                            items))
+            out.append(('list', block[1], block[2] if block[1] else 1,
+                        items))
         elif kind == 'code':
-            out.append(('code', block[1].rstrip('\n')))
+            out.append(block)
         elif kind == 'table':
             out.append(('table',
                         [_norm_inlines(c, preserve) for c in block[1]],
@@ -246,10 +239,30 @@ def _first_text(blocks):
 _md_parser = None
 
 
+def _rectangular_table(state, start_line, end_line, silent):
+    first_token = len(state.tokens)
+    if not table(state, start_line, end_line, silent):
+        return False
+    if not silent:
+        # While the rule is running, these offsets exclude the surrounding
+        # quote or list markers. The emitted cells may already be padded
+        # or truncated to the width of the header.
+        widths = []
+        for line in range(start_line + 2, state.line):
+            start = state.bMarks[line] + state.tShift[line]
+            cells = re.split(r'(?<!\\)\|', state.src[start:state.eMarks[line]]
+                             .strip())
+            widths.append(len(cells) - (cells[0] == '') - (cells[-1] == ''))
+        state.tokens[first_token].meta['body_widths'] = widths
+    return True
+
+
 def _get_md_parser():
     global _md_parser
     if _md_parser is None:
         md = MarkdownIt('commonmark').enable('table')
+        md.block.ruler.at('table', _rectangular_table,
+                          {'alt': ['paragraph', 'reference']})
         # Keep destinations as typed; Trac handles URLs by itself.
         md.normalizeLink = lambda url: url
         md.normalizeLinkText = lambda text: text
@@ -263,8 +276,11 @@ class _MarkdownReader(object):
         self.preserve = preserve
 
     def parse(self, text):
-        self.lines = text.split('\n')
-        tokens = _get_md_parser().parse(text)
+        env = {}
+        tokens = _get_md_parser().parse(text, env)
+        if env.get('references'):
+            _unsupported(_("Reference link definitions are not supported. "
+                           "Use an inline link instead."))
         blocks, idx = self._blocks(tokens, 0, None)
         return _norm_blocks(blocks, self.preserve)
 
@@ -292,14 +308,13 @@ class _MarkdownReader(object):
             elif ttype in ('bullet_list_open', 'ordered_list_open'):
                 node, idx = self._list(tokens, idx)
                 blocks.append(node)
-            elif ttype == 'fence':
-                if tok.info.strip():
+            elif ttype in ('fence', 'code_block'):
+                if ttype == 'fence' and tok.info.strip():
                     _unsupported(_("Code blocks with a language are not "
                                    "supported."))
-                blocks.append(('code', tok.content.rstrip('\n')))
-                idx += 1
-            elif ttype == 'code_block':
-                blocks.append(('code', tok.content.rstrip('\n')))
+                if not tok.content:
+                    _unsupported(_("Empty code blocks are not supported."))
+                blocks.append(('code', tok.content))
                 idx += 1
             elif ttype == 'table_open':
                 node, idx = self._table(tokens, idx)
@@ -355,16 +370,8 @@ class _MarkdownReader(object):
         if not rows:
             _unsupported(_("Tables need a header row."))
         # cells beyond the header are dropped by the parser, don't lose them
-        first, last = tokens[start].map
-        for lineno in range(first, last):
-            if lineno == first + 1:
-                continue            # the delimiter row
-            cells = re.split(r'(?<!\\)\|', self.lines[lineno].strip())
-            count = len(cells) - (cells[0] == '') - (cells[-1] == '')
-            if count != len(rows[0]):
-                _unsupported(_("Table rows must all have the same number of "
-                               "cells."))
-        if any(len(r) != len(rows[0]) for r in rows):
+        if any(width != len(rows[0])
+               for width in tokens[start].meta['body_widths']):
             _unsupported(_("Table rows must all have the same number of "
                            "cells."))
         for row in rows:
@@ -481,7 +488,6 @@ class _WikiReader(object):
 
     def parse(self, text):
         lines = text.replace('\r\n', '\n').replace('\r', '\n').split('\n')
-        lines = [line.replace('\t', ' ' * 8) for line in lines]
         return _norm_blocks(self._blocks(lines), self.preserve)
 
     # Blocks
@@ -520,6 +526,7 @@ class _WikiReader(object):
                     quoted = [l[bool(l and l[0] == ' '):] for l in quoted]
                 blocks.append(('quote', self._blocks(quoted)))
                 continue
+            line = line.replace('\t', ' ' * 8)
             if line.startswith('----'):
                 _unsupported(_("Horizontal rules are not supported."))
             if line.startswith('||'):
@@ -564,6 +571,7 @@ class _WikiReader(object):
     def _code(self, lines, idx, start):
         if start.group(2):
             _unsupported(_("Wiki processors are not supported."))
+        prefix = lines[idx].split(WikiParser.STARTBLOCK, 1)[0]
         depth = 1
         buf = []
         idx += 1
@@ -585,7 +593,11 @@ class _WikiReader(object):
             _unsupported(_("Nested code blocks are not supported."))
         if buf and buf[0].strip().startswith('#!'):
             _unsupported(_("Wiki processors are not supported."))
-        return ('code', '\n'.join(buf)), idx + 1
+        if not buf:
+            _unsupported(_("Empty code blocks are not supported."))
+        if prefix and all(not line or line.startswith(prefix) for line in buf):
+            buf = [line[len(prefix):] for line in buf]
+        return ('code', ''.join(line + '\n' for line in buf)), idx + 1
 
     def _table(self, lines, idx):
         rows = []
@@ -648,7 +660,7 @@ class _WikiReader(object):
             return node
 
         while idx < len(lines):
-            line = lines[idx]
+            line = lines[idx].replace('\t', ' ' * 8)
             match = _LIST_RE.match(line)
             if not match:
                 if _ALPHA_LIST_RE.match(line):
@@ -765,7 +777,7 @@ class _WikiReader(object):
             target = ns + ':' + (target or '')
         if target.count(' '):
             _unsupported(_("Link targets with spaces are not supported."))
-        label = label.strip() if label else None
+        label = unquote_label(label.strip()) if label else None
         return ('a', target, label or None)
 
     def _macro(self, match):
@@ -816,10 +828,23 @@ class _MarkdownWriter(object):
         self.preserve = preserve
 
     def write(self, blocks):
-        return '\n\n'.join(self._block(b) for b in blocks) + \
-               ('\n' if blocks else '')
+        return self._blocks(blocks) + ('\n' if blocks else '')
 
-    def _block(self, block):
+    def _blocks(self, blocks):
+        parts = []
+        previous_list = None
+        alternate = False
+        for block in blocks:
+            list_type = block[1] if block[0] == 'list' else None
+            # A blank line alone does not separate lists in Markdown when
+            # both use the same marker.
+            alternate = list_type is not None and \
+                previous_list == list_type and not alternate
+            parts.append(self._block(block, alternate))
+            previous_list = list_type
+        return '\n\n'.join(parts)
+
+    def _block(self, block, alternate):
         kind = block[0]
         if kind == 'p':
             return self._lines(self._inlines(block[1]))
@@ -827,17 +852,16 @@ class _MarkdownWriter(object):
             return '#' * block[1] + ' ' + \
                    self._inlines(block[2]).replace('\n', ' ')
         if kind == 'quote':
-            inner = '\n\n'.join(self._block(b) for b in block[1])
+            inner = self._blocks(block[1])
             return '\n'.join('> ' + l if l else '>'
                              for l in inner.split('\n'))
         if kind == 'list':
-            return self._list(block)
+            return self._list(block, alternate)
         if kind == 'code':
             body = block[1]
             runs = [len(m) for m in _FENCE_RE.findall(body)]
             fence = '`' * max(3, max(runs or [0]) + 1)
-            return '%s\n%s\n%s' % (fence, body, fence) if body else \
-                   '%s\n%s' % (fence, fence)
+            return '%s\n%s%s' % (fence, body, fence)
         if kind == 'table':
             return self._table(block)
         raise AssertionError(kind)
@@ -851,11 +875,15 @@ class _MarkdownWriter(object):
             out.append(line)
         return '\n'.join(out)
 
-    def _list(self, block):
+    def _list(self, block, alternate=False):
         _kind, ordered, start, items = block
         out = []
         for num, (inl, subs) in enumerate(items):
-            marker = '%d. ' % (start + num) if ordered else '- '
+            if ordered:
+                delimiter = ')' if alternate else '.'
+                marker = '%d%s ' % (start + num, delimiter)
+            else:
+                marker = '+ ' if alternate else '- '
             pad = ' ' * len(marker)
             text = self._lines(self._inlines(inl)).split('\n')
             lines = [marker + text[0]] + [pad + l for l in text[1:]]
@@ -948,7 +976,7 @@ class _WikiWriter(object):
         if kind == 'list':
             return self._list(block, 0)
         if kind == 'code':
-            return '{{{\n%s\n}}}' % block[1] if block[1] else '{{{\n}}}'
+            return '{{{\n%s}}}' % block[1]
         if kind == 'table':
             return self._table(block)
         raise AssertionError(kind)
@@ -985,8 +1013,16 @@ class _WikiWriter(object):
 
     def _inlines(self, inlines):
         out = []
-        for node in inlines:
-            out.append(self._inline(node))
+        for index, node in enumerate(inlines):
+            if node[0] == 'hb' and (index + 1 == len(inlines) or
+                                    inlines[index + 1][0] == 'hb' or
+                                    index > 0 and
+                                    inlines[index - 1][0] == 'hb'):
+                # Keep consecutive explicit breaks together, including
+                # with preserve_newlines enabled.
+                out.append('\\\\')
+            else:
+                out.append(self._inline(node))
         return ''.join(out)
 
     def _inline(self, node):
@@ -1002,9 +1038,13 @@ class _WikiWriter(object):
                 return '`' + node[1] + '`'
             return '{{{' + node[1] + '}}}'
         if kind == 'a':
-            if node[2] is None:
-                return '[%s]' % node[1]
-            return '[%s %s]' % (node[1], node[2])
+            _kind, target, label = node
+            if label is None:
+                return '[%s]' % target
+            if unquote_label(label) != label:
+                quote = "'" if label.startswith('"') else '"'
+                label = quote + label + quote
+            return '[%s %s]' % (target, label)
         if kind == 'img':
             _kind, src, alt, title = node
             args = [src, 'nolink']
