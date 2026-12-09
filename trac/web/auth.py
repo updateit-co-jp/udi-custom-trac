@@ -16,6 +16,7 @@
 
 from abc import ABCMeta, abstractmethod
 from base64 import b64decode
+from binascii import Error as Base64Error
 from hashlib import md5, sha256
 import hmac
 import os
@@ -399,12 +400,17 @@ class BasicAuthentication(PasswordFileAuthentication):
             return False
 
     def do_auth(self, environ, start_response):
-        header = environ.get('HTTP_AUTHORIZATION')
-        if header and header.startswith('Basic'):
-            auth = str(b64decode(header[6:]), 'utf-8').split(':', 1)
-            if len(auth) == 2:
-                user, password = auth
-                if self.test(user, password):
+        header = environ.get('HTTP_AUTHORIZATION') or ''
+        scheme, _, credentials = header.partition(' ')
+        if scheme.lower() == 'basic' and credentials:
+            try:
+                decoded = b64decode(credentials.strip().encode('ascii'),
+                                    validate=True).decode('utf-8')
+            except (Base64Error, UnicodeError):
+                pass
+            else:
+                user, separator, password = decoded.partition(':')
+                if separator and self.test(user, password):
                     return user
 
         headers = [('WWW-Authenticate', 'Basic realm="%s"' % self.realm),
