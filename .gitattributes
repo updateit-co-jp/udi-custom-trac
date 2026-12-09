@@ -1,1 +1,3 @@
+contrib/trac-svn-hook eol=lf
+*.cmd text=auto eol=crlf
 tracopt/versioncontrol/svn/tests/svnrepos.dump eol=lf
