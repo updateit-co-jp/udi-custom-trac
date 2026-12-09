@@ -26,6 +26,10 @@ jQuery(function($) {
   var uploading = false;
   var succeeded = 0;
   var failures = [];
+  // State of the files that came from the inline panel in this batch
+  var panelUsed = false;
+  var panelFailed = false;
+  var panelDone = [];
   var dragDepth = 0;
   var noticeTimer;
   var refreshRequest;
@@ -53,19 +57,25 @@ jQuery(function($) {
 
   // `fields` are additional form fields (description, author, replace)
   // sent with every file of this batch.
-  function enqueue(files, fields) {
+  function enqueue(files, fields, fromPanel) {
     clearTimeout(noticeTimer);
+    if (fromPanel)
+      panelUsed = true;
     var tooLarge = [];
     $.each(files, function(i, file) {
       if (cfg.max_size >= 0 && file.size > cfg.max_size) {
         tooLarge.push(file.name);
+        if (fromPanel)
+          panelFailed = true;
         return;
       }
       if (file.size === 0) {
         failures.push(_("Can't upload empty file") + ': ' + file.name);
+        if (fromPanel)
+          panelFailed = true;
         return;
       }
-      queue.push({file: file, fields: fields || {}});
+      queue.push({file: file, fields: fields || {}, fromPanel: !!fromPanel});
     });
     $.each(tooLarge, function(i, name) {
       failures.push(_("File exceeds the maximum attachment size") +
@@ -117,13 +127,19 @@ jQuery(function($) {
       }
       if (xhr.status === 200 && result && result.ok) {
         succeeded++;
+        if (entry.fromPanel)
+          panelDone.push(file);
       } else {
+        if (entry.fromPanel)
+          panelFailed = true;
         failures.push(file.name + ': ' +
                       ((result && result.message) ||
                        _("Upload failed")));
       }
     };
     xhr.onerror = function() {
+      if (entry.fromPanel)
+        panelFailed = true;
       failures.push(file.name + ': ' + _("Network error"));
     };
     xhr.onloadend = function() {
@@ -143,10 +159,16 @@ jQuery(function($) {
     if (succeeded) {
       refreshList();
     }
-    if (!failures.length)
-      closePanel(true);
+    if (panelUsed) {
+      if (panelFailed)
+        keepUnsentFiles();
+      else
+        closePanel(true);
+    }
     succeeded = 0;
     failures = [];
+    panelUsed = panelFailed = false;
+    panelDone = [];
   }
 
   // Replace the attachments (list and download link) with the fresh ones
@@ -226,6 +248,24 @@ jQuery(function($) {
     return $(target).find('form.attachfile-inline');
   }
 
+  // After a partial failure, leave only the files that were not uploaded
+  // selected, so that sending the panel again does not duplicate them.
+  function keepUnsentFiles() {
+    var input = panel().find('input[type=file]').get(0);
+    if (!input || !panelDone.length)
+      return;
+    try {
+      var transfer = new DataTransfer();
+      $.each(input.files, function(i, file) {
+        if ($.inArray(file, panelDone) === -1)
+          transfer.items.add(file);
+      });
+      input.files = transfer.files;
+    } catch (e) {
+      // keep the selection as it is
+    }
+  }
+
   function closePanel(reset) {
     var form = panel();
     if (reset && form.length)
@@ -258,7 +298,7 @@ jQuery(function($) {
     });
     if (form.elements['replace'] && form.elements['replace'].checked)
       fields['replace'] = 'on';
-    enqueue(files, fields);
+    enqueue(files, fields, true);
   });
 
   // The file input of the inline panel, if `node` is it or its label
