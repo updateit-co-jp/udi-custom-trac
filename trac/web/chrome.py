@@ -30,6 +30,7 @@ import os.path
 import pprint
 import re
 from functools import partial
+from urllib.parse import urlsplit
 
 from jinja2 import FileSystemLoader
 try:
@@ -53,7 +54,8 @@ from trac.util.html import (Element, Markup, escape, plaintext, tag,
 from trac.util.text import (exception_to_unicode, is_obfuscated,
                             javascript_quote, jinja2env,
                             obfuscate_email_address, pretty_size, shorten_line,
-                            to_js_string, to_unicode, unicode_quote_plus)
+                            to_js_string, to_unicode, unicode_quote,
+                            unicode_quote_plus)
 from trac.util.datefmt import (
     pretty_timedelta, datetime_now, format_datetime, format_date, format_time,
     from_utimestamp, http_date, utc, get_date_format_jquery_ui, is_24_hours,
@@ -461,6 +463,43 @@ class Chrome(Component):
         will not be made available this way and additional rewrite
         rules will be needed in the web server.""")
 
+    font_sans = Option('fonts', 'sans', '',
+        """Comma-separated font families to try first for interface text.
+        Leave empty to use the default sans-serif stack after any CJK fonts.""")
+
+    font_cjk = Option('fonts', 'cjk', '',
+        """Comma-separated fallback families for CJK text. These are tried
+        after the configured sans-serif or monospace families and before
+        Trac's default stacks.""")
+
+    font_mono = Option('fonts', 'mono', '',
+        """Comma-separated font families to try first for code and other
+        monospace text. Leave empty to use the default monospace stack after
+        any CJK fonts.""")
+
+    font_sans_src = Option('fonts', 'sans_src', '',
+        """Optional font file for the first `sans` family, for example
+        `site/fonts/interface.woff2` for a file in `htdocs/fonts/` in the Trac
+        environment. Use a font licensed for web distribution. Supported
+        extensions are woff2, woff, ttf and otf. One file supplies one weight
+        and the browser can synthesize bold.""")
+
+    font_cjk_src = Option('fonts', 'cjk_src', '',
+        """Optional font file for the first `cjk` family, using the same
+        path and formats as `sans_src`. One file supplies one weight and
+        the browser can synthesize bold. Use a WOFF2 subset when possible
+        to reduce the download size of CJK fonts.""")
+
+    font_mono_src = Option('fonts', 'mono_src', '',
+        """Optional font file for the first `mono` family, using the same
+        path and formats as `sans_src`. One file supplies one weight and
+        the browser can synthesize bold.""")
+
+    font_stylesheet = Option('fonts', 'stylesheet', '',
+        """Optional external stylesheet URL starting with `https://`,
+        `http://` or `//`. Set the corresponding font family options to
+        select fonts defined by the stylesheet.""")
+
     jquery_location = Option('trac', 'jquery_location', '',
         """Location of the jQuery !JavaScript library (version %(version)s).
 
@@ -794,6 +833,7 @@ class Chrome(Component):
         add_link(req, 'search', req.href.search())
         add_link(req, 'help', req.href.wiki('TracGuide'))
         add_stylesheet(req, 'common/css/trac.css')
+        self._prepare_fonts(req)
         add_script(req, self.jquery_location or 'common/js/jquery.js')
         # Only activate noConflict mode if requested to by the handler
         if handler is not None and \
@@ -826,6 +866,82 @@ class Chrome(Component):
         req.add_redirect_listener(_save_messages)
 
         return chrome
+
+    def _prepare_fonts(self, req):
+        formats = {'.woff2': 'woff2', '.woff': 'woff',
+                   '.ttf': 'truetype', '.otf': 'opentype'}
+        generic_families = {'sans-serif', 'serif', 'monospace', 'cursive',
+                            'fantasy', 'system-ui', 'ui-serif',
+                            'ui-sans-serif', 'ui-monospace', 'ui-rounded',
+                            'emoji', 'math', 'fangsong'}
+        family_chars = (r"A-Za-z0-9 _'\-々〆〇ぁ-ゖ゙-ゟ゠-ヿ㐀-䶿一-鿿豈-﫿"
+                        r"０-９Ａ-Ｚａ-ｚｦ-ﾟ")
+        family_pattern = re.compile('[%s]+' % family_chars)
+        src_segment = '[%s.,]+' % family_chars
+        src_pattern = re.compile(r'site/(?:%s/)*%s' %
+                                 (src_segment, src_segment))
+        families = {}
+        rules = []
+        for kind in ('sans', 'cjk', 'mono'):
+            value = getattr(self, 'font_' + kind).strip()
+            if value:
+                names = [name.strip() for name in value.split(',')]
+                if all(family_pattern.fullmatch(name)
+                       and name.strip("' ") for name in names):
+                    families[kind] = []
+                    for name in names:
+                        if name.lower() not in generic_families:
+                            if name.startswith("'") and name.endswith("'"):
+                                name = name[1:-1].strip()
+                            name = '"%s"' % name
+                        families[kind].append(name)
+                else:
+                    self.log.warning('Ignoring invalid [fonts] %s', kind)
+
+            src = getattr(self, 'font_' + kind + '_src').strip()
+            if src:
+                font_format = formats.get(os.path.splitext(src)[1].lower())
+                first_family = families.get(kind, [''])[0]
+                if (first_family.startswith('"') and font_format
+                        and src_pattern.fullmatch(src)
+                        and not {'.', '..'}.intersection(src.split('/'))):
+                    # Also quote characters from the request's base path.
+                    url = unicode_quote(chrome_resource_path(req, src),
+                                        safe="/%")
+                    rules.append('@font-face { font-family: %s; '
+                                 'src: url("%s") format("%s"); '
+                                 'font-display: swap; }' %
+                                 (first_family, url, font_format))
+                else:
+                    self.log.warning('Ignoring invalid [fonts] %s_src', kind)
+
+        declarations = []
+        for kind in ('sans', 'mono'):
+            stack = families.get(kind, []) + families.get('cjk', [])
+            if stack:
+                declarations.append('--trac-font-%s: %s, '
+                                    'var(--trac-font-%s-default);' %
+                                    (kind, ', '.join(stack), kind))
+                if kind == 'mono':
+                    declarations.append('--trac-font-mono-configured: '
+                                        'var(--trac-font-mono);')
+        if declarations:
+            rules.append(':root { %s }' % ' '.join(declarations))
+            req.chrome['font_css'] = Markup('\n'.join(rules))
+
+        stylesheet = self.font_stylesheet.strip()
+        if stylesheet:
+            try:
+                valid = (stylesheet.startswith(('http://', 'https://', '//'))
+                         and not re.search(r'[\s\x00-\x1f\x7f<>\\]',
+                                           stylesheet)
+                         and urlsplit(stylesheet).hostname)
+            except ValueError:
+                valid = False
+            if valid:
+                add_stylesheet(req, stylesheet)
+            else:
+                self.log.warning('Ignoring invalid [fonts] stylesheet')
 
     def get_icon_data(self, req):
         icon = {}

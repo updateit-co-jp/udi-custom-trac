@@ -96,7 +96,7 @@ table.listing .num { text-align: right; width: 1% }
 .plugin .listing td.trac-module { background: #fcfcfc; }
 .plugin .listing td { background: #fff; }
 .trac-heading { margin: 0; }
-.trac-name { font-family: monospace; }
+.trac-name { font-family: var(--trac-font-mono-configured, monospace); }
 .trac-toggler { color: #000; font-weight: normal; }
 .trac-toggler :link, .trac-toggler :visited,
 .trac-toggler :link:hover, .trac-toggler :visited:hover { border: none; padding: 0; }
