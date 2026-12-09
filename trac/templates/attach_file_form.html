@@ -25,4 +25,41 @@
                    _("Attach file"))}"/>
   </div>
 </form>
+#   if alist.inline_upload:
+<form id="attachfile-inline" class="attachfile-inline" method="post"
+      enctype="multipart/form-data" action="${alist.attach_href}" hidden>
+  <div class="field">
+    <label>${_("File")}{% if alist.max_size is greaterthanorequal 0 %}
+      ${_("(size limit %(value)s)", value=pretty_size(alist.max_size))}{%
+      endif %}:<br />
+      <input type="file" name="attachment" multiple="multiple" />
+    </label>
+  </div>
+  #     if authname == 'anonymous':
+  <div class="field">
+    <label>${_("Your email or username:")}<br />
+      <input type="text" name="author" class="trac-fullwidth"
+             value="${alist.author}" />
+    </label>
+  </div>
+  #     endif
+  <div class="field">
+    <label>${_("Description of the file (optional):")}<br />
+      <input type="text" name="description" class="trac-fullwidth" />
+    </label>
+  </div>
+  #     if authname and authname != 'anonymous':
+  <div class="options">
+    <label>
+      <input type="checkbox" name="replace" />
+      ${_("Replace existing attachment of the same name")}
+    </label>
+  </div>
+  #     endif
+  <div class="buttons">
+    <input type="submit" value="${_('Add attachment')}" />
+    <input type="button" class="attachfile-cancel" value="${_('Cancel')}" />
+  </div>
+</form>
+#   endif
 # endif

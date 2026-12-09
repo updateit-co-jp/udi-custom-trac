@@ -16,6 +16,7 @@ import json
 import os
 import tempfile
 import unittest
+import unittest.mock
 import zipfile
 from datetime import datetime
 from xml.dom import minidom
@@ -713,6 +714,67 @@ class AttachmentXhrUploadTestCase(unittest.TestCase):
             status, body = self._process(req)
         self.assertTrue(status.startswith('403'))
         self.assertFalse(body['ok'])
+
+    def test_xhr_upload_with_description_and_replace(self):
+        for index in range(2):
+            with tempfile.NamedTemporaryFile('w+b',
+                                             dir=self.env.path) as file_:
+                file_.write(b'data%d' % index)
+                file_.flush()
+                upload = Mock(filename='inline.txt', file=file_)
+                args = {'action': 'new', 'attachment': upload,
+                        'description': 'inline description' if not index
+                                       else '',
+                        'author': 'joe'}
+                if index:
+                    args['replace'] = 'on'
+                status, body = self._process(self._make_request(args))
+            self.assertTrue(status.startswith('200'), status)
+            self.assertTrue(body['ok'])
+        attachments = list(Attachment.select(self.env, 'parent_realm',
+                                             'parent_id'))
+        self.assertEqual(1, len(attachments))
+        self.assertEqual('inline.txt', attachments[0].filename)
+        self.assertEqual('inline description', attachments[0].description)
+        self.assertEqual('joe', attachments[0].author)
+
+    def test_new_form_page_loads_drop_script(self):
+        req = MockRequest(self.env, path_info='/attachment/parent_realm/'
+                                              'parent_id/',
+                          method='GET', args={'action': 'new'})
+        module = AttachmentModule(self.env)
+        self.assertTrue(module.match_request(req))
+        template, data = module.process_request(req)
+        self.assertEqual('attachment.html', template)
+        self.assertEqual('new', data['mode'])
+        urls = [script['attrs']['src']
+                for script in req.chrome['scripts']]
+        self.assertTrue(any(url.endswith('/js/attachment_form_dnd.js')
+                            for url in urls), urls)
+
+    def test_form_redisplayed_after_validation_error_loads_drop_script(self):
+        class Rejecter(object):
+            def validate_attachment(self, req, attachment):
+                yield None, 'rejected'
+
+        module = AttachmentModule(self.env)
+        with tempfile.NamedTemporaryFile('w+b', dir=self.env.path) as file_:
+            file_.write(b'data')
+            file_.flush()
+            upload = Mock(filename=file_.name, file=file_)
+            req = MockRequest(self.env, path_info='/attachment/parent_realm/'
+                                                  'parent_id/',
+                              method='POST',
+                              args={'action': 'new', 'attachment': upload})
+            self.assertTrue(module.match_request(req))
+            with unittest.mock.patch.object(AttachmentModule, 'manipulators',
+                                            [Rejecter()]):
+                template, data = module.process_request(req)
+        self.assertEqual('new', data['mode'])
+        urls = [script['attrs']['src']
+                for script in req.chrome['scripts']]
+        self.assertTrue(any(url.endswith('/js/attachment_form_dnd.js')
+                            for url in urls), urls)
 
     def test_other_uploads_still_redirect(self):
         module = AttachmentModule(self.env)

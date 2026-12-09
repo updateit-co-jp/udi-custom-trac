@@ -316,6 +316,14 @@ msgstr "この差分にリンクする"
 msgid "Drop files here to attach them"
 msgstr "ここにファイルをドロップして添付"
 
+#: trac/htdocs/js/attachment_form_dnd.js
+msgid "Drop a file here to select it"
+msgstr "ここにファイルをドロップして選択"
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "No file uploaded"
+msgstr "アップロードしたファイルはありません"
+
 #: trac/htdocs/js/attachment_dnd.js
 msgid "Can't upload empty file"
 msgstr "空のファイルはアップロードできません"

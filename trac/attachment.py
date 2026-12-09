@@ -44,7 +44,8 @@ from trac.util.text import exception_to_unicode, path_to_unicode, \
 from trac.util.translation import _, tag_
 from trac.web import HTTPBadRequest, IRequestHandler, RequestDone
 from trac.web.chrome import (INavigationContributor, add_ctxtnav, add_link,
-                             add_stylesheet, web_context, add_warning)
+                             add_script, add_stylesheet, web_context,
+                             add_warning)
 from trac.web.href import Href
 from trac.wiki.api import IWikiSyntaxProvider
 from trac.wiki.formatter import format_to
@@ -504,6 +505,9 @@ class AttachmentModule(Component):
 
     def _render_form(self, req, attachment):
         req.perm(attachment.resource).require('ATTACHMENT_CREATE')
+        # Also used to redisplay the form after a validation error
+        add_stylesheet(req, 'common/css/ticket.css')
+        add_script(req, 'common/js/attachment_form_dnd.js')
         return {'mode': 'new', 'author': get_reporter_id(req),
                 'attachment': attachment, 'max_size': self.max_size}
 

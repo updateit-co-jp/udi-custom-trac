@@ -41,6 +41,9 @@
           return true;
         });
         $("#attachfile").on("submit", function() {
+          // The inline upload panel (attachment_dnd.js) keeps the page
+          if (window.attachment_dnd)
+            return;
           var comment = $("#comment").val();
           var editor = $("#trac-comment-editor textarea")[0];
           var previewedEdit = ${to_json(edited_comment is defined and

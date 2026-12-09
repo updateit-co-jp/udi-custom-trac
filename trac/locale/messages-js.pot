@@ -311,6 +311,14 @@ msgstr ""
 msgid "Drop files here to attach them"
 msgstr ""
 
+#: trac/htdocs/js/attachment_form_dnd.js
+msgid "Drop a file here to select it"
+msgstr ""
+
+#: trac/htdocs/js/attachment_dnd.js
+msgid "No file uploaded"
+msgstr ""
+
 #: trac/htdocs/js/attachment_dnd.js
 msgid "Can't upload empty file"
 msgstr ""
