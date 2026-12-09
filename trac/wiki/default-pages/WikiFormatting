@@ -1,5 +1,7 @@
 = WikiFormatting
 
+[wiki:WikiFormatting/ja 日本語] · [wiki:MarkdownFormatting Markdown formatting for tickets]
+
 [[TracGuideToc]]
 
 Wiki markup is a core feature in Trac, tightly integrating all the other parts of Trac into a flexible and unified whole.

@@ -88,6 +88,6 @@ Error: The page 'PageTwo' already exists.
 ===== test_wiki_replace_from_invalid_path =====
 Error: '%(path)s' is not a file
 ===== test_wiki_upgrade =====
-Upgrade done: 58 pages upgraded.
+Upgrade done: 61 pages upgraded.
 ===== test_wiki_upgrade_up_to_date =====
 Upgrade done: 0 pages upgraded.

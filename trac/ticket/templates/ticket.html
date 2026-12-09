@@ -345,13 +345,6 @@
                               rows="10" cols="68">${
                       description_input.text if description_input
                       else ticket.description}</textarea>
-                    <label for="field-description" class="trac-textarea-hint">
-                      # trans wikiformatting = jmacros.wikiformatting_link()
-
-                      You may use ${wikiformatting} here.
-
-                      # endtrans
-                    </label>
                   </td>
                 </tr>
                 # endif
@@ -558,13 +551,6 @@
                                          'trac-autofocus' if replyto)}"
                         rows="10" cols="78">${
                 comment_input.text if comment_input else comment}</textarea>
-              <label for="comment" class="trac-textarea-hint">
-                # trans wikiformatting = jmacros.wikiformatting_link()
-
-                You may use ${wikiformatting} here.
-
-                # endtrans
-              </label>
             </fieldset>
           </div>
         </div>

@@ -339,7 +339,6 @@ form .field fieldset { margin-left: 1px; margin-right: 1px }
 #properties table.trac-properties > tbody > tr > td.col2 > label { float: left; margin-right: 0.5em; }
 #properties table.trac-properties > tbody > tr > td > select { max-width: 100% }
 #properties table.trac-properties > tbody > tr > td > span.hint { display: block; line-height: 100%; text-align: right }
-#properties table.trac-properties > tbody > tr > td > label.trac-textarea-hint { line-height: 100%; margin-bottom: 1em }
 
 #action { line-height: 2em }
 
@@ -396,6 +395,7 @@ fieldset.radio label { padding-right: 1em }
 /* Text format (Trac Wiki / Markdown) switch of the editors */
 .trac-format-switch { margin: 0 0 .3em; font-size: 90% }
 .trac-format-switch .trac-format-label { margin-right: .4em }
+.trac-format-switch .trac-format-help { margin-inline-start: .6em }
 .trac-format-switch .trac-format-button {
   padding: 0 .7em; margin-right: .2em;
   border: 1px solid #d7d7d7; border-radius: .3em; background: #f7f7f7;
