@@ -16,6 +16,7 @@ import json
 import os
 import tempfile
 import unittest
+import unittest.mock
 import zipfile
 from datetime import datetime
 from xml.dom import minidom
@@ -745,6 +746,30 @@ class AttachmentXhrUploadTestCase(unittest.TestCase):
         self.assertTrue(module.match_request(req))
         template, data = module.process_request(req)
         self.assertEqual('attachment.html', template)
+        self.assertEqual('new', data['mode'])
+        urls = [script['attrs']['src']
+                for script in req.chrome['scripts']]
+        self.assertTrue(any(url.endswith('/js/attachment_form_dnd.js')
+                            for url in urls), urls)
+
+    def test_form_redisplayed_after_validation_error_loads_drop_script(self):
+        class Rejecter(object):
+            def validate_attachment(self, req, attachment):
+                yield None, 'rejected'
+
+        module = AttachmentModule(self.env)
+        with tempfile.NamedTemporaryFile('w+b', dir=self.env.path) as file_:
+            file_.write(b'data')
+            file_.flush()
+            upload = Mock(filename=file_.name, file=file_)
+            req = MockRequest(self.env, path_info='/attachment/parent_realm/'
+                                                  'parent_id/',
+                              method='POST',
+                              args={'action': 'new', 'attachment': upload})
+            self.assertTrue(module.match_request(req))
+            with unittest.mock.patch.object(AttachmentModule, 'manipulators',
+                                            [Rejecter()]):
+                template, data = module.process_request(req)
         self.assertEqual('new', data['mode'])
         urls = [script['attrs']['src']
                 for script in req.chrome['scripts']]

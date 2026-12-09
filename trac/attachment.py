@@ -228,8 +228,6 @@ class AttachmentModule(Component):
             data = self._render_confirm_delete(req, attachment)
         elif action == 'new':
             data = self._render_form(req, attachment)
-            add_stylesheet(req, 'common/css/ticket.css')
-            add_script(req, 'common/js/attachment_form_dnd.js')
         else:
             data = self._render_view(req, attachment)
 
@@ -507,6 +505,9 @@ class AttachmentModule(Component):
 
     def _render_form(self, req, attachment):
         req.perm(attachment.resource).require('ATTACHMENT_CREATE')
+        # Also used to redisplay the form after a validation error
+        add_stylesheet(req, 'common/css/ticket.css')
+        add_script(req, 'common/js/attachment_form_dnd.js')
         return {'mode': 'new', 'author': get_reporter_id(req),
                 'attachment': attachment, 'max_size': self.max_size}
 
