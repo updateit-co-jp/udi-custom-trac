@@ -2398,6 +2398,19 @@ msgstr "添付ファイルを追加"
 msgid "Are you sure you want to delete this attachment?"
 msgstr "この添付ファイルを削除しますか?"
 
+#: trac/templates/list_of_attachments.html
+#, python-format
+msgid "Actions for %(filename)s"
+msgstr "%(filename)s の操作"
+
+#: trac/templates/list_of_attachments.html
+msgid "Insert image into comment"
+msgstr "コメントに画像として挿入"
+
+#: trac/templates/list_of_attachments.html
+msgid "Insert link into comment"
+msgstr "コメントにリンクとして挿入"
+
 #: trac/templates/attachment.html:129 trac/templates/attachment.html:186
 msgid "Delete attachment"
 msgstr "添付ファイルの削除"
