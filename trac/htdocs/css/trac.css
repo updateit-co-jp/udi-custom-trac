@@ -450,25 +450,19 @@ form.mod #changeinfo .options { padding: 0 0 0.5em 1em }
 /* Footer */
 #footer {
  clear: both;
- color: #bbb;
+ display: flex;
+ flex-wrap: wrap;
+ justify-content: space-between;
+ gap: .25em 1em;
+ color: #666;
  font-size: .9em;
- height: 31px;
  padding: .25em 0;
 }
-#footer :link, #footer :visited { color: #bbb; }
+#footer :link, #footer :visited { color: inherit }
 #footer hr { display: none }
-#footer #tracpowered { border: 0; float: left }
-#footer #tracpowered:hover { background: transparent }
 #footer p { margin: 0 }
-#footer p.left {
- float: left;
- margin-left: 1em;
- padding: 0 1em;
- border-left: 1px solid #d7d7d7;
- border-right: 1px solid #d7d7d7;
-}
 #footer p.right {
- float: right;
+ margin-left: auto;
  text-align: right;
 }
 

@@ -48,7 +48,7 @@ from trac.util.concurrency import threading
 from trac.util.datefmt import pytz
 from trac.util.text import exception_to_unicode, path_to_unicode, printerr, \
                            printferr, printfout, printout
-from trac.util.translation import _, N_
+from trac.util.translation import _
 from trac.web.chrome import Chrome
 from trac.web.href import Href
 
@@ -195,9 +195,8 @@ class Environment(Component, ComponentManager):
         """)
 
     project_footer = Option('project', 'footer',
-                            N_('Visit the Trac open source project at<br />'
-                               '<a href="https://trac.edgewall.org/">'
-                               'https://trac.edgewall.org/</a>'),
+                            '<a href="https://github.com/updateit-co-jp/'
+                            'udi-custom-trac">GitHub Repository</a>',
         """Page footer text (right-aligned).""")
 
     project_icon = Option('project', 'icon', 'common/trac.ico',
