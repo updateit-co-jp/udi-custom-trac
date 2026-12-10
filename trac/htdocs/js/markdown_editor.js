@@ -95,6 +95,9 @@
             return;
           xhr = null;
           setBusy(false);
+          // Other controls can still change a read-only textarea.
+          if (textarea.value !== sent)
+            return;
           if (reply.ok) {
             clearError();
             textarea.value = reply.text;
@@ -111,7 +114,8 @@
             return;
           xhr = null;
           setBusy(false);
-          showError([_("The text could not be converted.")]);
+          if (textarea.value === sent)
+            showError([_("The text could not be converted.")]);
         }
       });
       return false;

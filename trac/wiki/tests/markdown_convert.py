@@ -294,11 +294,24 @@ class MarkdownConvertTestCase(unittest.TestCase):
                      "||=a=||=b=||\n|| a || b \\\n|| c ||",
                      "[[Image(a.png, nolink)]] [[Foo]]",
                      "[wiki:\"A B\"]",
+                     "text[[BR]]", "[[BR]]", " * text[[BR]]",
                      " 1. a\n   a. b\n"):
             with self.subTest(wiki=wiki):
                 md = self.to_md(wiki)
                 self.assertIn('```trac-wiki\n', md)
                 self.assertEqual(wiki.rstrip() + '\n', self.to_wiki(md))
+
+    def test_wiki_list_with_embedded_blocks(self):
+        for embedded in (" {{{#!div\n content\n }}}",
+                         "{{{\ncode\n}}}",
+                         " > quotation\n> continued"):
+            with self.subTest(embedded=embedded):
+                wiki = " * first\n%s\n * second" % embedded
+                md = self.to_md(wiki)
+                self.assertEqual("```trac-wiki\n%s\n```\n" % wiki, md)
+                result = self.to_wiki(md)
+                self.assertEqual(wiki + '\n', result)
+                self.assertEqual(self.render(wiki), self.render(result))
 
     def test_wiki_raw_mixed_with_markdown_syntax(self):
         wiki = ("= Title =\n\n"
@@ -346,6 +359,15 @@ class MarkdownConvertTestCase(unittest.TestCase):
         self.assertEqual("a\n\n---\n\nb\n", self.to_md("a\n\n----\n\nb"))
         self.assertEqual("---\n", self.to_md("------"))
         self.assertIn('<hr', self.render(self.to_wiki("a\n\n---\n\nb")))
+
+        # The Wiki formatter consumes the rest of a line starting with
+        # four hyphens, so Markdown literal text cannot use that spelling.
+        wiki = "---- trailing text"
+        md = self.to_md(wiki)
+        self.assertEqual("```trac-wiki\n%s\n```\n" % wiki, md)
+        self.assertEqual(wiki + '\n', self.to_wiki(md))
+        self.assertUnsupported(self.to_wiki, r"\---- trailing text",
+                               "changing")
 
     def test_line_break_macro(self):
         self.assertEqual("a\\\nb\n", self.to_md("a[[BR]]b"))

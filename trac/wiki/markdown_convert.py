@@ -583,9 +583,12 @@ class _WikiReader(object):
                 blocks.append(('quote', self._blocks(quoted, depth + 1)))
                 continue
             line = line.replace('\t', ' ' * 8)
-            if _HR_RE.match(line):
+            if line.startswith('----'):
                 flush()
-                blocks.append(('hr',))
+                if _HR_RE.match(line):
+                    blocks.append(('hr',))
+                else:
+                    raw(idx, idx + 1)
                 idx += 1
                 continue
             if line.startswith('||'):
@@ -617,11 +620,14 @@ class _WikiReader(object):
                 flush()
                 end = self._list_end(lines, idx)
                 try:
-                    node, _end = self._list(lines, idx)
+                    node, parsed_end = self._list(lines, idx)
                 except _Unsupported:
                     raw(idx, end)
                 else:
-                    blocks.extend(node)
+                    if parsed_end == end:
+                        blocks.extend(node)
+                    else:
+                        raw(idx, end)
                 idx = end
                 continue
             heading = _HEADING_RE.match(line)
@@ -662,12 +668,26 @@ class _WikiReader(object):
 
     def _list_end(self, lines, idx):
         """Return the index after the list starting at `idx`."""
+        indent = len(_LIST_RE.match(lines[idx].replace('\t', ' ' * 8))
+                     .group(1))
         while idx < len(lines):
-            line = lines[idx].replace('\t', ' ' * 8)
-            if not _LIST_RE.match(line) and not (
-                    line.startswith(' ') and line.strip() and
-                    not line.strip().startswith('>') and
-                    not WikiParser._startblock_re.match(line)):
+            source = lines[idx]
+            line = source.replace('\t', ' ' * 8)
+            match = _LIST_RE.match(line)
+            if match:
+                indent = min(indent, len(match.group(1)))
+            elif '}}}' not in source and WikiParser._startblock_re.match(
+                    source):
+                # The formatter leaves the list item open across a code block.
+                idx = self._code_end(lines, idx)
+                continue
+            elif source.strip().startswith('>'):
+                if source.find('>') < indent:
+                    break
+                while idx < len(lines) and lines[idx].strip().startswith('>'):
+                    idx += 1
+                continue
+            elif not (line.startswith(' ') and line.strip()):
                 break
             idx += 1
         return idx
@@ -837,6 +857,9 @@ class _WikiReader(object):
             result.extend(nodes)
             if pos + 1 < len(lines) and not (nodes and nodes[-1][0] == 'hb'):
                 result.append(('sb',))
+        if result and result[-1][0] == 'hb':
+            # Markdown has no hard break at the end of a paragraph.
+            raise _Unsupported
         return result
 
     def _inline_line(self, text):

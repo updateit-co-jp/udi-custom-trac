@@ -265,36 +265,40 @@ class TestTicketMarkdownComment(MarkdownEditorTestCase):
         self.find(area).send_keys("x")
         self.assertEqual('', self.error_text(field))
 
-        # Deliver the response after the user changes the draft or cancels.
+        # Deliver a delayed response after cancel or a programmatic edit.
         self.type_text(area, "**stale**")
         for cancel in (True, False):
-            requests = self.driver.execute_script("""
+            requests, aborted, busy = self.driver.execute_script("""
                 var textarea = document.querySelector(arguments[0]);
                 var buttons = document.querySelector(arguments[1]);
-                var ajax = jQuery.ajax, requests = 0, reply;
+                var ajax = jQuery.ajax, requests = 0, aborted = false, reply;
                 jQuery.ajax = function(options) {
                   if (options.data && options.data.convert_field) {
                     requests++;
                     reply = options.success;
+                    return {abort: function() { aborted = true; }};
                   } else {
                     return ajax.apply(this, arguments);
                   }
                 };
                 try {
                   buttons.querySelector('[data-format=markdown]').click();
+                  var busy = textarea.readOnly;
                   if (arguments[2]) {
-                    buttons.querySelector('[data-format=wiki]').click();
+                    buttons.querySelector('.trac-format-cancel').click();
                   } else {
                     textarea.value += ' typed meanwhile';
-                    jQuery(textarea).trigger('input');
                   }
                   reply({ok: true, format: "markdown", text: "old response"});
-                  return requests;
+                  return [requests, aborted, busy];
                 } finally {
                   jQuery.ajax = ajax;
                 }
             """, area, self.switch(field), cancel)
             self.assertEqual(1, requests)
+            self.assertEqual(cancel, aborted)
+            self.assertTrue(busy)
+            self.assertFalse(self.find(area).get_property('readOnly'))
             self.assertEqual('wiki', self.format_of(field))
             expected = "**stale**" if cancel else "**stale** typed meanwhile"
             self.assertEqual(expected, self.find(area).get_property('value'))
