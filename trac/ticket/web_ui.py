@@ -703,12 +703,11 @@ class TicketModule(Component):
 
         if req.is_xhr and 'preview_comment' in req.args:
             req.perm(self.realm, id, version).require('TICKET_VIEW')
-            baseline = None
             if 'edited_comment_format' in req.args:
                 change = model.Ticket(self.env, id).get_change(
                     req.args.getint('cnum_edit'))
                 baseline = self._comment_text(change) if change else None
-            self._convert_text_inputs(req, {'edited_comment': baseline})
+                self._convert_text_inputs(req, {'edited_comment': baseline})
             context = web_context(req, self.realm, id, version)
             escape_newlines = self.must_preserve_newlines
             rendered = format_to_html(self.env, context,
@@ -721,7 +720,7 @@ class TicketModule(Component):
                     if len(warnings) == 1 else
                     tag.ul(tag.li(w) for w in warnings),
                     class_='warning system-message') + rendered
-            rendered += chrome_info_script(req)
+            rendered = str(rendered) + str(chrome_info_script(req))
             req.send(rendered.encode('utf-8'))
 
         req.perm(self.realm, id, version).require('TICKET_VIEW')
