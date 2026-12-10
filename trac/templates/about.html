@@ -24,7 +24,7 @@
     # block content
     <div id="content" class="about">
 
-      # set fork_url = 'https://github.com/updateit-co-jp/udi-custom-trac'
+      # set fork_url = 'https://updateit-co-jp.github.io/udi-custom-trac/'
       <a id="trac-logo" class="logo" href="${fork_url}">
         <img src="${chrome.htdocs_location}UDI-trac_logo.svg" alt="UDI-trac" />
       </a>
@@ -32,34 +32,59 @@
       <p>
         # trans
 
-        udi-custom-trac is a fork of Trac maintained by update it, Inc.
-        Trac is a web-based project management tool that combines issue
-        tracking, a Wiki, and version control integration.
+        Trac is a web-based software project management and bug/issue
+        tracking system emphasizing ease of use and low ceremony.
+        It provides an integrated Wiki, an interface to version control
+        systems, and a number of convenient ways to stay on top of events
+        and changes within a project.
+
+        # endtrans
+      </p>
+      <p>
+        # set site
+        <a href="${fork_url}">${fork_url}</a>
+        # endset
+        # trans site
+
+        This is the UDI version of Trac, a fork maintained by update it, Inc.
+        Official site: ${site}
 
         # endtrans
       </p>
       <p>
         # set online
-        <a href="${fork_url}/blob/main/COPYING">${_("online")}</a>
+        <a href="https://github.com/updateit-co-jp/udi-custom-trac/blob/main/COPYING">${_("online")}</a>
         # endset
         # trans online
 
-        udi-custom-trac is distributed under the modified BSD License.
-        The full license is available ${online} and in the
-        <code>COPYING</code> file included in the distribution.
+        Trac is distributed under the modified BSD License.<br />  The
+        complete text of the license can be found ${online} as well as
+        in the <code>COPYING</code> file included in the distribution.
 
         # endtrans
       </p>
-      <ul>
-        <li>${_("UDI version:")} <a href="${fork_url}">${fork_url}</a></li>
-        <li>${_("Upstream Trac:")}
-          <a href="https://trac.edgewall.org/">https://trac.edgewall.org/</a>
-        </li>
-      </ul>
+      <p>
+        # set teo
+        <a href="https://trac.edgewall.org/">https://trac.edgewall.org/</a>
+        # endset
+        # trans teo
+
+        Please visit the Trac open source project: ${teo}
+
+        # endtrans
+      </p>
       <p class="copyright">
-        Copyright (C) 2003-2026 Edgewall Software<br />
-        Copyright (c) 2006-2026 update it, Inc.<br />
-        ${_("All rights reserved.")}
+        # set edgewall
+        <a href="https://www.edgewall.org/">Edgewall Software</a>
+        # endset
+        # trans year = '2003-2026', edgewall
+
+        Copyright &copy; ${year} ${edgewall}
+
+        # endtrans
+        <br />
+        # set udi_year = '2006-2026'
+        Copyright &copy; ${udi_year} update it, Inc.
       </p>
 
       # include 'environment_info.html'

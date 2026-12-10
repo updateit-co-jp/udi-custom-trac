@@ -2296,40 +2296,51 @@ msgstr "%(note)s 検索について詳しくは %(page)s を参照してくだ�
 
 #: trac/templates/about.html:33
 msgid ""
-"udi-custom-trac is a fork of Trac maintained by update it, Inc. Trac is a "
-"web-based project management tool that combines issue tracking, a Wiki, "
-"and version control integration."
+"Trac is a web-based software project management and bug/issue tracking "
+"system emphasizing ease of use and low ceremony. It provides an "
+"integrated Wiki, an interface to version control systems, and a number of"
+" convenient ways to stay on top of events and changes within a project."
 msgstr ""
-"udi-custom-trac は update it, Inc. が保守する Trac のフォークです。"
-"Trac は課題管理、Wiki、バージョン管理システムとの連携を備えた"
-"Web ベースのプロジェクト管理ツールです。"
-
-#: trac/templates/about.html:43
-msgid "online"
-msgstr "オンライン"
+"Trac "
+"はソフトウェアプロジェクトの管理およびバグや案件のトラッキングを行うためのウェブベースのソフトウェアであり、使いやすく形式張らないことに重点を置いています。Wiki"
+" 機能を備え、バージョン管理システムへのインターフェースを持ち、プロジェクト内での出来事や変更を把握するのに役立つたくさんの方法を提供します。"
 
 #: trac/templates/about.html:45
 #, python-format
 msgid ""
-"udi-custom-trac is distributed under the modified BSD License. The full "
-"license is available %(online)s and in the <code>COPYING</code> file "
-"included in the distribution."
+"This is the UDI version of Trac, a fork maintained by update it, Inc. "
+"Official site: %(site)s"
 msgstr ""
-"udi-custom-trac は修正 BSD ライセンスで配布されています。"
-"ライセンスの全文は %(online)s または配布物の <code>COPYING</code> "
-"ファイルで確認できます。"
+"Trac の UDI 版です。update it, Inc. が保守するフォークです。"
+"公式サイト: %(site)s"
 
-#: trac/templates/about.html:54
-msgid "UDI version:"
-msgstr "UDI 版 :"
+#: trac/templates/about.html:45
+msgid "online"
+msgstr "オンライン"
 
-#: trac/templates/about.html:55
-msgid "Upstream Trac:"
-msgstr "フォーク元 Trac :"
+#: trac/templates/about.html:47
+#, python-format
+msgid ""
+"Trac is distributed under the modified BSD License.<br /> The complete "
+"text of the license can be found %(online)s as well as in the "
+"<code>COPYING</code> file included in the distribution."
+msgstr ""
+"Trac は BSD ライセンスのもとで配布されています。<br />このライセンスの全文は、配布ファイルに含まれている "
+"<code>COPYING</code> ファイルと同じものが%(online)sで参照できます。"
 
-#: trac/templates/about.html:62
-msgid "All rights reserved."
-msgstr "All rights reserved."
+#: trac/templates/about.html:57
+msgid "python powered"
+msgstr "python powered"
+
+#: trac/templates/about.html:63
+#, python-format
+msgid "Please visit the Trac open source project: %(teo)s"
+msgstr "Trac オープンソースプロジェクトのページ: %(teo)s"
+
+#: trac/templates/about.html:73
+#, python-format
+msgid "Copyright &copy; %(year)s %(edgewall)s"
+msgstr "Copyright &copy; %(year)s %(edgewall)s"
 
 #: trac/templates/attach_file_form.html:24
 msgid "Attach another file"
