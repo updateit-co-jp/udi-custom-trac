@@ -69,21 +69,43 @@
           var filename = link.text();
           var image = this.dataset.insert === "image";
           var target;
-          // Use a server-relative URL for filenames with wiki delimiters.
-          if (/["'?#\[\]:,()]/.test(filename)) {
-            var url = image ? link.next(".trac-rawlink")[0] : link[0];
-            target = "/" + url.pathname.replace(/[()']/g,
-              function(c) { return "%" + c.charCodeAt(0).toString(16); });
-            if (!image) {
-              var quote = filename.includes('"') ? "'" : '"';
-              if (!filename.includes(quote))
-                target += " " + quote + filename + quote;
+          var markup;
+          var attachment = image ? link.next(".trac-rawlink")[0] : link[0];
+          var formatInput = comment.form.elements.comment_format;
+          if (formatInput && formatInput.value === "markdown") {
+            var url = new URL(attachment.href);
+            // Keep punctuation in the path literal in both syntaxes.
+            url.pathname = url.pathname.replace(/[(),'\[\]]/g, function(c) {
+              return "%" + c.charCodeAt(0).toString(16);
+            });
+            target = "<" + url.href + ">";
+            var label = filename.replace(/[\\[\]\x60*_!<>&|~]/g, "\\$&");
+            if (image) {
+              // The Wiki Image macro cannot quote every alt value.
+              if (/["'\[\]\r\n]/.test(filename))
+                label = "";
+              markup = "![" + label + "](" + target + ")";
+            } else {
+              // A literal closing bracket cannot appear in a Wiki link label.
+              markup = /[\]\r\n]/.test(filename) || !filename.trim() ? target :
+                       "[" + label + "](" + target + ")";
             }
           } else {
-            var scheme = image ? "ticket:${ticket.id}:" : "attachment:";
-            target = scheme + '"' + filename + '"';
+            // Use a server-relative URL for filenames with wiki delimiters.
+            if (/["'?#\[\]:,()]/.test(filename)) {
+              target = "/" + attachment.pathname.replace(/[()']/g,
+                function(c) { return "%" + c.charCodeAt(0).toString(16); });
+              if (!image) {
+                var quote = filename.includes('"') ? "'" : '"';
+                if (!filename.includes(quote))
+                  target += " " + quote + filename + quote;
+              }
+            } else {
+              var scheme = image ? "ticket:${ticket.id}:" : "attachment:";
+              target = scheme + '"' + filename + '"';
+            }
+            markup = image ? "[[Image(" + target + ")]]" : "[" + target + "]";
           }
-          var markup = image ? "[[Image(" + target + ")]]" : "[" + target + "]";
           closeAttachmentMenu();
           $(comment).closest("#trac-add-comment").removeClass("collapsed");
           comment.focus();
@@ -129,6 +151,8 @@
                 input.val(field_value == "1" ? [field_value] : []);
               } else {
                 input.val(field_value);
+                if (field_name === "description")
+                  input.triggerHandler("trac:restore-wiki");
               }
             } else { // Special case for CC checkbox
               input = $("#propertyform input[name=cc_update]").val([]);
@@ -391,18 +415,17 @@
                   <th class="trac-textarea"><label for="field-description">${
                       _("Description:")}</label></th>
                   <td class="fullrow" colspan="3">
+                    # set description_input = text_inputs.get('description')
+                    ${jmacros.format_switch('field_description',
+                      description_input.format if description_input else 'wiki',
+                      description_input.get('baseline', '')
+                        if description_input else '')}
                     <textarea id="field-description"
                               name="field_description"
                               class="wikitext trac-fullwidth trac-resizable"
-                              rows="10" cols="68">${
-                      ticket.description}</textarea>
-                    <label for="field-description" class="trac-textarea-hint">
-                      # trans wikiformatting = jmacros.wikiformatting_link()
-
-                      You may use ${wikiformatting} here.
-
-                      # endtrans
-                    </label>
+                              rows="10" cols="68">
+${description_input.text if description_input else ticket.description
+                    }</textarea>
                   </td>
                 </tr>
                 # endif
@@ -600,19 +623,15 @@
                 # endif
               </div>
               # endif
+              # set comment_input = text_inputs.get('comment')
+              ${jmacros.format_switch('comment', comment_input.format
+                                      if comment_input else 'wiki')}
               <textarea id="comment" name="comment"
                         class="${classes('wikitext', 'trac-fullwidth',
                                          'trac-resizable',
                                          'trac-autofocus' if replyto)}"
-                        rows="10" cols="78">${
-                comment}</textarea>
-              <label for="comment" class="trac-textarea-hint">
-                # trans wikiformatting = jmacros.wikiformatting_link()
-
-                You may use ${wikiformatting} here.
-
-                # endtrans
-              </label>
+                        rows="10" cols="78">
+${comment_input.text if comment_input else comment}</textarea>
             </fieldset>
           </div>
         </div>

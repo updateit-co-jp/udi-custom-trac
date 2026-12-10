@@ -1,0 +1,99 @@
+= Markdown formatting for tickets
+
+[wiki:MarkdownFormatting/ja 日本語] · [wiki:WikiFormatting Trac Wiki formatting]
+
+The ticket description, a new comment and the editor of an existing comment each have a //Trac Wiki// and a //Markdown// button above the text area. A text area always opens in Trac Wiki. The ticket summary is a single line of plain text and has no such button.
+
+Markdown is only a way of typing: the text is converted to Trac Wiki on the server, and the Trac Wiki text is what is previewed, saved, shown in the ticket and sent in notifications. Nothing in the database changes, and Markdown is never turned into HTML directly, so a ticket looks the same whichever way it was written.
+
+ * Clicking a button sends the current draft to the server, which converts it. Only if that succeeds, the format and the text of the text area are switched; otherwise the draft stays as it was and the reason is shown next to the text area.
+ * The Wiki toolbar is shown while Trac Wiki is selected.
+ * The preview (manual and automatic) and saving use the same conversion. When a page is shown again after an error, the text you submitted and its format are restored.
+ * Switching the format of an existing description or comment, without editing it, keeps the saved Trac Wiki text and does not create a history entry.
+ * A request without a format (for example from a script) is saved as Trac Wiki text. Trac Wiki text is never rejected, whatever it contains.
+
+=== Supported formatting
+
+Both formats are converted into each other for the following. The Markdown is [https://spec.commonmark.org/ CommonMark] with tables.
+
+ * '''Paragraph''': Markdown text separated by blank lines; Trac Wiki text separated by blank lines
+ * '''Heading''': Markdown {{{# Title}}} to {{{###### Title}}}; Trac Wiki {{{= Title =}}} to {{{====== Title ======}}}
+ * '''Bold''': Markdown {{{**bold**}}}; Trac Wiki {{{**bold**}}} or {{{'''bold'''}}}
+ * '''Italic''': Markdown {{{*italic*}}}; Trac Wiki {{{''italic''}}}
+ * '''Strike-through''': Markdown {{{~~text~~}}}; Trac Wiki {{{~~text~~}}}
+ * '''Bold italic''': Markdown {{{***text***}}}; Trac Wiki {{{'''''text'''''}}}
+ * '''Quote''': Markdown {{{> quoted}}}; Trac Wiki {{{> quoted}}}
+ * '''Bullet list''': Markdown {{{- item}}}; Trac Wiki {{{* item}}}
+ * '''Numbered list''': Markdown {{{1. item}}}; Trac Wiki {{{1. item}}}
+ * '''Inline code''': Markdown {{{`code`}}}; Trac Wiki the same, or the code between three opening and three closing braces
+ * '''Code block''': Markdown uses a fence of three backticks before and after the code. Trac Wiki uses lines of three opening and three closing braces. Include at least one line of code. For a language such as Python, put `python` after the opening backticks or `#!python` after the opening braces in Trac Wiki.
+ * '''Link''': Markdown {{{[label](https://example.com/)}}}; Trac Wiki {{{[https://example.com/ label]}}}. Use inline links in Markdown. Reference link definitions are unsupported.
+ * '''Trac link''': Markdown {{{[label](ticket:12)}}} or {{{[label](comment:3)}}}; Trac Wiki {{{[ticket:12 label]}}} or {{{[comment:3 label]}}}
+ * '''Horizontal rule''': Markdown {{{---}}}; Trac Wiki {{{----}}}
+ * '''Line break''': Markdown {{{\}}} at the end of a line; Trac Wiki {{{\\}}} or {{{[[BR]]}}}
+ * '''Table''': Markdown {{{| a | b |}}} lines with a header row and a delimiter row; Trac Wiki {{{||= a =||= b =||}}} for the header row and {{{|| 1 || 2 ||}}} for the others
+ * '''Image''': Markdown {{{![alt](https://example.com/a.png "title")}}}; Trac Wiki {{{[[Image(https://example.com/a.png, nolink, alt=alt, title=title)]]}}}
+
+Use an inline link with a label and a target that is a web URL or a TracLinks target (`ticket:12`, `comment:3`, `wiki:Page`, ...) or a relative path. A bare link such as `<https://example.com/>` or `<ticket:12>` works too. The links made by the //Reply// buttons (`Replying to [comment:3 user]:` followed by `> ` quoted lines) are converted as well. Other TracLinks written as plain text (`#12`, `ticket:12`, `r123`, `WikiPage`) are kept as they are in both formats and are linked by Trac when the text is shown.
+
+A line break in a paragraph follows the `[ticket] preserve_newlines` option (see TracIni): with it enabled, each line break of the text is kept in both formats; with it disabled, a line break is a plain break in the paragraph, and a forced break is `\` at the end of the line in Markdown and `\\` in Trac Wiki.
+
+==== Tables
+
+A table is a rectangular table with a header row as first row. Cells hold inline formatting only.
+
+{{{
+| Name  | Status |
+| ----- | ------ |
+| Alpha | `done` |
+| Beta  | **open** |
+}}}
+
+is converted to
+
+{{{
+||= Name =||= Status =||
+|| Alpha || `done` ||
+|| Beta || **open** ||
+}}}
+
+==== Images
+
+An image is a web URL (`http://` or `https://`) or the name of a file attached to the ticket. Its alternative text and an optional title are kept. In Trac Wiki an image is the `Image` macro with `nolink` and optionally `alt=` and `title=`; texts with a comma or quote are written in quotes (`alt="a, b"`).
+
+{{{
+![Screenshot of the dialog](dialog.png "The dialog")
+![Logo](https://example.com/logo.png)
+}}}
+
+is converted to
+
+{{{
+[[Image(dialog.png, nolink, alt=Screenshot of the dialog, title=The dialog)]]
+[[Image(https://example.com/logo.png, nolink, alt=Logo)]]
+}}}
+
+=== Formatting kept as Trac Wiki text
+
+Trac Wiki formatting that Markdown can't express (macros such as `TicketQuery`, processors such as `{{{#!html}}}` or `{{{#!div}}}`, underline, sub- and superscript, definition lists, indented text, lists with letters or roman numerals, tables with merged or aligned cells, images with a size, heading anchors, and so on) is not lost when you switch to Markdown. Trac shows each such block as a fenced block marked `trac-wiki`, which holds the Trac Wiki text as it is:
+
+{{{
+```trac-wiki
+[[TicketQuery(status=new)]]
+```
+}}}
+
+Edit the text inside the fence in Trac Wiki. Switching back to Trac Wiki, or saving, turns the block into plain Trac Wiki text again. A whole paragraph, list or table is kept as one block when any part of it needs this. Use the fence for Trac Wiki text only if Markdown can't express it; a block whose text could be written in Markdown is refused.
+
+If the current draft can't be converted when you switch formats, Trac shows a warning and keeps the draft and its format. Markdown input needs a successful conversion to Trac Wiki before saving.
+
+The following can't be converted from Markdown:
+
+ * raw HTML and reference link definitions;
+ * links with a title, images that are links, images with a size or attributes, and image sources other than a web URL or an attachment name;
+ * code blocks in an unsupported language, or with options such as `lineno` or `marks`. The supported language names are `bash`, `c`, `cpp`, `css`, `diff`, `java`, `js`, `json`, `python`, `ruby`, `sh`, `sql`, `xml`, and `yaml`;
+ * table cells that are aligned, tables whose rows have different numbers of cells;
+ * list items with more than one paragraph or with other blocks than nested lists;
+ * text that can't be written in Trac Wiki without being read differently, for example a line starting with `1\.` or `=`.
+
+Conversion also limits the size and line lengths of the text, so a very large draft may need to stay in Trac Wiki.

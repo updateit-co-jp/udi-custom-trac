@@ -23,6 +23,7 @@ dynamic = [
 dev = [
     "Babel",
     "Pygments",
+    "markdown-it-py>=3.0",
     "docutils",
     "textile",
     "pytz",

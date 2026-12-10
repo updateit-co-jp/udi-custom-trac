@@ -622,6 +622,10 @@ class TracAdminTestCase(TracAdminTestCaseBase):
         rv, output = self.execute('upgrade')
         self.assertEqual(0, rv, output)
         self.assertExpectedResult(output)
+        for name in ('MarkdownFormatting', 'MarkdownFormatting/ja',
+                     'WikiFormatting/ja'):
+            with self.subTest(name=name):
+                self.assertTrue(WikiPage(self.env, name).exists)
 
     def test_wiki_upgrade_up_to_date(self):
         self.execute('upgrade')

@@ -59,6 +59,49 @@
 <a tabindex="42" href="${href.wiki('WikiFormatting')}">WikiFormatting</a>
 # endmacro
 
+# macro format_switch(name, format='wiki', baseline='')
+{# Switch between Trac Wiki and Markdown for the textarea `name`.
+   The chosen format is submitted as `<name>_format` (see markdown_editor.js).
+   Without the optional markdown-it-py package, only the hint remains.
+ #}
+# if markdown_available:
+<div class="trac-format-switch" data-field="${name}">
+  <span class="trac-format-label">${_("Format:")}</span>
+  <button type="button" class="trac-format-button" data-format="wiki"
+          aria-pressed="${'true' if format != 'markdown' else 'false'}">${
+    _("Trac Wiki")}</button>
+  <button type="button" class="trac-format-button" data-format="markdown"
+          aria-pressed="${'true' if format == 'markdown' else 'false'}">${
+    _("Markdown")}</button>
+  <input type="hidden" name="${name}_format" value="${format}" />
+  <input type="hidden" name="markdown_baseline_${name}" value="${baseline}" />
+  # if ticket_format_help:
+  <span class="trac-format-help">
+    ${_("Formatting help:")}
+    # for page, label in ticket_format_help:
+    <a href="${href.wiki(page)}">${label}</a>${' ·' if not loop.last else ''}
+    # endfor
+  </span>
+  # endif
+  <span class="trac-format-status" role="status" style="display: none">
+    ${_("Converting…")}
+    <button type="button" class="trac-format-cancel">${_("Cancel")}</button>
+  </span>
+  <div class="trac-format-error warning system-message" role="alert"
+       style="display: none"></div>
+</div>
+# else:
+<div class="trac-format-hint">
+  # trans wikiformatting = wikiformatting_link()
+
+  You may use ${wikiformatting} here.
+
+  # endtrans
+</div>
+# endif
+# endmacro
+## jinjacheck: "input" OK
+
 # macro warnings(messages, id='warning', close_message=True)
   # if messages:
   <div id="${id}" class="warning system-message">

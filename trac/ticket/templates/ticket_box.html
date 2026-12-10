@@ -158,6 +158,8 @@
       # endfor
       # endwith
     </table>
+    # set invalid_description = (text_inputs|default({})).get(
+      'description', {}).get('conversion_failed')
     <div class="description">
       <h2 id="comment:description">${_("Description")}
         # if description_change:
@@ -176,7 +178,7 @@
 
       ## Quote the description (only for existing tickets)
 
-      # if ticket.exists and can_append:
+      # if ticket.exists and can_append and not invalid_description:
       <form id="addreply" method="get" action="#comment">
         <div${{'class': {'inlinebuttons': true,
                          'trac-noreplybutton': not ticket.description}
@@ -207,7 +209,7 @@
         }
       </script>
 
-      # if ticket.description:
+      # if ticket.description and not invalid_description:
       <div class="searchable">
         ${wiki_to_html(context, ticket.description,
                        escape_newlines=preserve_newlines)}

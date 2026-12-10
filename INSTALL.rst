@@ -193,6 +193,9 @@ Other Python Packages
   `WikiRestructuredText <https://trac.edgewall.org/wiki/WikiRestructuredText>`__.
 - `Pygments <http://pygments.org>`__, version >= 2.2, for `syntax
   highlighting <https://trac.edgewall.org/wiki/TracSyntaxColoring>`__.
+- `markdown-it-py <https://pypi.org/project/markdown-it-py>`__, version >= 3.0,
+  for Markdown editing in ticket descriptions and comments. Install it
+  with the ``markdown`` extra.
 - `Textile <https://pypi.org/project/textile>`__, version >= 2.3, for
   rendering the `Textile markup
   language <https://github.com/textile/python-textile>`__.
@@ -287,7 +290,8 @@ To install extras together with the wheel, append them to its path:
          python -m pip install "/path/to/trac-1.8.0-py3-none-any.whl[babel,rest,pygments,textile]"
 
 ``rest`` installs ``docutils``. Add ``mysql`` or ``psycopg2-binary`` if
-you use MySQL or PostgreSQL, respectively.
+you use MySQL or PostgreSQL, respectively. Add ``markdown`` to enable
+Markdown editing in tickets.
 
 .. _usinguv:
 

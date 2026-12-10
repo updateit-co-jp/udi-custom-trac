@@ -47,6 +47,10 @@ All edits (field changes, new comments, comment edits) update the "last changed"
 
  - See TracWorkflow for information about the state transitions (ticket lifecycle), and customization of the workflow.
 
+== Writing in Markdown #markdown
+
+Use the //Trac Wiki// or //Markdown// button above the description or comment editor. Trac saves both formats as Trac Wiki text. See [wiki:MarkdownFormatting Markdown formatting for tickets] ([wiki:MarkdownFormatting/ja 日本語]) for examples and the limits of conversion.
+
 == Hiding Fields
 
 Many of the default ticket fields can be hidden from the ticket web interface by removing all the possible values through the !WebAdmin or using [TracAdmin trac-admin]. This only applies to drop-down lists: ''type'', ''priority'', ''severity'', ''component'', ''version'' and ''milestone''.

@@ -17,6 +17,7 @@
 import csv
 from datetime import datetime
 import functools
+from hashlib import sha256
 import io
 import re
 
@@ -48,17 +49,23 @@ from trac.util.text import (
     empty, escape_spreadsheet_cell, exception_to_unicode, is_obfuscated,
     shorten_line
 )
-from trac.util.presentation import separated
+from trac.util.presentation import separated, to_json
 from trac.util.translation import _, tag_, tagn_, N_, ngettext
 from trac.versioncontrol.diff import get_diff_options, diff_blocks
-from trac.web.api import IRequestHandler, arg_list_to_args, parse_arg_list
+from trac.web.api import (
+    HTTPBadRequest, IRequestHandler, arg_list_to_args, parse_arg_list
+)
 from trac.web.chrome import (
     Chrome, INavigationContributor, ITemplateProvider, accesskey,
     add_ctxtnav, add_link, add_notice, add_script, add_script_data,
     add_stylesheet, add_warning, auth_link, chrome_info_script, prevnext_nav,
     web_context
 )
+from trac.wiki.api import WikiSystem
 from trac.wiki.formatter import format_to, format_to_html
+from trac.wiki.markdown_convert import (
+    ConversionError, markdown_available, markdown_to_wiki, wiki_to_markdown
+)
 
 
 class TicketModule(Component):
@@ -420,6 +427,175 @@ class TicketModule(Component):
 
     # Internal methods
 
+    # Markdown / Trac Wiki input formats
+
+    # request argument of the editor -> (key in the template data, label)
+    _text_editors = {
+        'field_description': ('description', N_("Description")),
+        'comment': ('comment', N_("Comment")),
+        'edited_comment': ('edited_comment', N_("Comment")),
+    }
+    _text_formats = ('wiki', 'markdown')
+    _markdown_baseline_re = re.compile(r'[0-9a-f]{64}:(?:[0-9a-f]{64}|-)')
+
+    @staticmethod
+    def _comment_text(change):
+        """The text of the comment of a `Ticket.get_change` result."""
+        return change['fields'].get('comment', {}).get('new') or ''
+
+    @staticmethod
+    def _normalize_editor_text(text):
+        return (text or '').replace('\r\n', '\n').replace('\r', '\n')
+
+    @classmethod
+    def _same_text(cls, a, b):
+        return cls._normalize_editor_text(a) == cls._normalize_editor_text(b)
+
+    @classmethod
+    def _editor_text_digest(cls, text):
+        normalized = cls._normalize_editor_text(text)
+        return sha256(normalized.encode('utf-8')).hexdigest()
+
+    def _text_to_wiki(self, text, text_format, baseline=None,
+                      markdown_baseline=''):
+        """Return the Trac Wiki text for the `text` typed in the given
+        `text_format`.
+
+        `baseline` is the saved Trac Wiki text of an existing field. When the
+        text still is that text (in Trac Wiki), or its Markdown form,
+        the saved text is returned unchanged.
+
+        `markdown_baseline` contains digests of the saved Wiki text and its
+        Markdown form taken at the format switch.
+
+        Raises `ConversionError` if the text can't be converted.
+        """
+        if text_format == 'wiki':
+            if baseline is not None and self._same_text(text, baseline):
+                # browsers submit CRLF, keep the saved text as it is
+                return baseline
+            return text
+        preserve = self.must_preserve_newlines
+        if baseline is not None:
+            if self._markdown_baseline_re.fullmatch(markdown_baseline):
+                wiki_digest, markdown_digest = markdown_baseline.split(':')
+                unchanged = self._editor_text_digest(text) == markdown_digest
+                if self._editor_text_digest(baseline) == wiki_digest:
+                    if unchanged:
+                        return baseline
+                    return markdown_to_wiki(self.env, text, preserve)
+                if unchanged:
+                    raise ConversionError(_("The saved text changed after "
+                                            "you switched to Markdown. "
+                                            "Reload to edit the latest text."))
+            # Older clients and drafts without a current fingerprint can
+            # still compare against a conversion of the saved text.
+            try:
+                as_markdown = wiki_to_markdown(self.env, baseline, preserve)
+            except ConversionError:
+                pass
+            else:
+                if self._same_text(text, as_markdown):
+                    return baseline
+        return markdown_to_wiki(self.env, text, preserve)
+
+    def _convert_text_inputs(self, req, baselines):
+        """Convert the text editors submitted in `req.args` to Trac Wiki.
+
+        `baselines` maps the argument names to convert (`field_description`,
+        `comment`, `edited_comment`) to the saved text of the field, or
+        `None` for a field without saved text. A missing `<name>_format`
+        argument selects Trac Wiki.
+
+        The converted text replaces the submitted one in `req.args`, so that
+        validation, preview and saving only deal with Trac Wiki text. The
+        submitted text and format are returned to redisplay the editors, as
+        well as whether every conversion succeeded.
+        """
+        inputs = {}
+        valid = True
+        for name, baseline in baselines.items():
+            if name not in req.args or name == 'field_description' and \
+                    'revert_description' in req.args:
+                continue
+            text_format = req.args.get(name + '_format', 'wiki')
+            key, label = self._text_editors[name]
+            text = req.args.get(name) or ''
+            known_format = text_format in self._text_formats
+            inputs[key] = {'format': text_format if known_format else 'wiki',
+                           'text': text}
+            markdown_baseline = req.args.get('markdown_baseline_' + name, '')
+            if text_format == 'markdown' and \
+                    self._markdown_baseline_re.fullmatch(markdown_baseline):
+                inputs[key]['baseline'] = markdown_baseline
+            try:
+                if not known_format:
+                    raise ConversionError(_("Invalid text format"))
+                req.args[name] = self._text_to_wiki(text, text_format,
+                                                    baseline,
+                                                    markdown_baseline)
+            except ConversionError as e:
+                valid = False
+                for message in e.messages:
+                    add_warning(req, tag_("%(field)s: %(reason)s",
+                                          field=_(label), reason=message))
+                # A comment draft that could not be converted has no preview.
+                req.args[name] = '' if name == 'edited_comment' \
+                    else baseline or ''
+                if name == 'field_description':
+                    inputs[key]['conversion_failed'] = True
+        return inputs, valid
+
+    def _send_converted_text(self, req, ticket):
+        """Convert the draft of an editor to the other format (XHR)."""
+        field = req.args.get('convert_field')
+        text_format = req.args.get('convert_format')
+        if text_format not in self._text_formats:
+            raise HTTPBadRequest(_("Invalid text format"))
+        text = req.args.get('convert_text') or ''
+        baseline = None
+        if field == 'description':
+            if ticket.exists:
+                req.perm(ticket.resource).require('TICKET_EDIT_DESCRIPTION')
+                baseline = ticket['description']
+        elif field == 'comment' and ticket.exists:
+            req.perm(ticket.resource).require('TICKET_APPEND')
+        elif field == 'edited_comment' and ticket.exists:
+            req.args.require('convert_cnum')
+            cnum = req.args.getint('convert_cnum')
+            change = ticket.get_change(cnum)
+            if not change:
+                raise TracError(_("Comment %(num)s not found", num=cnum))
+            req.perm(Resource('comment', cnum, parent=ticket.resource)) \
+               .require('TICKET_EDIT_COMMENT')
+            baseline = self._comment_text(change)
+        else:
+            raise HTTPBadRequest(_("Invalid field to convert"))
+        try:
+            if text_format == 'markdown':
+                result = wiki_to_markdown(self.env, text,
+                                          self.must_preserve_newlines)
+            else:
+                result = self._text_to_wiki(text, 'markdown', baseline,
+                                           req.args.get('convert_baseline', ''))
+            payload = {'ok': True, 'format': text_format, 'text': result}
+            if text_format == 'markdown' and baseline is not None:
+                try:
+                    original = result if self._same_text(text, baseline) else \
+                        wiki_to_markdown(self.env, baseline,
+                                         self.must_preserve_newlines)
+                except ConversionError:
+                    # Remember that the original has no comparable Markdown.
+                    digest = '-'
+                else:
+                    digest = self._editor_text_digest(original)
+                payload['baseline'] = '%s:%s' % (
+                    self._editor_text_digest(baseline), digest)
+        except ConversionError as e:
+            payload = {'ok': False, 'format': text_format,
+                       'errors': e.messages}
+        req.send(to_json(payload).encode('utf-8'), 'application/json')
+
     def _get_action_controls(self, req, ticket):
         # action_controls is an ordered list of "renders" tuples, where
         # renders is a list of (action_key, label, widgets, hints)
@@ -464,6 +640,15 @@ class TicketModule(Component):
         req.perm(self.realm).require('TICKET_CREATE')
         ticket = model.Ticket(self.env)
 
+        if req.method == 'POST' and 'convert_field' in req.args:
+            return self._send_converted_text(req, ticket)
+
+        text_inputs = {}
+        text_valid = True
+        if req.method == 'POST':
+            text_inputs, text_valid = self._convert_text_inputs(
+                req, {'field_description': None})
+
         plain_fields = True  # support for /newticket?version=0.11 GETs
         field_reporter = 'reporter'
 
@@ -483,7 +668,7 @@ class TicketModule(Component):
                       .get_available_actions(req, ticket)
             default_action = actions[0] if len(actions) > 0 else None
             action = req.args.get('action', default_action)
-            valid = True
+            valid = text_valid
             # Do any action on the ticket?
             if action and action not in actions:
                 valid = False
@@ -529,6 +714,7 @@ class TicketModule(Component):
             'action_controls': action_controls,
             'action': selected_action,
             'disable_submit': disable_submit,
+            'text_inputs': text_inputs,
         })
 
         fields = self._prepare_fields(req, ticket)
@@ -543,6 +729,7 @@ class TicketModule(Component):
         add_stylesheet(req, 'common/css/ticket.css')
         chrome = Chrome(self.env)
         chrome.add_wiki_toolbars(req)
+        add_script(req, 'common/js/markdown_editor.js')
         if not disable_submit:
             chrome.add_auto_preview(req)
         chrome.add_jquery_ui(req)
@@ -553,12 +740,32 @@ class TicketModule(Component):
         version = req.args.getint('version', None)
 
         if req.is_xhr and 'preview_comment' in req.args:
+            req.perm(self.realm, id, version).require('TICKET_VIEW')
+            text_format = req.args.get('edited_comment_format', 'wiki')
+            if text_format not in self._text_formats:
+                raise HTTPBadRequest(_("Invalid text format"))
+            if text_format == 'markdown':
+                req.args.require('cnum_edit')
+                cnum = req.args.getint('cnum_edit')
+                ticket = model.Ticket(self.env, id, version=version)
+                req.perm(Resource('comment', cnum, parent=ticket.resource)) \
+                   .require('TICKET_EDIT_COMMENT')
+                change = ticket.get_change(cnum)
+                baseline = self._comment_text(change) if change else None
+                self._convert_text_inputs(req, {'edited_comment': baseline})
             context = web_context(req, self.realm, id, version)
             escape_newlines = self.must_preserve_newlines
             rendered = format_to_html(self.env, context,
                                       req.args.get('edited_comment', ''),
-                                      escape_newlines=escape_newlines) + \
-                       chrome_info_script(req)
+                                      escape_newlines=escape_newlines)
+            warnings = req.chrome['warnings']
+            if warnings:
+                rendered = tag.div(
+                    tag.strong(_("Warning:")), ' ', warnings[0]
+                    if len(warnings) == 1 else
+                    tag.ul(tag.li(w) for w in warnings),
+                    class_='warning system-message') + rendered
+            rendered = str(rendered) + str(chrome_info_script(req))
             req.send(rendered.encode('utf-8'))
 
         req.perm(self.realm, id, version).require('TICKET_VIEW')
@@ -566,7 +773,12 @@ class TicketModule(Component):
         action = req.args.get('action', ('history' in req.args and 'history' or
                                          'view'))
 
+        if req.method == 'POST' and 'convert_field' in req.args:
+            return self._send_converted_text(req, ticket)
+
         data = self._prepare_data(req, ticket)
+        text_inputs = {}
+        text_valid = True
 
         if action in ('history', 'diff'):
             field = req.args.get('field')
@@ -593,11 +805,23 @@ class TicketModule(Component):
                          'reassign_owner': req.authname,
                          'resolve_resolution': None,
                          'start_time': ticket['changetime']})
+            baseline = None
+            if req.args.get('edited_comment_format') == 'markdown':
+                # the saved text is only the baseline of the editor of
+                # a comment the user may edit
+                req.args.require('cnum_edit')
+                cnum_edit = req.args.getint('cnum_edit')
+                req.perm(Resource('comment', cnum_edit,
+                                  parent=ticket.resource)) \
+                   .require('TICKET_EDIT_COMMENT')
+                change = ticket.get_change(cnum_edit)
+                baseline = self._comment_text(change) if change else None
+            text_inputs, text_valid = self._convert_text_inputs(
+                req, {'edited_comment': baseline})
             self._validate_ticket(req, ticket)
         elif 'cancel_comment' in req.args:
             req.redirect(req.href.ticket(ticket.id))
         elif 'edit_comment' in req.args:
-            comment = req.args.get('edited_comment', '')
             cnum = req.args.getint('cnum_edit')
             change = ticket.get_change(cnum)
             if not change:
@@ -605,7 +829,10 @@ class TicketModule(Component):
             comment_resource = \
                 Resource('comment', cnum, parent=ticket.resource)
             req.perm(comment_resource).require('TICKET_EDIT_COMMENT')
-            if self._validate_ticket(req, ticket):
+            text_inputs, text_valid = self._convert_text_inputs(
+                req, {'edited_comment': self._comment_text(change)})
+            comment = req.args.get('edited_comment', '')
+            if self._validate_ticket(req, ticket) and text_valid:
                 ticket.modify_comment(change['date'], req.authname, comment)
                 req.redirect(req.href.ticket(ticket.id) +
                              '#comment:%d' % cnum)
@@ -617,7 +844,9 @@ class TicketModule(Component):
                              'start_time': ticket['changetime']})
         elif req.method == 'POST':
 
-            valid = True
+            text_inputs, valid = self._convert_text_inputs(
+                req, {'field_description': ticket['description'],
+                      'comment': None})
 
             # Do any action on the ticket?
             actions = TicketSystem(self.env).get_available_actions(req, ticket)
@@ -682,6 +911,7 @@ class TicketModule(Component):
                          'start_time': ticket['changetime']})
 
         data.update({'comment': req.args.get('comment'),
+                     'text_inputs': text_inputs,
                      'cnum_edit': req.args.get('cnum_edit'),
                      'edited_comment': req.args.get('edited_comment'),
                      'cnum_hist': req.args.get('cnum_hist'),
@@ -776,6 +1006,7 @@ class TicketModule(Component):
                 'max_size': AttachmentModule(self.env).max_size})
         chrome = Chrome(self.env)
         chrome.add_wiki_toolbars(req)
+        add_script(req, 'common/js/markdown_editor.js')
         if not data['disable_submit']:
             chrome.add_auto_preview(req)
         chrome.add_jquery_ui(req)
@@ -807,7 +1038,21 @@ class TicketModule(Component):
         return {'ticket': ticket, 'to_utimestamp': to_utimestamp,
                 'context': web_context(req, ticket.resource, absurls=absurls),
                 'preserve_newlines': self.must_preserve_newlines,
+                'markdown_available': markdown_available(),
+                'ticket_format_help': [] if absurls
+                                      else self._get_format_help(req),
                 'emtpy': empty}
+
+    def _get_format_help(self, req):
+        wiki = WikiSystem(self.env)
+        suffix = '/' + req.locale.language if req.locale else ''
+        pages = []
+        for name in ('WikiFormatting', 'MarkdownFormatting'):
+            for page in (name + suffix, name):
+                if wiki.has_page(page):
+                    pages.append((page, name))
+                    break
+        return pages
 
     def _cc_list(self, cc):
         return Chrome(self.env).cc_list(cc)
