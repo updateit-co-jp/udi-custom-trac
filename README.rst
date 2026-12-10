@@ -80,6 +80,25 @@ udi-custom-trac は、本家 Trac を基に update it が保守しているフ�
    $ uv run trac-admin ./temp/test-env initenv
    $ make server env=./temp/test-env port=8000
 
+日本語で新規セットアップするには、初期設定ファイル（例 ``./temp/ja.ini``）
+に次の内容を記入します。
+
+.. code-block:: ini
+
+   [trac]
+   default_language = ja
+
+そのファイルを指定して環境を作成します。
+
+.. code-block:: console
+
+   $ uv run trac-admin ./temp/test-env-ja initenv "プロジェクト名" sqlite:db/trac.db --config=./temp/ja.ini
+
+Wiki のトップページ、練習ページ、利用ガイドなどが日本語で作成されます。
+日本語版が同梱されていないリファレンスは英語で利用できます。
+既存環境で設定を変更した場合は、次回の ``wiki upgrade`` で同梱ガイドに反映されます。
+編集用の ``WikiStart`` と ``SandBox`` は新規作成時にだけ設定されます。
+
 貢献
 ----
 

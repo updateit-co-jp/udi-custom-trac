@@ -2189,6 +2189,13 @@ msgid ""
 msgstr ""
 
 #: trac/templates/about.html:45
+#, python-format
+msgid ""
+"This is the UDI version of Trac, a fork maintained by update it, Inc. "
+"Official site: %(site)s"
+msgstr ""
+
+#: trac/templates/about.html:45
 msgid "online"
 msgstr ""
 
@@ -2749,11 +2756,6 @@ msgstr ""
 
 #: trac/templates/theme.html:113
 msgid "Context Navigation"
-msgstr ""
-
-#: trac/templates/theme.html:151
-#, python-format
-msgid "Powered by %(trac_version)s · Maintained by %(maintainer)s"
 msgstr ""
 
 #: trac/ticket/admin.py:39

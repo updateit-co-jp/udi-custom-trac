@@ -709,13 +709,17 @@ else
 	    contrib/trac-svn-post-commit-hook.cmd
 	@PREFIX=; $(SED) $(copyright_re) COPYING
 	@$(SED) "s/( year *= *)'(20[0-9][0-9])-20[0-9][0-9]'/\1'\2-$(year)'/" \
-	    trac/admin/console.py trac/templates/about.html
+	    trac/admin/console.py
+	@$(SED) "s/( udi_year *= *)'(20[0-9][0-9])-20[0-9][0-9]'/\1'\2-$(year)'/" \
+	    trac/templates/about.html
 endif
 
 # These pages describe this fork's installation and upgrade process.
 local_help_pages = TracInstall TracUpgrade
 upstream_help_pages = $(filter-out $(local_help_pages), \
     $(notdir $(wildcard trac/wiki/default-pages/*)))
+# 日本語版は default-pages/ja/ にあり、upstream から取得しない。
+upstream_help_pages := $(filter-out ja, $(upstream_help_pages))
 
 update-help:
 	@$(PYTHON) contrib/checkwiki.py -d --prefix=$(prefix) $(upstream_help_pages)

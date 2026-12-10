@@ -1308,11 +1308,14 @@ class Chrome(Component):
             'admin_trac_url': self.env.project_admin_trac_url,
         }
         footer = self.env.project_footer
-        # Older environments may have saved the upstream default in trac.ini.
+        # Older environments may have saved a previous default in trac.ini.
         legacy_footer = ('Visit the Trac open source project at<br />'
                          '<a href="https://trac.edgewall.org/">'
                          'https://trac.edgewall.org/</a>')
-        if footer in (legacy_footer, legacy_footer.replace('https:', 'http:')):
+        legacy_fork_footer = ('<a href="https://github.com/updateit-co-jp/'
+                              'udi-custom-trac">GitHub Repository</a>')
+        if footer in (legacy_footer, legacy_footer.replace('https:', 'http:'),
+                      legacy_fork_footer):
             footer = type(self.env).project_footer.default
         d['chrome'] = {
             'footer': Markup(footer and translation.gettext(footer))

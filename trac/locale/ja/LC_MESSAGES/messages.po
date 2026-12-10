@@ -2306,6 +2306,15 @@ msgstr ""
 " 機能を備え、バージョン管理システムへのインターフェースを持ち、プロジェクト内での出来事や変更を把握するのに役立つたくさんの方法を提供します。"
 
 #: trac/templates/about.html:45
+#, python-format
+msgid ""
+"This is the UDI version of Trac, a fork maintained by update it, Inc. "
+"Official site: %(site)s"
+msgstr ""
+"Trac の UDI 版です。update it, Inc. が保守するフォークです。"
+"公式サイト: %(site)s"
+
+#: trac/templates/about.html:45
 msgid "online"
 msgstr "オンライン"
 
@@ -2883,11 +2892,6 @@ msgstr "検索:"
 #: trac/templates/theme.html:113
 msgid "Context Navigation"
 msgstr "コンテキストナビゲーション"
-
-#: trac/templates/theme.html:151
-#, python-format
-msgid "Powered by %(trac_version)s · Maintained by %(maintainer)s"
-msgstr "%(trac_version)s · メンテナンス %(maintainer)s"
 
 #: trac/ticket/admin.py:39
 msgid "(Undefined)"

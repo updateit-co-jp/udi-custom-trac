@@ -327,9 +327,9 @@ class ReportModule(Component):
                  auth_link(req, report_href(format='rss')),
                  _('RSS Feed'), 'application/rss+xml', 'rss')
         add_link(req, 'alternate', report_href(format='csv'),
-                 _('Comma-delimited Text'), 'text/plain')
+                 _('Comma-delimited Text'), 'text/plain', 'csv')
         add_link(req, 'alternate', report_href(format='tab'),
-                 _('Tab-delimited Text'), 'text/plain')
+                 _('Tab-delimited Text'), 'text/plain', 'tab')
 
         reports = [(id, title, description,
                     'REPORT_MODIFY' in req.perm(self.realm, id),
@@ -627,9 +627,9 @@ class ReportModule(Component):
                      auth_link(req, report_href(format='rss', page=None)),
                      _('RSS Feed'), 'application/rss+xml', 'rss')
             add_link(req, 'alternate', report_href(format='csv', page=p),
-                     _('Comma-delimited Text'), 'text/plain')
+                     _('Comma-delimited Text'), 'text/plain', 'csv')
             add_link(req, 'alternate', report_href(format='tab', page=p),
-                     _('Tab-delimited Text'), 'text/plain')
+                     _('Tab-delimited Text'), 'text/plain', 'tab')
             if 'REPORT_SQL_VIEW' in req.perm(self.realm, id):
                 add_link(req, 'alternate',
                          req.href.report(id=id, format='sql'),

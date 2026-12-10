@@ -675,7 +675,7 @@ class WikiModule(Component):
                 conversion_href = req.href.wiki(page.name, version=version,
                                                 format=conversion.key)
                 add_link(req, 'alternate', conversion_href, conversion.name,
-                         conversion.in_mimetype)
+                         conversion.in_mimetype, conversion.key)
 
         data = self._page_data(req, page)
         if page.name == self.START_PAGE:

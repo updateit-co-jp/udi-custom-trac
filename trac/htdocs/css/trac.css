@@ -428,11 +428,11 @@ form.mod #changeinfo .options { padding: 0 0 0.5em 1em }
  margin-top: .4em;
  text-align: center;
 }
-#altlinks h3 { font-size: 1.1em; letter-spacing: normal; margin: 0 }
-#altlinks ul { list-style: none; margin: 0; padding: 0 }
+#altlinks h3 { display: inline; font-size: 1.1em; letter-spacing: normal; margin: 0 }
+#altlinks ul { display: inline; list-style: none; margin: 0; padding: 0 }
 #altlinks li {
  border-right: 1px solid #d7d7d7;
- display: inline;
+ display: inline-block;
  font-size: 1.1em;
  line-height: 1.5;
  padding: 0 1em;
@@ -455,11 +455,20 @@ form.mod #changeinfo .options { padding: 0 0 0.5em 1em }
 }
 
 /* Footer */
+@media screen {
+ body.trac-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 1em);
+ }
+ body.trac-layout > #main { flex: 1 0 auto; min-width: 0 }
+}
 #footer {
  clear: both;
  display: flex;
  flex-wrap: wrap;
  justify-content: space-between;
+ align-items: center;
  gap: .25em 1em;
  color: #666;
  font-size: .9em;
@@ -471,6 +480,14 @@ form.mod #changeinfo .options { padding: 0 0 0.5em 1em }
 #footer p.right {
  margin-left: auto;
  text-align: right;
+}
+#footer .trac-github {
+ display: inline-block;
+ width: 16px;
+ height: 16px;
+ background: url(../github.svg) center no-repeat;
+ border: 0;
+ vertical-align: middle;
 }
 
 /* Container for all the elements in the page, usually single child of the body element */
@@ -997,7 +1014,6 @@ div.system-message .trac-close-msg:hover {
 /* Styles for the About page */
 #content.about a.logo { border: none; float: right; margin-left: 2em; }
 #content.about a.logo img { display: block; }
-#content.about #python-logo img { width: 140px; height: 56px; }
 #content.about p.copyright { color: #999; font-size: 90%; }
 
 /* Styles for environment info (error and about pages) */

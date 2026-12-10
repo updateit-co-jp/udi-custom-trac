@@ -24,7 +24,8 @@
     # block content
     <div id="content" class="about">
 
-      <a id="trac-logo" class="logo" href="https://trac.edgewall.org/">
+      # set fork_url = 'https://updateit-co-jp.github.io/udi-custom-trac/'
+      <a id="trac-logo" class="logo" href="${fork_url}">
         <img src="${chrome.htdocs_location}UDI-trac_logo.svg" alt="UDI-trac" />
       </a>
       <h1>${_("About Trac")}</h1>
@@ -40,8 +41,19 @@
         # endtrans
       </p>
       <p>
+        # set site
+        <a href="${fork_url}">${fork_url}</a>
+        # endset
+        # trans site
+
+        This is the UDI version of Trac, a fork maintained by update it, Inc.
+        Official site: ${site}
+
+        # endtrans
+      </p>
+      <p>
         # set online
-        <a href="https://trac.edgewall.org/wiki/TracLicense">${_("online")}</a>
+        <a href="https://github.com/updateit-co-jp/udi-custom-trac/blob/main/COPYING">${_("online")}</a>
         # endset
         # trans online
 
@@ -51,10 +63,6 @@
 
         # endtrans
       </p>
-      <a id="python-logo" class="logo" href="https://www.python.org">
-        <img src="${chrome.htdocs_location}python.png"
-             alt="${_('python powered')}" />
-      </a>
       <p>
         # set teo
         <a href="https://trac.edgewall.org/">https://trac.edgewall.org/</a>
@@ -74,6 +82,9 @@
         Copyright &copy; ${year} ${edgewall}
 
         # endtrans
+        <br />
+        # set udi_year = '2006-2026'
+        Copyright &copy; ${udi_year} update it, Inc.
       </p>
 
       # include 'environment_info.html'
