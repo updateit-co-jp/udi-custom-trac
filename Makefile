@@ -716,6 +716,8 @@ endif
 local_help_pages = TracInstall TracUpgrade
 upstream_help_pages = $(filter-out $(local_help_pages), \
     $(notdir $(wildcard trac/wiki/default-pages/*)))
+# 日本語版は default-pages/ja/ にあり、upstream から取得しない。
+upstream_help_pages := $(filter-out ja, $(upstream_help_pages))
 
 update-help:
 	@$(PYTHON) contrib/checkwiki.py -d --prefix=$(prefix) $(upstream_help_pages)

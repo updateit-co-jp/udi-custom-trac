@@ -188,7 +188,7 @@ def main():
     all_pages = sorted(c.name
                        for c
                        in resource_path('trac.wiki', 'default-pages').iterdir()
-                       if not c.name.startswith('.'))
+                       if c.is_file() and not c.name.startswith('.'))
     args = parse_args(all_pages)
     if args.pages:
         pages = sorted(args.pages)
