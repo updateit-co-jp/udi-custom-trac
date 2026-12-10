@@ -98,9 +98,9 @@
         prefix = "\n\n" + fence + "\n";
         suffix = (selection.endsWith("\n") ? "" : "\n") + fence + "\n\n";
       }
-      if (type !== "emphasis" && type !== "link" &&
-          !textarea.value.substring(0, start).trim()) {
-        // No blank lines are needed at the beginning of the text.
+      var before = textarea.value.substring(0, start);
+      if (type !== "emphasis" && type !== "link" && !before.trim() &&
+          (!before || before.endsWith("\n"))) {
         prefix = prefix.replace(/^\n+/, "");
       }
       var text = prefix + selection + suffix + trailing;

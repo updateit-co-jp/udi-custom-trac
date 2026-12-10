@@ -220,10 +220,12 @@ class TestTicketMarkdownNewTicket(MarkdownEditorTestCase):
         cases = [
             ('strong', ' bold ', 0, 6, ' **bold** ', 10),
             ('em', 'text', 0, 4, '*text*', 6),
-            ('heading', 'Heading', 0, 7, '\n\n## Heading\n\n', 14),
+            ('heading', 'Heading', 0, 7, '## Heading\n\n', 12),
             ('link', 'a [b]', 0, 5, r'[a \[b\]]()', 10),
-            ('code', '', 0, 0, '\n\n```\n\n```\n\n', 6),
-            ('code', '```', 0, 3, '\n\n````\n```\n````\n\n', 17),
+            ('code', '', 0, 0, '```\n\n```\n\n', 4),
+            ('code', '```', 0, 3, '````\n```\n````\n\n', 15),
+            ('hr', '', 0, 0, '---\n\n', 5),
+            ('hr', '    ', 4, 4, '    \n\n---\n\n', 11),
             ('hr', 'beforeafter', 6, 6, 'before\n\n---\n\nafter', 13),
             ('np', 'beforeafter', 6, 6, 'before\n\nafter', 8),
             ('br', 'beforeafter', 6, 6, 'before\\\nafter', 8),
@@ -240,11 +242,11 @@ class TestTicketMarkdownNewTicket(MarkdownEditorTestCase):
                 self.assertEqual(cursor,
                                  textarea.get_property('selectionEnd'))
 
-        textarea = self.type_text(area, 'Heading')
-        self.select_text(area, 0, 7)
+        textarea = self.type_text(area, '    Heading')
+        self.select_text(area, 4, 11)
         self.toolbar_button(area, 'heading').click()
         textarea.send_keys("**bold** and link")
-        start = len("\n\n## Heading\n\n**bold** and ")
+        start = textarea.get_property('value').index('link')
         self.select_text(area, start, start + 4)
         self.toolbar_button(area, 'link').click()
         textarea.send_keys("https://e.com/")
@@ -259,8 +261,9 @@ class TestTicketMarkdownNewTicket(MarkdownEditorTestCase):
         self.assertEqual(['a', 'b'],
                          [th.get_property('textContent').strip() for th in
                           self.find_all('#ticket .description .searchable th')])
-        self.assertTrue(self.find_all(
-            '#ticket .description a.ext-link[href="https://e.com/"]'))
+        link = self.find(
+            '#ticket .description a.ext-link[href="https://e.com/"]')
+        self.assertEqual('link', link.text)
 
         # back to Trac Wiki
         self.choose(field, 'wiki')
