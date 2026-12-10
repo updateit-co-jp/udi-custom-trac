@@ -13,7 +13,8 @@
     if (!textarea)
       return;
     var $textarea = $(textarea);
-    var hidden = $sw.find("input[type=hidden]");
+    var hidden = $sw.find("input[name='" + name + "_format']");
+    var baseline = $sw.find("input[name='markdown_baseline_" + name + "']");
     var error = $sw.find(".trac-format-error");
     var buttons = $sw.find(".trac-format-button");
     var pending = 0;
@@ -55,7 +56,8 @@
         __FORM_TOKEN: form.find("input[name='__FORM_TOKEN']").val(),
         convert_field: fieldNames[name],
         convert_format: format,
-        convert_text: sent
+        convert_text: sent,
+        convert_baseline: baseline.val()
       };
       var cnum = form.find("input[name='cnum_edit']").val();
       if (cnum !== undefined)
@@ -70,6 +72,7 @@
           if (reply.ok) {
             clearError();
             textarea.value = reply.text;
+            baseline.val(reply.baseline || "");
             showFormat(reply.format);
             // let the automatic preview know
             $textarea.trigger("change");
@@ -93,6 +96,7 @@
     $textarea.on("trac:restore-wiki", function() {
       pending++;
       clearError();
+      baseline.val("");
       showFormat("wiki");
     });
 

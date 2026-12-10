@@ -7492,7 +7492,7 @@ msgstr "Wiki"
 msgid "Help/Guide"
 msgstr "ヘルプ/ガイド"
 
-#: trac/templates/macros.html:77
+#: trac/templates/macros.html:78
 msgid "Formatting help:"
 msgstr "書式のヘルプ:"
 
@@ -8015,17 +8015,17 @@ msgstr "Trac Wiki"
 msgid "Markdown"
 msgstr "Markdown"
 
-#: trac/ticket/web_ui.py:503 trac/ticket/web_ui.py:521
-#: trac/ticket/web_ui.py:699
+#: trac/ticket/web_ui.py:533 trac/ticket/web_ui.py:554
+#: trac/ticket/web_ui.py:746
 msgid "Invalid text format"
 msgstr "無効な入力形式です。"
 
-#: trac/ticket/web_ui.py:510
+#: trac/ticket/web_ui.py:541
 #, python-format
 msgid "%(field)s: %(reason)s"
 msgstr "%(field)s: %(reason)s"
 
-#: trac/ticket/web_ui.py:539
+#: trac/ticket/web_ui.py:573
 msgid "Invalid field to convert"
 msgstr "変換対象の入力欄が無効です。"
 
@@ -8235,3 +8235,9 @@ msgid ""
 "Markdown editing is unavailable. Ask the site administrator to install "
 "markdown-it-py."
 msgstr "Markdown 編集を利用できません。サイト管理者に markdown-it-py の導入を依頼してください。"
+
+#: trac/ticket/web_ui.py:488
+msgid ""
+"The saved text changed after you switched to Markdown. Reload to edit the"
+" latest text."
+msgstr "Markdown に切り替えた後で保存済みの本文が変更されました。最新の本文を編集するには再読み込みしてください。"

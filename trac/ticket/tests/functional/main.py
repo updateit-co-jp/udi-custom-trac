@@ -160,7 +160,8 @@ class MarkdownEditorTestCase(FunctionalTestCaseSetup):
                                              format)).click()
 
     def format_of(self, field):
-        return self.find('%s input[type=hidden]' % self.switch(field)) \
+        return self.find('%s input[name="%s_format"]' %
+                         (self.switch(field), field)) \
                .get_property('value')
 
     def wait_for_format(self, field, format):
@@ -472,7 +473,23 @@ class TestTicketMarkdownRevertDescription(MarkdownEditorTestCase):
         area = '#field-description'
         self.choose(field, 'markdown')
         self.wait_for_format(field, 'markdown')
+        self.type_text(area, "---")
+        self.wait(lambda d: 'Horizontal rules' in
+                  self.find('#trac-preview-warning').text)
+        self.assertFalse(self.find_all('#ticket .description .searchable'))
+        self.assertEqual("---", self.find(area).get_property('value'))
+        baseline = 'input[name="markdown_baseline_field_description"]'
+        original_baseline = self.find(baseline).get_property('value')
+        self.assertTrue(original_baseline)
+        tc.submit('preview')
+        self.assertFalse(self.find_all('#ticket .description .searchable'))
+        self.assertEqual("---", self.find(area).get_property('value'))
+        self.assertEqual('markdown', self.format_of(field))
+        self.assertEqual(original_baseline,
+                         self.find(baseline).get_property('value'))
+        self.expand_modify_ticket()
         self.type_text(area, '# New title\n\n*changed*')
+        self.wait(lambda d: self.find_all('#ticket .description .searchable'))
         revert = '#ticketchange button[name=revert_description]'
         self.wait(lambda d: self.find_all(revert))
         self.find(revert).click()

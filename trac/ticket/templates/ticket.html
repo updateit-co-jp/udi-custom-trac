@@ -416,8 +416,9 @@
                   <td class="fullrow" colspan="3">
                     # set description_input = text_inputs.get('description')
                     ${jmacros.format_switch('field_description',
-                      description_input.format if description_input
-                      else 'wiki')}
+                      description_input.format if description_input else 'wiki',
+                      description_input.get('baseline', '')
+                        if description_input else '')}
                     <textarea id="field-description"
                               name="field_description"
                               class="wikitext trac-fullwidth trac-resizable"

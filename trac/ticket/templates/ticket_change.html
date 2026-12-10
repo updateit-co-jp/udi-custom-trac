@@ -172,7 +172,9 @@
   <div>
     # set edited_input = (text_inputs|default({})).get('edited_comment')
     ${jmacros.format_switch('edited_comment', edited_input.format
-                            if edited_input else 'wiki')}
+                            if edited_input else 'wiki',
+                            edited_input.get('baseline', '')
+                              if edited_input else '')}
     <textarea name="edited_comment"
               class="wikitext trac-fullwidth trac-resizable trac-autofocus"
               rows="10" cols="78">

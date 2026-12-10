@@ -17,6 +17,7 @@
 import csv
 from datetime import datetime
 import functools
+from hashlib import sha256
 import io
 import re
 
@@ -435,6 +436,7 @@ class TicketModule(Component):
         'edited_comment': ('edited_comment', N_("Comment")),
     }
     _text_formats = ('wiki', 'markdown')
+    _markdown_baseline_re = re.compile(r'[0-9a-f]{64}:(?:[0-9a-f]{64}|-)')
 
     @staticmethod
     def _comment_text(change):
@@ -442,18 +444,29 @@ class TicketModule(Component):
         return change['fields'].get('comment', {}).get('new') or ''
 
     @staticmethod
-    def _same_text(a, b):
-        def normalize(text):
-            return (text or '').replace('\r\n', '\n').replace('\r', '\n')
-        return normalize(a) == normalize(b)
+    def _normalize_editor_text(text):
+        return (text or '').replace('\r\n', '\n').replace('\r', '\n')
 
-    def _text_to_wiki(self, text, text_format, baseline=None):
+    @classmethod
+    def _same_text(cls, a, b):
+        return cls._normalize_editor_text(a) == cls._normalize_editor_text(b)
+
+    @classmethod
+    def _editor_text_digest(cls, text):
+        normalized = cls._normalize_editor_text(text)
+        return sha256(normalized.encode('utf-8')).hexdigest()
+
+    def _text_to_wiki(self, text, text_format, baseline=None,
+                      markdown_baseline=''):
         """Return the Trac Wiki text for the `text` typed in the given
         `text_format`.
 
         `baseline` is the saved Trac Wiki text of an existing field. When the
         text still is that text (in Trac Wiki), or its Markdown form,
         the saved text is returned unchanged.
+
+        `markdown_baseline` contains digests of the saved Wiki text and its
+        Markdown form taken at the format switch.
 
         Raises `ConversionError` if the text can't be converted.
         """
@@ -464,6 +477,19 @@ class TicketModule(Component):
             return text
         preserve = self.must_preserve_newlines
         if baseline is not None:
+            if self._markdown_baseline_re.fullmatch(markdown_baseline):
+                wiki_digest, markdown_digest = markdown_baseline.split(':')
+                unchanged = self._editor_text_digest(text) == markdown_digest
+                if self._editor_text_digest(baseline) == wiki_digest:
+                    if unchanged:
+                        return baseline
+                    return markdown_to_wiki(self.env, text, preserve)
+                if unchanged:
+                    raise ConversionError(_("The saved text changed after "
+                                            "you switched to Markdown. "
+                                            "Reload to edit the latest text."))
+            # Older clients and drafts without a current fingerprint can
+            # still compare against a conversion of the saved text.
             try:
                 as_markdown = wiki_to_markdown(self.env, baseline, preserve)
             except ConversionError:
@@ -498,11 +524,16 @@ class TicketModule(Component):
             known_format = text_format in self._text_formats
             inputs[key] = {'format': text_format if known_format else 'wiki',
                            'text': text}
+            markdown_baseline = req.args.get('markdown_baseline_' + name, '')
+            if text_format == 'markdown' and \
+                    self._markdown_baseline_re.fullmatch(markdown_baseline):
+                inputs[key]['baseline'] = markdown_baseline
             try:
                 if not known_format:
                     raise ConversionError(_("Invalid text format"))
                 req.args[name] = self._text_to_wiki(text, text_format,
-                                                    baseline)
+                                                    baseline,
+                                                    markdown_baseline)
             except ConversionError as e:
                 valid = False
                 for message in e.messages:
@@ -511,6 +542,8 @@ class TicketModule(Component):
                 # A comment draft that could not be converted has no preview.
                 req.args[name] = '' if name == 'edited_comment' \
                     else baseline or ''
+                if name == 'field_description':
+                    inputs[key]['conversion_failed'] = True
         return inputs, valid
 
     def _send_converted_text(self, req, ticket):
@@ -543,8 +576,21 @@ class TicketModule(Component):
                 result = wiki_to_markdown(self.env, text,
                                           self.must_preserve_newlines)
             else:
-                result = self._text_to_wiki(text, 'markdown', baseline)
+                result = self._text_to_wiki(text, 'markdown', baseline,
+                                           req.args.get('convert_baseline', ''))
             payload = {'ok': True, 'format': text_format, 'text': result}
+            if text_format == 'markdown' and baseline is not None:
+                try:
+                    original = result if self._same_text(text, baseline) else \
+                        wiki_to_markdown(self.env, baseline,
+                                         self.must_preserve_newlines)
+                except ConversionError:
+                    # Remember that the original has no comparable Markdown.
+                    digest = '-'
+                else:
+                    digest = self._editor_text_digest(original)
+                payload['baseline'] = '%s:%s' % (
+                    self._editor_text_digest(baseline), digest)
         except ConversionError as e:
             payload = {'ok': False, 'format': text_format,
                        'errors': e.messages}

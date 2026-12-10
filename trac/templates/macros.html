@@ -59,7 +59,7 @@
 <a tabindex="42" href="${href.wiki('WikiFormatting')}">WikiFormatting</a>
 # endmacro
 
-# macro format_switch(name, format='wiki')
+# macro format_switch(name, format='wiki', baseline='')
 {# Switch between Trac Wiki and Markdown for the textarea `name`.
    The chosen format is submitted as `<name>_format` (see markdown_editor.js).
  #}
@@ -72,6 +72,7 @@
           aria-pressed="${'true' if format == 'markdown' else 'false'}">${
     _("Markdown")}</button>
   <input type="hidden" name="${name}_format" value="${format}" />
+  <input type="hidden" name="markdown_baseline_${name}" value="${baseline}" />
   # if ticket_format_help:
   <span class="trac-format-help">
     ${_("Formatting help:")}

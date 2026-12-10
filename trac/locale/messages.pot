@@ -7552,21 +7552,21 @@ msgstr ""
 msgid "Markdown"
 msgstr ""
 
-#: trac/templates/macros.html:77
+#: trac/templates/macros.html:78
 msgid "Formatting help:"
 msgstr ""
 
-#: trac/ticket/web_ui.py:503 trac/ticket/web_ui.py:521
-#: trac/ticket/web_ui.py:699
+#: trac/ticket/web_ui.py:533 trac/ticket/web_ui.py:554
+#: trac/ticket/web_ui.py:746
 msgid "Invalid text format"
 msgstr ""
 
-#: trac/ticket/web_ui.py:510
+#: trac/ticket/web_ui.py:541
 #, python-format
 msgid "%(field)s: %(reason)s"
 msgstr ""
 
-#: trac/ticket/web_ui.py:539
+#: trac/ticket/web_ui.py:573
 msgid "Invalid field to convert"
 msgstr ""
 
@@ -7775,4 +7775,10 @@ msgstr ""
 msgid ""
 "Markdown editing is unavailable. Ask the site administrator to install "
 "markdown-it-py."
+msgstr ""
+
+#: trac/ticket/web_ui.py:488
+msgid ""
+"The saved text changed after you switched to Markdown. Reload to edit the"
+" latest text."
 msgstr ""

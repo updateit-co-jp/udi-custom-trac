@@ -1488,6 +1488,14 @@ class MarkdownInputTestCase(unittest.TestCase):
                           ('MarkdownFormatting', 'MarkdownFormatting')],
                          self.module._get_format_help(req))
 
+    def test_export_does_not_look_up_format_help(self):
+        req = MockRequest(self.env)
+        ticket = self._ticket()
+        with patch.object(self.module, '_get_format_help') as help_lookup:
+            data = self.module._prepare_data(req, ticket, absurls=True)
+            help_lookup.assert_not_called()
+        self.assertEqual([], data['ticket_format_help'])
+
     def test_create_with_wiki_description(self):
         req, data = self._create(field_description="= Title =\n''x''",
                                  field_description_format='wiki')
@@ -1511,7 +1519,8 @@ class MarkdownInputTestCase(unittest.TestCase):
         self.assertEqual(0, self._count())
         self.assertEqual('Description: Invalid text format',
                          str(req.chrome['warnings'][0]))
-        self.assertEqual({'format': 'wiki', 'text': 'draft'},
+        self.assertEqual({'format': 'wiki', 'text': 'draft',
+                          'conversion_failed': True},
                          data['text_inputs']['description'])
 
     def test_create_unsupported_markdown_is_rejected(self):
@@ -1521,7 +1530,8 @@ class MarkdownInputTestCase(unittest.TestCase):
         self.assertEqual(0, self._count())
         self.assertEqual(["Description: Horizontal rules are not supported."],
                          [str(w) for w in req.chrome['warnings']])
-        self.assertEqual({'format': 'markdown', 'text': text},
+        self.assertEqual({'format': 'markdown', 'text': text,
+                          'conversion_failed': True},
                          data['text_inputs']['description'])
 
     def test_create_wiki_only_description(self):
@@ -1822,6 +1832,84 @@ class MarkdownInputTestCase(unittest.TestCase):
         self.assertEqual(1, len(Ticket(self.env, 1)
                                 .get_comment_history(1)))
 
+    def test_unchanged_markdown_survives_newline_setting_change(self):
+        self.env.config.set('ticket', 'preserve_newlines', 'enabled')
+        old = "one\ntwo"
+        ticket = self._ticket(description=old)
+        ticket.save_changes('user1', old)
+        desc = self._convert(convert_format='markdown', convert_text=old)
+        edit = self._convert(convert_field='edited_comment', convert_cnum='1',
+                             convert_format='markdown', convert_text=old)
+        self.assertEqual("one\\\ntwo\n", desc['text'])
+        self.env.config.set('ticket', 'preserve_newlines', 'disabled')
+        del self.module.must_preserve_newlines
+        self.assertFalse(self.module.must_preserve_newlines)
+
+        with patch('trac.ticket.web_ui.wiki_to_markdown') as compare:
+            reply = self._convert(convert_format='wiki',
+                                  convert_text=desc['text'],
+                                  convert_baseline=desc['baseline'])
+            self.assertEqual(old, reply['text'])
+            self._update(field_description=desc['text'].replace('\n', '\r\n'),
+                         field_description_format='markdown',
+                         markdown_baseline_field_description=desc['baseline'])
+            self._post('/ticket/1', edit_comment='1', cnum_edit='1',
+                       edited_comment=edit['text'],
+                       edited_comment_format='markdown',
+                       markdown_baseline_edited_comment=edit['baseline'])
+            compare.assert_not_called()
+        ticket = Ticket(self.env, 1)
+        self.assertEqual(old, ticket['description'])
+        self.assertIsNone(ticket.get_change(2))
+        self.assertEqual(1, len(ticket.get_comment_history(1)))
+
+    def test_changed_markdown_does_not_convert_baseline_again(self):
+        old = "'''original'''"
+        self._ticket(description=old)
+        reply = self._convert(convert_format='markdown',
+                              convert_text="'''updated'''")
+        args = {'field_description_format': 'markdown',
+                'field_description': reply['text'],
+                'markdown_baseline_field_description': reply['baseline']}
+        with patch('trac.ticket.web_ui.wiki_to_markdown') as compare:
+            req, preview = self._update(submit=None, preview='1', **args)
+            self._update(**args)
+            compare.assert_not_called()
+        expected = "**updated**\n"
+        self.assertEqual(expected, preview['ticket']['description'])
+        self.assertEqual(expected, Ticket(self.env, 1)['description'])
+
+    def test_stale_markdown_baseline_does_not_overwrite_newer_comment(self):
+        old = "'''original'''"
+        ticket = self._ticket()
+        ticket.save_changes('user1', old)
+        reply = self._convert(convert_field='edited_comment', convert_cnum='1',
+                              convert_format='markdown', convert_text=old)
+        change = ticket.get_change(1)
+        ticket.modify_comment(change['date'], 'user1', 'newer')
+        req, data = self._post('/ticket/1', edit_comment='1', cnum_edit='1',
+                               edited_comment=reply['text'],
+                               edited_comment_format='markdown',
+                               markdown_baseline_edited_comment=
+                                   reply['baseline'])
+        self.assertIn('saved text changed', str(req.chrome['warnings'][0]))
+        self.assertEqual('newer',
+                         self.module._comment_text(ticket.get_change(1)))
+        self.assertEqual(reply['text'],
+                         data['text_inputs']['edited_comment']['text'])
+
+    def test_invalid_markdown_description_preserves_ticket_and_draft(self):
+        old = 'saved description'
+        self._ticket(description=old)
+        req, data = self._update(field_description='---',
+                                 field_description_format='markdown')
+        self.assertEqual(old, data['ticket']['description'])
+        self.assertEqual(old, Ticket(self.env, 1)['description'])
+        self.assertNotIn('description', data['change_preview']['fields'])
+        self.assertEqual({'format': 'markdown', 'text': '---',
+                          'conversion_failed': True},
+                         data['text_inputs']['description'])
+
     # Conflicts
 
     def test_markdown_comment_detects_collisions(self):
@@ -1853,8 +1941,10 @@ class MarkdownInputTestCase(unittest.TestCase):
         self._ticket(description="= T =\n''x''")
         reply = self._convert(convert_format='markdown',
                               convert_text="= T =\n''x''")
-        self.assertEqual({'ok': True, 'format': 'markdown',
-                          'text': "# T\n\n*x*\n"}, reply)
+        self.assertTrue(reply['ok'])
+        self.assertEqual('markdown', reply['format'])
+        self.assertEqual("# T\n\n*x*\n", reply['text'])
+        self.assertRegex(reply['baseline'], r'^[0-9a-f]{64}:[0-9a-f]{64}$')
         reply = self._convert(convert_format='wiki',
                               convert_text="# T\n\n*y*\n")
         self.assertEqual({'ok': True, 'format': 'wiki',
@@ -1940,6 +2030,8 @@ class MarkdownInputTestCase(unittest.TestCase):
         for args in ({'convert_format': 'html'},
                      {'convert_format': 'markdown',
                       'convert_field': 'summary'},
+                     {'convert_format': 'markdown',
+                      'convert_field': 'edited_comment'},
                      {'convert_format': 'markdown',
                       'convert_field': 'edited_comment',
                       'convert_cnum': 'x'}):
