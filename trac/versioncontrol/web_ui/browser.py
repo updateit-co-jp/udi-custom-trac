@@ -709,7 +709,7 @@ class BrowserModule(Component):
                                           node.path, rev=rev,
                                           format='txt')
             add_link(req, 'alternate', plain_href, _('Plain Text'),
-                     'text/plain')
+                     'text/plain', 'txt')
 
         # add ''Original Format'' alternate link (always)
         raw_href = req.href.export(rev or repos.youngest_rev,

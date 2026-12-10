@@ -196,7 +196,9 @@ class Environment(Component, ComponentManager):
 
     project_footer = Option('project', 'footer',
                             '<a href="https://github.com/updateit-co-jp/'
-                            'udi-custom-trac">GitHub Repository</a>',
+                            'udi-custom-trac" target="_blank"'
+                            ' rel="noopener noreferrer" class="trac-github"'
+                            ' aria-label="GitHub"></a>',
         """Page footer text (right-aligned).""")
 
     project_icon = Option('project', 'icon', 'common/trac.ico',

@@ -147,6 +147,21 @@ class WikiAdmin(Component):
                         loaded.append(page)
         return loaded
 
+    def _load_default_pages(self, ignore=(), create_only=()):
+        language = self.config.get('trac', 'default_language')
+        language = language.strip().lower().replace('-', '_').split('_', 1)[0]
+        if language != 'ja':
+            return self.load_pages(self.default_pages_dir, ignore, create_only)
+
+        localized_dir = os.path.join(self.default_pages_dir, 'ja')
+        localized_pages = set(os.listdir(localized_dir))
+        with self.env.db_transaction:
+            loaded = self.load_pages(self.default_pages_dir,
+                                     localized_pages.union(ignore),
+                                     create_only)
+            loaded.extend(self.load_pages(localized_dir, ignore, create_only))
+        return loaded
+
     def _complete_page(self, args):
         if len(args) == 1:
             return self.get_wiki_list()
@@ -231,9 +246,8 @@ class WikiAdmin(Component):
         self._load_or_replace(paths, replace=True)
 
     def _do_upgrade(self):
-        names = self.load_pages(self.default_pages_dir,
-                                ignore=['WikiStart', 'SandBox'],
-                                create_only=['InterMapTxt'])
+        names = self._load_default_pages(ignore=('WikiStart', 'SandBox'),
+                                         create_only=('InterMapTxt',))
         printout(_("Upgrade done: %(count)s pages upgraded.",
                    count=len(names)))
 
@@ -263,7 +277,7 @@ class WikiAdmin(Component):
             return
         self.log.info("Installing default wiki pages")
         with self.env.db_transaction:
-            for name in self.load_pages(self.default_pages_dir):
+            for name in self._load_default_pages():
                 if name not in ('InterMapTxt', 'SandBox', 'WikiStart'):
                     page = model.WikiPage(self.env, name)
                     page.readonly = 1

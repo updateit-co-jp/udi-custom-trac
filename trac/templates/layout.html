@@ -151,6 +151,7 @@
     #   endfor
 
     #   if 'alternate' in chrome.links:
+    #   set format_labels = {'txt': 'TXT', 'csv': 'CSV', 'tab': 'TSV'}
     <div id="altlinks">
       <h3>${_("Download in other formats:")}</h3>
       <ul>
@@ -158,7 +159,7 @@
         <li class="${first_last(loop.index0, chrome.links.alternate)}">
           <a rel="nofollow" href="${link.href}"
              ${{'class': classes(link.class)}|htmlattr}>
-            ${link.title}</a>
+            ${format_labels.get(link.class|string, link.title)}</a>
         </li>
         # endfor
       </ul>

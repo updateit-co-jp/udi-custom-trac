@@ -18,7 +18,7 @@
     <!-- # endblock head (placeholder in theme.html) -->
   </head> {# jinjacheck: "()" OK #}
 
-  <body>
+  <body class="trac-layout">
     # block body
     <!-- # block body (content inherited from theme.html) -->
     <!--   # include 'site_header.html' (theme.html) -->
@@ -143,16 +143,11 @@
       <!-- # endblock content (placeholder in theme.html) -->
     </div>
 
-    <div id="footer"><hr/>
+    <div id="footer" role="contentinfo"><hr/>
       <p class="left">
-        # set trac_version
         <a href="${href.about()}"><strong>Trac ${trac.version}</strong></a>
-        # endset
-        # trans trac_version, maintainer = 'update it, Inc.'
-
-        Powered by ${trac_version} · Maintained by ${maintainer}
-
-        # endtrans
+        by <a href="https://www.updateit.co.jp" target="_blank"
+              rel="noopener noreferrer">update it, Inc.</a>
       </p>
       <p class="right">${chrome.footer}</p>
     </div>

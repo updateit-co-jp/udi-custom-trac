@@ -2182,36 +2182,33 @@ msgstr ""
 
 #: trac/templates/about.html:33
 msgid ""
-"Trac is a web-based software project management and bug/issue tracking "
-"system emphasizing ease of use and low ceremony. It provides an "
-"integrated Wiki, an interface to version control systems, and a number of"
-" convenient ways to stay on top of events and changes within a project."
+"udi-custom-trac is a fork of Trac maintained by update it, Inc. Trac is a "
+"web-based project management tool that combines issue tracking, a Wiki, "
+"and version control integration."
 msgstr ""
 
-#: trac/templates/about.html:45
+#: trac/templates/about.html:43
 msgid "online"
 msgstr ""
 
-#: trac/templates/about.html:47
+#: trac/templates/about.html:45
 #, python-format
 msgid ""
-"Trac is distributed under the modified BSD License.<br /> The complete "
-"text of the license can be found %(online)s as well as in the "
-"<code>COPYING</code> file included in the distribution."
+"udi-custom-trac is distributed under the modified BSD License. The full "
+"license is available %(online)s and in the <code>COPYING</code> file "
+"included in the distribution."
 msgstr ""
 
-#: trac/templates/about.html:57
-msgid "python powered"
+#: trac/templates/about.html:54
+msgid "UDI version:"
 msgstr ""
 
-#: trac/templates/about.html:63
-#, python-format
-msgid "Please visit the Trac open source project: %(teo)s"
+#: trac/templates/about.html:55
+msgid "Upstream Trac:"
 msgstr ""
 
-#: trac/templates/about.html:73
-#, python-format
-msgid "Copyright &copy; %(year)s %(edgewall)s"
+#: trac/templates/about.html:62
+msgid "All rights reserved."
 msgstr ""
 
 #: trac/templates/attach_file_form.html:24
@@ -2749,11 +2746,6 @@ msgstr ""
 
 #: trac/templates/theme.html:113
 msgid "Context Navigation"
-msgstr ""
-
-#: trac/templates/theme.html:151
-#, python-format
-msgid "Powered by %(trac_version)s · Maintained by %(maintainer)s"
 msgstr ""
 
 #: trac/ticket/admin.py:39
