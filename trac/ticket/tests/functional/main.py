@@ -312,7 +312,8 @@ class TestTicketMarkdownEditComment(MarkdownEditorTestCase):
         """Switch the format of an existing comment while editing it."""
         tid = self._tester.create_ticket()
         self._tester.go_to_ticket(tid)
-        tc.formvalue('propertyform', 'comment', "'''bold''' and ''it''")
+        original = "'''bold''' and ''it''\n\n{{{\n#!python\nprint(1)\n}}}"
+        tc.formvalue('propertyform', 'comment', original)
         tc.submit('submit')
         field = 'edited_comment'
         area = '#trac-comment-editor textarea'
@@ -323,11 +324,11 @@ class TestTicketMarkdownEditComment(MarkdownEditorTestCase):
         self.choose(field, 'markdown')
         self.wait_for_format(field, 'markdown')
         self.assertFalse(self.toolbar_displayed(area))
-        self.assertEqual("**bold** and *it*",
+        self.assertEqual("**bold** and *it*\n\n```python\nprint(1)\n```",
                          self.find(area).get_property('value').strip())
         self.choose(field, 'wiki')
         self.wait_for_format(field, 'wiki')
-        self.assertEqual("'''bold''' and ''it''",
+        self.assertEqual(original,
                          self.find(area).get_property('value').strip())
         self.choose(field, 'markdown')
         self.wait_for_format(field, 'markdown')
@@ -350,6 +351,14 @@ class TestTicketMarkdownEditComment(MarkdownEditorTestCase):
         self.assertEqual('markdown', self.format_of(field))
         self.assertEqual("<b>html</b>",
                          self.find(area).get_property('value').strip())
+        tc.submit('cancel_comment')
+        tc.url(r'.*/ticket/%s#comment:1$' % tid)
+        self.assertFalse(self.find_all('#trac-comment-editor'))
+        tc.go('%s/ticket/%s?cnum_edit=1#comment:1' % (self._tester.url, tid))
+        self.assertEqual('wiki', self.format_of(field))
+        self.assertEqual(original, self.find(area).get_property('value'))
+        self.choose(field, 'markdown')
+        self.wait_for_format(field, 'markdown')
         self.type_text(area, "## New *text*")
         tc.submit('edit_comment')
         tc.url(r'.*/ticket/%s#comment:1' % tid)
@@ -359,13 +368,13 @@ class TestTicketMarkdownEditComment(MarkdownEditorTestCase):
 
 class TestTicketMarkdownDescription(MarkdownEditorTestCase):
     def runTest(self):
-        """Switch the description of an existing ticket, which keeps text
-        that Markdown can't express as long as it isn't changed."""
+        """Save Wiki-only formatting after Markdown conversion is refused."""
         # a ticket from before Markdown, whose text can't be converted
         env = self._testenv.get_trac_environment()
         ticket = Ticket(env)
+        original = "\n= Title =\n----\n[[BR]]\ntrailing spaces  "
         ticket.populate({'summary': 'Legacy', 'reporter': 'admin',
-                         'description': "= Title =\n----\n[[BR]]\n"})
+                         'description': original})
         tid = ticket.insert()
         self._tester.ticketcount += 1
         self._tester.go_to_ticket(tid)
@@ -380,19 +389,17 @@ class TestTicketMarkdownDescription(MarkdownEditorTestCase):
         tc.formvalue('propertyform', 'comment', 'Thank you')
         tc.submit('submit')
         tc.url(r'.*/ticket/%s#comment:1' % tid)
-        self.assertEqual("= Title =\n----\n[[BR]]",
-                         self.find(area).get_property('value').strip()
-                         .replace('\r\n', '\n'))
+        self.assertEqual(original, self.find(area).get_property('value'))
         self.assertFalse(self.find_all('#changelog .trac-field-description'))
-        # changing it is refused, whichever the input format
+        # Editing in Wiki keeps the formatting and whitespace.
         self.expand_modify_ticket()
         textarea = self.find(area)
         textarea.send_keys("\nmore")
         tc.submit('submit')
-        self.assertIn('Horizontal rules are not supported',
-                      self.find('#trac-preview-warning').text)
+        tc.url(r'.*/ticket/%s#comment:2' % tid)
         self.assertEqual('wiki', self.format_of(field))
-        self.assertIn("more", self.find(area).get_property('value'))
+        self.assertEqual(original + "\nmore",
+                         self.find(area).get_property('value'))
 
 
 class TestTicketMarkdownRevertDescription(MarkdownEditorTestCase):

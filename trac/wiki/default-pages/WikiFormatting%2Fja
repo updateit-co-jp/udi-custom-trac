@@ -4,7 +4,7 @@
 
 Trac Wiki 形式は、Wiki ページなどで文章に見出しや装飾を付けたり、チケットや変更セットにリンクしたりするための書式です。このガイドではよく使う記法を例とともに紹介します。詳しい仕様と追加の例は [wiki:WikiFormatting 英語版] を参照してください。
 
-チケットの説明やコメントでは、Trac Wiki 形式で入力した場合でも、Markdown と相互変換できる書式に限り保存できます。対応する書式と制約は [wiki:MarkdownFormatting/ja チケットの Markdown 書式] にまとめています。
+チケットの説明やコメントは Trac Wiki 形式のまま編集・保存できます。Markdown に切り替えられる書式は [wiki:MarkdownFormatting/ja チケットの Markdown 書式] を参照してください。
 
 [[PageOutline(2-3, 目次)]]
 

@@ -16,7 +16,7 @@ holds the structures both formats can express:
 Blocks
   ``('p', inlines)``, ``('h', level, inlines)``, ``('quote', blocks)``,
   ``('list', ordered, start, items)`` where an item is
-  ``(inlines, sublists)``, ``('code', text)`` and
+  ``(inlines, sublists)``, ``('code', text, language)`` and
   ``('table', header, rows)`` where header and rows hold lists of inlines.
 
 Inlines
@@ -40,6 +40,7 @@ from markdown_it.rules_block.table import table
 
 from trac.util.text import unquote_label
 from trac.util.translation import _
+from trac.wiki.api import WikiSystem
 from trac.wiki.parser import WikiParser
 
 __all__ = ['ConversionError', 'markdown_to_wiki', 'wiki_to_markdown']
@@ -71,6 +72,15 @@ _ATTACHMENT_RE = re.compile(r'[^\s:/\\,()\[\]\'"<>|!]+$')
 
 _FENCE_RE = re.compile(r'`+')
 _IMAGE_LIKE_RE = re.compile(r'!\[[^\]]*\]\([^)]*\)')
+
+# Trac Wiki processors have uses beyond syntax highlighting. Keep this list
+# to the common names that identify source code in both formats.
+_CODE_LANGUAGES = frozenset(('bash', 'c', 'cpp', 'css', 'diff', 'java',
+                             'js', 'json', 'python', 'ruby', 'sh', 'sql',
+                             'xml', 'yaml'))
+_MAX_CONVERSION_SIZE = 65536
+_MAX_LINE_WORK = 1024 * 1024
+_MAX_WIKI_NESTING = 20
 
 
 def _unsupported(message):
@@ -309,12 +319,13 @@ class _MarkdownReader(object):
                 node, idx = self._list(tokens, idx)
                 blocks.append(node)
             elif ttype in ('fence', 'code_block'):
-                if ttype == 'fence' and tok.info.strip():
-                    _unsupported(_("Code blocks with a language are not "
-                                   "supported."))
+                language = tok.info.strip()
+                if language and language not in _CODE_LANGUAGES:
+                    _unsupported(_("Unsupported code block language: "
+                                   "%(language)s", language=language))
                 if not tok.content:
                     _unsupported(_("Empty code blocks are not supported."))
-                blocks.append(('code', tok.content))
+                blocks.append(('code', tok.content, language))
                 idx += 1
             elif ttype == 'table_open':
                 node, idx = self._table(tokens, idx)
@@ -482,6 +493,7 @@ class _WikiReader(object):
 
     def __init__(self, env, preserve):
         self.preserve = preserve
+        self.wiki = WikiSystem(env)
         self.parser = WikiParser(env)
         self.rules = self.parser.rules
         self.helpers = self.parser.helper_patterns
@@ -492,7 +504,7 @@ class _WikiReader(object):
 
     # Blocks
 
-    def _blocks(self, lines):
+    def _blocks(self, lines, depth=0):
         blocks = []
         para = []
         idx = 0
@@ -516,6 +528,8 @@ class _WikiReader(object):
                     blocks.append(node)
                     continue
             if line.strip().startswith('>'):
+                if depth >= _MAX_WIKI_NESTING:
+                    _unsupported(_("The text has too many nested blocks."))
                 flush()
                 quoted = []
                 while idx < len(lines) and lines[idx].strip().startswith('>'):
@@ -524,7 +538,7 @@ class _WikiReader(object):
                     idx += 1
                 if all(not l or l[0] in '> ' for l in quoted):
                     quoted = [l[bool(l and l[0] == ' '):] for l in quoted]
-                blocks.append(('quote', self._blocks(quoted)))
+                blocks.append(('quote', self._blocks(quoted, depth + 1)))
                 continue
             line = line.replace('\t', ' ' * 8)
             if line.startswith('----'):
@@ -569,12 +583,28 @@ class _WikiReader(object):
         return ('h', depth, self._inline_line(text.strip()))
 
     def _code(self, lines, idx, start):
-        if start.group(2):
-            _unsupported(_("Wiki processors are not supported."))
         prefix = lines[idx].split(WikiParser.STARTBLOCK, 1)[0]
+        processor = start
+        header = lines[idx]
         depth = 1
         buf = []
         idx += 1
+        if not start.group(2) and idx < len(lines):
+            directive = WikiParser._processor_re.match(lines[idx])
+            if directive:
+                processor = directive
+                header = lines[idx]
+                prefix = directive.group(1)
+                idx += 1
+        language = processor.group(2) or ''
+        if language:
+            if language not in _CODE_LANGUAGES or \
+                    header[processor.end():].strip():
+                _unsupported(_("This Wiki processor cannot be converted."))
+            # The formatter looks up macros before MIME types.
+            if any(language in (provider.get_macros() or ())
+                   for provider in self.wiki.macro_providers):
+                _unsupported(_("This Wiki processor cannot be converted."))
         while idx < len(lines):
             line = lines[idx]
             if '}}}' not in line and WikiParser._startblock_re.match(line):
@@ -591,13 +621,11 @@ class _WikiReader(object):
                              WikiParser._startblock_re.match(l)
                              for l in buf):
             _unsupported(_("Nested code blocks are not supported."))
-        if buf and buf[0].strip().startswith('#!'):
-            _unsupported(_("Wiki processors are not supported."))
         if not buf:
             _unsupported(_("Empty code blocks are not supported."))
         if prefix and all(not line or line.startswith(prefix) for line in buf):
             buf = [line[len(prefix):] for line in buf]
-        return ('code', ''.join(line + '\n' for line in buf)), idx + 1
+        return ('code', ''.join(line + '\n' for line in buf), language), idx + 1
 
     def _table(self, lines, idx):
         rows = []
@@ -650,6 +678,8 @@ class _WikiReader(object):
         last_items = []
 
         def new_list(indent, ordered, start):
+            if len(stack) >= _MAX_WIKI_NESTING:
+                _unsupported(_("The text has too many nested blocks."))
             node = [indent, ordered, start, []]
             if stack:
                 parent_item = stack[-1][3][-1]
@@ -674,8 +704,11 @@ class _WikiReader(object):
                     continue
                 break
             indent = len(match.group(1))
-            ordered = match.group(3) is not None
-            start = int(match.group(3)) if ordered else 1
+            number = match.group(3)
+            if number and len(number) > 9:
+                _unsupported(_("The list start number is too long."))
+            ordered = number is not None
+            start = int(number) if ordered else 1
             while stack and stack[-1][0] > indent:
                 stack.pop()
             if stack and stack[-1][0] == indent and stack[-1][1] != ordered:
@@ -861,7 +894,7 @@ class _MarkdownWriter(object):
             body = block[1]
             runs = [len(m) for m in _FENCE_RE.findall(body)]
             fence = '`' * max(3, max(runs or [0]) + 1)
-            return '%s\n%s%s' % (fence, body, fence)
+            return '%s%s\n%s%s' % (fence, block[2], body, fence)
         if kind == 'table':
             return self._table(block)
         raise AssertionError(kind)
@@ -976,7 +1009,9 @@ class _WikiWriter(object):
         if kind == 'list':
             return self._list(block, 0)
         if kind == 'code':
-            return '{{{\n%s}}}' % block[1]
+            body, language = block[1:]
+            directive = '#!' + language if language else ''
+            return '{{{%s\n%s}}}' % (directive, body)
         if kind == 'table':
             return self._table(block)
         raise AssertionError(kind)
@@ -1080,13 +1115,31 @@ class _WikiWriter(object):
 # ---------------------------------------------------------------------------
 # Public API
 
+def _check_conversion_size(text):
+    if len(text) > _MAX_CONVERSION_SIZE:
+        raise ConversionError(_("The text is too long to convert "
+                                "(maximum %(num)s characters).",
+                                num=_MAX_CONVERSION_SIZE))
+    # A length limit alone permits many costly retries in inline matching.
+    # Charge long lines cumulatively while allowing normally wrapped text.
+    work = 0
+    for line in re.split(r'\r\n?|\n', text):
+        length = len(line)
+        work += length * max(0, length - 256)
+        if work > _MAX_LINE_WORK:
+            raise ConversionError(_("The text has too much content on long "
+                                    "lines to convert."))
+
+
 def _convert(source, reader, writer, back_reader, preserve):
+    _check_conversion_size(source)
     source = source.replace('\r\n', '\n').replace('\r', '\n')
     try:
         model = reader.parse(source)
     except _Unsupported as e:
         raise ConversionError(str(e))
     result = writer.write(model)
+    _check_conversion_size(result)
     try:
         again = back_reader.parse(result)
     except _Unsupported as e:
@@ -1109,7 +1162,7 @@ def markdown_to_wiki(env, text, preserve_newlines=False):
     Raises `ConversionError` if the text uses something the Trac Wiki
     can't express or the result can't be read back unchanged.
     """
-    if not text or not text.strip():
+    if not text:
         return ''
     return _convert(text, _MarkdownReader(preserve_newlines),
                     _WikiWriter(env, preserve_newlines),
@@ -1123,7 +1176,7 @@ def wiki_to_markdown(env, text, preserve_newlines=False):
     supported syntax) can't express or the result can't be read back
     unchanged.
     """
-    if not text or not text.strip():
+    if not text:
         return ''
     return _convert(text, _WikiReader(env, preserve_newlines),
                     _MarkdownWriter(preserve_newlines),

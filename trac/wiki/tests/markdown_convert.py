@@ -92,6 +92,28 @@ class MarkdownConvertTestCase(unittest.TestCase):
         self.assertEqual("{{{\na\n}}}\n", self.to_wiki("    a\n"))
         self.assertEqual("````\n```\n````\n", self.to_md("{{{\n```\n}}}"))
 
+    def test_code_block_with_language(self):
+        code = "print(1)\n"
+        md = "```python\n" + code + "```\n"
+        inline = "{{{#!python\n" + code + "}}}\n"
+        separate = "{{{\n  #!python\n  " + code + "}}}\n"
+        self.assertEqual(inline, self.to_wiki(md))
+        for wiki in (inline, separate):
+            self.assertEqual(md, self.to_md(wiki))
+            self.assertEqual(self.render(inline), self.render(wiki))
+
+    def test_quoted_code_block_with_language(self):
+        wiki = "> {{{#!python\n>   print(1)\n> }}}\n"
+        md = "> ```python\n>   print(1)\n> ```\n"
+        self.assertEqual(md, self.to_md(wiki))
+        self.assertEqual(wiki, self.to_wiki(md))
+
+    def test_code_block_with_directive_as_body(self):
+        md = "```sh\n#!/bin/sh\necho hi\n```\n"
+        wiki = "{{{#!sh\n#!/bin/sh\necho hi\n}}}\n"
+        self.assertEqual(wiki, self.to_wiki(md))
+        self.assertEqual(md, self.to_md(wiki))
+
     def test_links(self):
         self.assertEqual("[https://example.com/a?b=1&c=2 Example]\n",
                          self.to_wiki("[Example](https://example.com/a?b=1&c=2)"))
@@ -226,7 +248,9 @@ class MarkdownConvertTestCase(unittest.TestCase):
                 ("a\n\n---", "Horizontal"),
                 ("<div>x</div>", "HTML"),
                 ("a <b>x</b>", "HTML"),
-                ("```python\nx\n```", "language"),
+                ("```html\nx\n```", "language"),
+                ("```python lineno\nx\n```", "language"),
+                ("```\n#!python\nx\n```", "changing"),
                 ("| a | b |\n|:--|--:|\n| 1 | 2 |", "alignment"),
                 ("![a](https://e.com/a.png =10x10)", "sizes"),
                 ("![a](a.png){width=10}", "attributes"),
@@ -254,8 +278,11 @@ class MarkdownConvertTestCase(unittest.TestCase):
                 ("[[Image(a.png, nolink, left)]]", "option"),
                 ("[[Image(wiki:Foo:a.png, nolink)]]", "source"),
                 ("[[TracGuideToc]]", "macro"),
-                ("{{{#!python\nx\n}}}", "processor"),
-                ("{{{\n#!python\nx\n}}}", "processor"),
+                ("{{{#!python lineno=3 marks=3\nx\n}}}", "processor"),
+                ("{{{\n#!python lineno\nx\n}}}", "processor"),
+                ("{{{#!div\nx\n}}}", "processor"),
+                ("{{{#!html\nx\n}}}", "processor"),
+                ("{{{#!unknown\nx\n}}}", "processor"),
                 ("__u__", "style"),
                 ("~~s~~", "style"),
                 (",,s,,", "style"),
@@ -286,6 +313,15 @@ class MarkdownConvertTestCase(unittest.TestCase):
         except ConversionError as e:
             self.assertEqual(["Horizontal rules are not supported."],
                              e.messages)
+
+    def test_conversion_limits(self):
+        for convert in (self.to_md, self.to_wiki):
+            self.assertUnsupported(convert, 'word\n' * 14000, 'too long')
+            self.assertUnsupported(convert, 'word ' * 300, 'long lines')
+            self.assertUnsupported(convert, ('word ' * 100 + '\n') * 10,
+                                   'long lines')
+        self.assertUnsupported(self.to_md, '> ' * 21 + 'quote',
+                               'nested blocks')
 
     # Rendering by the Trac formatter
 

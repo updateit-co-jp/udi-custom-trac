@@ -60,6 +60,7 @@ from trac.web.chrome import (
     add_stylesheet, add_warning, auth_link, chrome_info_script, prevnext_nav,
     web_context
 )
+from trac.wiki.api import WikiSystem
 from trac.wiki.formatter import format_to, format_to_html
 from trac.wiki.markdown_convert import (
     ConversionError, markdown_to_wiki, wiki_to_markdown
@@ -456,13 +457,12 @@ class TicketModule(Component):
 
         Raises `ConversionError` if the text can't be converted.
         """
-        preserve = self.must_preserve_newlines
         if text_format == 'wiki':
             if baseline is not None and self._same_text(text, baseline):
                 # browsers submit CRLF, keep the saved text as it is
                 return baseline
-            wiki_to_markdown(self.env, text, preserve)  # check only
             return text
+        preserve = self.must_preserve_newlines
         if baseline is not None:
             try:
                 as_markdown = wiki_to_markdown(self.env, baseline, preserve)
@@ -535,23 +535,12 @@ class TicketModule(Component):
             baseline = self._comment_text(change)
         else:
             raise HTTPBadRequest(_("Invalid field to convert"))
-        preserve = self.must_preserve_newlines
         try:
             if text_format == 'markdown':
-                result = wiki_to_markdown(self.env, text, preserve)
+                result = wiki_to_markdown(self.env, text,
+                                          self.must_preserve_newlines)
             else:
-                result = None
-                if baseline is not None:
-                    try:
-                        as_markdown = wiki_to_markdown(self.env, baseline,
-                                                       preserve)
-                    except ConversionError:
-                        pass
-                    else:
-                        if self._same_text(text, as_markdown):
-                            result = baseline
-                if result is None:
-                    result = markdown_to_wiki(self.env, text, preserve)
+                result = self._text_to_wiki(text, 'markdown', baseline)
             payload = {'ok': True, 'format': text_format, 'text': result}
         except ConversionError as e:
             payload = {'ok': False, 'format': text_format,
@@ -703,10 +692,16 @@ class TicketModule(Component):
 
         if req.is_xhr and 'preview_comment' in req.args:
             req.perm(self.realm, id, version).require('TICKET_VIEW')
-            if 'edited_comment_format' in req.args:
-                change = model.Ticket(self.env, id).get_change(
-                    req.args.getint('cnum_edit'))
-                baseline = self._comment_text(change) if change else None
+            text_format = req.args.get('edited_comment_format', 'wiki')
+            if text_format != 'wiki':
+                baseline = None
+                if text_format == 'markdown':
+                    ticket = model.Ticket(self.env, id, version=version)
+                    cnum = req.args.getint('cnum_edit')
+                    req.perm(Resource('comment', cnum, parent=ticket.resource)) \
+                       .require('TICKET_EDIT_COMMENT')
+                    change = ticket.get_change(cnum)
+                    baseline = self._comment_text(change) if change else None
                 self._convert_text_inputs(req, {'edited_comment': baseline})
             context = web_context(req, self.realm, id, version)
             escape_newlines = self.must_preserve_newlines
@@ -984,7 +979,19 @@ class TicketModule(Component):
         return {'ticket': ticket, 'to_utimestamp': to_utimestamp,
                 'context': web_context(req, ticket.resource, absurls=absurls),
                 'preserve_newlines': self.must_preserve_newlines,
+                'ticket_format_help': self._get_format_help(req),
                 'emtpy': empty}
+
+    def _get_format_help(self, req):
+        wiki = WikiSystem(self.env)
+        suffix = '/' + req.locale.language if req.locale else ''
+        pages = []
+        for name in ('WikiFormatting', 'MarkdownFormatting'):
+            for page in (name + suffix, name):
+                if wiki.has_page(page):
+                    pages.append((page, name))
+                    break
+        return pages
 
     def _cc_list(self, cc):
         return Chrome(self.env).cc_list(cc)

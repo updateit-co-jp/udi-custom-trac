@@ -19,7 +19,7 @@ import unittest
 from trac.core import Component, TracError, implements
 from trac.perm import PermissionCache, PermissionError, PermissionSystem
 from trac.resource import Resource, ResourceNotFound
-from trac.test import EnvironmentStub, MockRequest, makeSuite
+from trac.test import EnvironmentStub, Mock, MockRequest, makeSuite
 from trac.ticket.api import (ITicketActionController, ITicketManipulator,
                              TicketSystem)
 from trac.ticket.model import Milestone, Ticket, Version
@@ -32,6 +32,7 @@ from trac.web.api import HTTPBadRequest, RequestDone
 from trac.web.chrome import Chrome
 from trac.web.main import RequestDispatcher
 from trac.wiki.markdown_convert import markdown_to_wiki, wiki_to_markdown
+from trac.wiki.model import WikiPage
 from tracopt.perm.config_perm_provider import ExtraPermissionsProvider
 
 
@@ -1473,6 +1474,19 @@ class MarkdownInputTestCase(unittest.TestCase):
         self.assertEqual("= Title =\n\n**bold** [ticket:1 l]\n",
                          Ticket(self.env, 1)['description'])
 
+    def test_format_help_uses_existing_pages(self):
+        req = MockRequest(self.env, locale=Mock(language='ja'))
+        pages = self.module._get_format_help(req)
+        self.assertEqual([], pages)
+        for name in ('WikiFormatting', 'WikiFormatting/ja',
+                     'MarkdownFormatting'):
+            page = WikiPage(self.env, name)
+            page.text = name
+            page.save('user1', '')
+        self.assertEqual([('WikiFormatting/ja', 'WikiFormatting'),
+                          ('MarkdownFormatting', 'MarkdownFormatting')],
+                         self.module._get_format_help(req))
+
     def test_create_with_wiki_description(self):
         req, data = self._create(field_description="= Title =\n''x''",
                                  field_description_format='wiki')
@@ -1484,13 +1498,11 @@ class MarkdownInputTestCase(unittest.TestCase):
         self._create(field_description=text)
         self.assertEqual(text, Ticket(self.env, 1)['description'])
 
-    def test_create_unsupported_text_without_format_is_rejected(self):
+    def test_create_wiki_only_text_without_format(self):
         text = "= Title =\n[[BR]]"
         req, data = self._create(field_description=text)
-        self.assertEqual(0, self._count())
-        self.assertIn('Unsupported macro', str(req.chrome['warnings'][0]))
-        self.assertEqual({'format': 'wiki', 'text': text},
-                         data['text_inputs']['description'])
+        self.assertIsNone(data)
+        self.assertEqual(text, Ticket(self.env, 1)['description'])
 
     def test_create_unknown_format_is_rejected(self):
         req, data = self._create(field_description='draft',
@@ -1511,14 +1523,12 @@ class MarkdownInputTestCase(unittest.TestCase):
         self.assertEqual({'format': 'markdown', 'text': text},
                          data['text_inputs']['description'])
 
-    def test_create_unsupported_wiki_is_rejected(self):
-        text = "text\n----\n"
+    def test_create_wiki_only_description(self):
+        text = "text\n----\n{{{#!python lineno\nprint(1)\n}}}"
         req, data = self._create(field_description=text,
                                  field_description_format='wiki')
-        self.assertEqual(0, self._count())
-        self.assertEqual(1, len(req.chrome['warnings']))
-        self.assertEqual({'format': 'wiki', 'text': text},
-                         data['text_inputs']['description'])
+        self.assertIsNone(data)
+        self.assertEqual(text, Ticket(self.env, 1)['description'])
 
     def test_create_rejected_by_other_validation_keeps_draft(self):
         text = "**draft**"
@@ -1578,22 +1588,20 @@ class MarkdownInputTestCase(unittest.TestCase):
                          Ticket(self.env, 1).get_change(1)['fields']
                          ['comment']['new'])
 
-    def test_changed_fields_without_format_are_validated(self):
+    def test_changed_wiki_only_fields_without_format(self):
         original = self._ticket(description="old description")
         original.save_changes('user1', 'old comment')
-        req, data = self._update(field_description='[[BR]]', comment='[[BR]]')
-        self.assertIsNotNone(data)
-        self.assertEqual(2, len(req.chrome['warnings']))
+        self._update(field_description='[[BR]]', comment='[[BR]]')
+        text = '{{{#!python lineno\nprint(1)\n}}}'
         req, data = self._post('/ticket/1', edit_comment='1', cnum_edit='1',
-                               edited_comment='[[BR]]',
+                               edited_comment=text,
                                view_time=self._view_time())
-        self.assertIsNotNone(data)
-        self.assertIn('Unsupported macro', str(req.chrome['warnings'][0]))
+        self.assertIsNone(data)
         ticket = Ticket(self.env, 1)
-        self.assertEqual('old description', ticket['description'])
-        self.assertEqual('old comment', ticket.get_change(1)
-                                        ['fields']['comment']['new'])
-        self.assertIsNone(ticket.get_change(2))
+        self.assertEqual('[[BR]]', ticket['description'])
+        self.assertEqual(text, self.module._comment_text(ticket.get_change(1)))
+        self.assertEqual('[[BR]]',
+                         self.module._comment_text(ticket.get_change(2)))
 
     def test_add_comment_with_unsupported_markdown_is_rejected(self):
         self._ticket()
@@ -1608,13 +1616,16 @@ class MarkdownInputTestCase(unittest.TestCase):
         # nothing of the comment is previewed
         self.assertFalse(data['change_preview']['comment'])
 
-    def test_add_comment_with_unsupported_wiki_is_rejected(self):
-        self._ticket()
-        req, data = self._update(comment="x\n{{{#!div\ny\n}}}",
-                                 comment_format='wiki')
-        self.assertIsNone(Ticket(self.env, 1).get_change(1))
-        self.assertEqual(1, len(req.chrome['warnings']))
-        self.assertEqual('wiki', data['text_inputs']['comment']['format'])
+    def test_add_wiki_reply_with_processor(self):
+        ticket = self._ticket()
+        ticket.save_changes('user1', '{{{#!python lineno\nprint(1)\n}}}')
+        text = ("Replying to [comment:1 user1]:\n"
+                "> {{{#!python lineno\n> print(1)\n> }}}\n\nThanks.")
+        req, data = self._update(comment=text, comment_format='wiki',
+                                 replyto='1', submit=None, preview='1')
+        self.assertEqual(text, data['change_preview']['comment'])
+        self._update(comment=text, comment_format='wiki', replyto='1')
+        self.assertEqual(text, self.module._comment_text(ticket.get_change(2)))
 
     def test_comment_preview_equals_saved_comment(self):
         self._ticket()
@@ -1664,6 +1675,34 @@ class MarkdownInputTestCase(unittest.TestCase):
         self.assertEqual("''old''", Ticket(self.env, 1).get_change(1)
                                     ['fields']['comment']['new'])
 
+    def test_xhr_comment_preview_permissions(self):
+        ticket = self._ticket()
+        ticket.save_changes('user1', "old")
+        ps = PermissionSystem(self.env)
+        ps.revoke_permission('anonymous', 'TICKET_VIEW')
+        ps.grant_permission('viewer', 'TICKET_VIEW')
+
+        def preview(authname, text_format, text, expected=None):
+            req = MockRequest(self.env, method='POST', path_info='/ticket/1',
+                              authname=authname,
+                              args={'preview_comment': '1', 'cnum_edit': '1',
+                                    'edited_comment_format': text_format,
+                                    'edited_comment': text})
+            req.environ['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest'
+            self.assertTrue(self.module.match_request(req))
+            if expected is None:
+                with self.assertRaises(PermissionError):
+                    self.module.process_request(req)
+            else:
+                with self.assertRaises(RequestDone):
+                    self.module.process_request(req)
+                self.assertIn(expected, req.response_sent.getvalue())
+
+        preview('anonymous', 'wiki', 'text')
+        preview('viewer', 'markdown', '*preview*')
+        preview('viewer', 'wiki', 'one[[BR]]two', b'one<br />two')
+        preview('user1', 'markdown', '*preview*', b'<em>preview</em>')
+
     # Existing text
 
     def test_unsupported_old_description_is_kept(self):
@@ -1696,20 +1735,19 @@ class MarkdownInputTestCase(unittest.TestCase):
         self.assertEqual({'comment'},
                          set(Ticket(self.env, 1).get_change(1)['fields']))
 
-    def test_changed_unsupported_description_is_rejected(self):
+    def test_changed_wiki_only_description_is_saved(self):
         old = "= Title =\n----\n"
         self._ticket(description=old)
         req, data = self._update(field_description=old + "more",
                                  field_description_format='wiki')
-        self.assertEqual(old, Ticket(self.env, 1)['description'])
-        self.assertEqual(1, len(req.chrome['warnings']))
+        self.assertEqual(old + "more", Ticket(self.env, 1)['description'])
+        self.assertIsNone(data)
 
-    def test_whitespace_that_changes_wiki_formatting_is_validated(self):
+    def test_whitespace_that_changes_wiki_formatting_is_saved(self):
         self._ticket(description='text')
         req, data = self._update(field_description=' text')
-        self.assertEqual('text', Ticket(self.env, 1)['description'])
-        self.assertIn('Indented text', str(req.chrome['warnings'][0]))
-        self.assertEqual(' text', data['text_inputs']['description']['text'])
+        self.assertEqual(' text', Ticket(self.env, 1)['description'])
+        self.assertIsNone(data)
 
     def test_switching_the_format_only_keeps_the_saved_text(self):
         old = "= Title =\n'''bold''' and ''it''\n * a\n * b\n"
@@ -1775,11 +1813,35 @@ class MarkdownInputTestCase(unittest.TestCase):
                           'text': "= T =\n\n''y''\n"}, reply)
 
     def test_convert_of_unchanged_text_gives_the_saved_text(self):
-        old = "= T =\n'''b'''"
+        old = "= T =\n\n{{{\n#!python\nprint(1)\n}}}"
         self._ticket(description=old)
         reply = self._convert(convert_format='wiki',
                               convert_text=wiki_to_markdown(self.env, old))
         self.assertEqual(old, reply['text'])
+
+    def test_markdown_code_language_is_previewed_and_saved(self):
+        ticket = self._ticket()
+        text = "```python\nprint(1)\n```"
+        req, data = self._update(comment=text, comment_format='markdown',
+                                 submit=None, preview='1')
+        preview = data['change_preview']['comment']
+        self.assertEqual("{{{#!python\nprint(1)\n}}}\n", preview)
+        self._update(comment=text, comment_format='markdown')
+        self.assertEqual(preview,
+                         self.module._comment_text(ticket.get_change(1)))
+
+    def test_conversion_limit_does_not_apply_to_wiki_save(self):
+        ticket = self._ticket()
+        text = "word " * 300 + "end"
+        reply = self._convert(convert_format='markdown',
+                              convert_field='comment', convert_text=text)
+        self.assertFalse(reply['ok'])
+        req, data = self._update(comment=text, comment_format='markdown')
+        self.assertEqual({'format': 'markdown', 'text': text},
+                         data['text_inputs']['comment'])
+        self.assertIsNone(ticket.get_change(1))
+        self._update(comment=text, comment_format='wiki')
+        self.assertEqual(text, self.module._comment_text(ticket.get_change(1)))
 
     def test_convert_failure_is_reported(self):
         self._ticket()

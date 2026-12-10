@@ -72,12 +72,14 @@
           aria-pressed="${'true' if format == 'markdown' else 'false'}">${
     _("Markdown")}</button>
   <input type="hidden" name="${name}_format" value="${format}" />
-  # set suffix = '/ja' if locale and locale.language == 'ja' else ''
+  # if ticket_format_help:
   <span class="trac-format-help">
     ${_("Formatting help:")}
-    <a href="${href.wiki('WikiFormatting' + suffix)}">WikiFormatting</a>
-    · <a href="${href.wiki('MarkdownFormatting' + suffix)}">MarkdownFormatting</a>
+    # for page, label in ticket_format_help:
+    <a href="${href.wiki(page)}">${label}</a>${' ·' if not loop.last else ''}
+    # endfor
   </span>
+  # endif
   <div class="trac-format-error warning system-message" role="alert"
        style="display: none"></div>
 </div>

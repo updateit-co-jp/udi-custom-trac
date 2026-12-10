@@ -24,7 +24,7 @@ Both formats are converted into each other for the following. The Markdown is [h
  * '''Bullet list''': Markdown {{{- item}}}; Trac Wiki {{{* item}}}
  * '''Numbered list''': Markdown {{{1. item}}}; Trac Wiki {{{1. item}}}
  * '''Inline code''': Markdown {{{`code`}}}; Trac Wiki the same, or the code between three opening and three closing braces
- * '''Code block without a language''': Markdown a fence of three backticks before and after the code; Trac Wiki the code between a line of three opening braces and a line of three closing braces. Include at least one line inside the block.
+ * '''Code block''': Markdown uses a fence of three backticks before and after the code. Trac Wiki uses lines of three opening and three closing braces. Include at least one line of code. For a language such as Python, put `python` after the opening backticks or `#!python` after the opening braces in Trac Wiki.
  * '''Link''': Markdown {{{[label](https://example.com/)}}}; Trac Wiki {{{[https://example.com/ label]}}}. Use inline links in Markdown. Reference link definitions are unsupported.
  * '''Trac link''': Markdown {{{[label](ticket:12)}}} or {{{[label](comment:3)}}}; Trac Wiki {{{[ticket:12 label]}}} or {{{[comment:3 label]}}}
  * '''Table''': Markdown {{{| a | b |}}} lines with a header row and a delimiter row; Trac Wiki {{{||= a =||= b =||}}} for the header row and {{{|| 1 || 2 ||}}} for the others
@@ -71,15 +71,16 @@ is converted to
 
 === Formatting that can't be converted
 
-A warning is shown, in both input formats, and the ticket is not saved, when a field that is new or was changed has formatting that the other format can't express, or that would change when converted:
+If the current draft can't be converted when you switch formats, Trac shows a warning and keeps the draft and its format. You can still preview and save Trac Wiki input. Markdown input needs a successful conversion to Trac Wiki before saving.
 
- * horizontal rules, raw HTML, any macro other than `Image` (including `[[BR]]`), wiki processors (`{{{#!...}}}`) and code blocks with a language;
+The following formatting can't be converted:
+
+ * horizontal rules, raw HTML, any macro other than `Image` (including `[[BR]]`);
+ * Wiki processors other than the supported code languages, and code blocks with options such as `lineno` or `marks`. The supported language names are `bash`, `c`, `cpp`, `css`, `diff`, `java`, `js`, `json`, `python`, `ruby`, `sh`, `sql`, `xml`, and `yaml`;
  * table cells that are merged, aligned, or on a continued line; tables without a header row, or whose rows have different numbers of cells; `|-` row separators;
  * images with a size, alignment or other options, images that are links, and sources other than the two above;
  * underline, strike-through, sub- and superscript, bold-italic written `'''''`, definition lists, indented text, lists with letters or roman numerals, heading and anchor labels (`#label`), links with a title;
  * list items with more than one paragraph or with other blocks than nested lists;
  * text that can't be written in the other format without being read differently, for example a line of Markdown starting with `1\.` or `=`.
 
-To fix it, remove the formatting, replace it with a supported one (for instance a heading instead of a rule, a plain link with a label instead of a bare `[[...]]` macro), or leave the text in Trac Wiki and do not change that field.
-
-An existing description or comment that contains such formatting is not touched as long as it isn't changed: you can still add comments and change the status of the ticket. It can't be switched to Markdown, though.
+To switch formats, replace the unsupported formatting with a supported equivalent. Conversion also limits the size and line lengths of the text, so a very large draft may need to stay in Trac Wiki.

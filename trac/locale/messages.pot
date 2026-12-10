@@ -1799,6 +1799,7 @@ msgid "Subscriptions"
 msgstr ""
 
 #: trac/notification/templates/prefs_notification.html:115
+#: trac/templates/macros.html:67
 msgid "Format:"
 msgstr ""
 
@@ -4083,7 +4084,6 @@ msgstr ""
 #: trac/ticket/templates/batch_modify.html:57
 #: trac/ticket/templates/milestone_edit_form.html:147
 #: trac/ticket/templates/report_edit.html:81
-#: trac/ticket/templates/ticket.html:328 trac/ticket/templates/ticket.html:538
 #: trac/versioncontrol/templates/admin_repositories.html:184
 #, python-format
 msgid "You may use %(wikiformatting)s here."
@@ -7552,3 +7552,228 @@ msgstr ""
 msgid "The following pages have a name similar to this page, and may be related:"
 msgstr ""
 
+#: trac/templates/macros.html:70
+msgid "Trac Wiki"
+msgstr ""
+
+#: trac/templates/macros.html:73
+msgid "Markdown"
+msgstr ""
+
+#: trac/templates/macros.html:77
+msgid "Formatting help:"
+msgstr ""
+
+#: trac/ticket/web_ui.py:503 trac/ticket/web_ui.py:519
+msgid "Invalid text format"
+msgstr ""
+
+#: trac/ticket/web_ui.py:510
+#, python-format
+msgid "%(field)s: %(reason)s"
+msgstr ""
+
+#: trac/ticket/web_ui.py:537
+msgid "Invalid field to convert"
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:119
+msgid "Images with a link are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:121
+msgid "Link labels must be plain text."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:292
+msgid "Reference link definitions are not supported. Use an inline link instead."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:324
+#, python-format
+msgid "Unsupported code block language: %(language)s"
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:327 trac/wiki/markdown_convert.py:625
+msgid "Empty code blocks are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:334 trac/wiki/markdown_convert.py:545
+msgid "Horizontal rules are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:336 trac/wiki/markdown_convert.py:433
+msgid "Raw HTML is not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:338 trac/wiki/markdown_convert.py:353
+#: trac/wiki/markdown_convert.py:435
+#, python-format
+msgid "Unsupported Markdown syntax: %(name)s"
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:358
+msgid ""
+"List items must be a single paragraph, optionally followed by nested "
+"lists."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:376 trac/wiki/markdown_convert.py:666
+msgid "Column alignment in tables is not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:382
+msgid "Tables need a header row."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:386 trac/wiki/markdown_convert.py:643
+msgid "Table rows must all have the same number of cells."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:391
+msgid "Line breaks in table cells are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:404
+msgid "Image sizes are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:407
+msgid "Image attributes are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:441
+msgid "Link titles are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:447 trac/wiki/markdown_convert.py:451
+#, python-format
+msgid "Link targets must be a URL or a Trac link: %(target)s"
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:454
+msgid "Links need a label."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:460 trac/wiki/markdown_convert.py:827
+#, python-format
+msgid ""
+"Image sources must be a web URL or the name of an attachment of the "
+"ticket: %(src)s"
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:532 trac/wiki/markdown_convert.py:682
+msgid "The text has too many nested blocks."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:554
+msgid "Definition lists are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:555
+msgid "Indented text is not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:557 trac/wiki/markdown_convert.py:697
+msgid "Lists with letters or roman numerals are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:571
+msgid "Table row separators are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:582
+msgid "Heading anchors are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:603 trac/wiki/markdown_convert.py:607
+msgid "This Wiki processor cannot be converted."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:619
+msgid "The code block is not closed."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:623
+msgid "Nested code blocks are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:637
+msgid "Tables need a header row as the first row."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:640
+msgid "Header cells are only supported in the first row of a table."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:651
+msgid "Table rows continued on the next line are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:660
+msgid "Merged table cells are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:671
+msgid "Unsupported table syntax."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:709
+msgid "The list start number is too long."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:768
+msgid "Overlapping bold and italic text is not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:784
+#, python-format
+msgid "Unsupported text style: %(markup)s"
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:787
+msgid "Anchors are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:799
+msgid "Bold or italic text is not closed."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:812
+msgid "Link targets with spaces are not supported."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:819 trac/wiki/markdown_convert.py:823
+#, python-format
+msgid "Unsupported macro or link: %(markup)s"
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:837
+#, python-format
+msgid "Unsupported image option: %(option)s"
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:848
+msgid "Images with a link are not supported. Add nolink to the Image macro."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:1120
+#, python-format
+msgid "The text is too long to convert (maximum %(num)s characters)."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:1130
+msgid "The text has too much content on long lines to convert."
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:1148
+#, python-format
+msgid "The text can't be converted without changing it: %(reason)s"
+msgstr ""
+
+#: trac/wiki/markdown_convert.py:1154
+#, python-format
+msgid ""
+"The text can't be converted without changing its content or formatting: "
+"%(where)s"
+msgstr ""
