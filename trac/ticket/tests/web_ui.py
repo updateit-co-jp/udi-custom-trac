@@ -1524,11 +1524,11 @@ class MarkdownInputTestCase(unittest.TestCase):
                          data['text_inputs']['description'])
 
     def test_create_unsupported_markdown_is_rejected(self):
-        text = "text\n\n---\n"
+        text = "text\n\n<div>x</div>\n"
         req, data = self._create(field_description=text,
                                  field_description_format='markdown')
         self.assertEqual(0, self._count())
-        self.assertEqual(["Description: Horizontal rules are not supported."],
+        self.assertEqual(["Description: Raw HTML is not supported."],
                          [str(w) for w in req.chrome['warnings']])
         self.assertEqual({'format': 'markdown', 'text': text,
                           'conversion_failed': True},
@@ -1664,13 +1664,13 @@ class MarkdownInputTestCase(unittest.TestCase):
         ticket = self._ticket()
         ticket.save_changes('user1', "''old''")
         req, data = self._post('/ticket/1', edit_comment='1', cnum_edit='1',
-                               edited_comment="a\n\n---",
+                               edited_comment="a\n\n<div>x</div>",
                                edited_comment_format='markdown',
                                view_time=self._view_time())
         self.assertEqual("''old''", Ticket(self.env, 1).get_change(1)
                                     ['fields']['comment']['new'])
         self.assertEqual(1, len(req.chrome['warnings']))
-        self.assertEqual({'format': 'markdown', 'text': "a\n\n---"},
+        self.assertEqual({'format': 'markdown', 'text': "a\n\n<div>x</div>"},
                          data['text_inputs']['edited_comment'])
         self.assertEqual('', data['edited_comment'])
 
@@ -1678,12 +1678,13 @@ class MarkdownInputTestCase(unittest.TestCase):
         ticket = self._ticket()
         ticket.save_changes('user1', 'saved comment')
         args = {'preview_comment': '1', 'cnum_edit': '1',
-                'edited_comment_format': 'markdown', 'edited_comment': '---'}
+                'edited_comment_format': 'markdown',
+                'edited_comment': '<div>x</div>'}
         req, data = self._post('/ticket/1', **args)
-        self.assertEqual({'format': 'markdown', 'text': '---'},
+        self.assertEqual({'format': 'markdown', 'text': '<div>x</div>'},
                          data['text_inputs']['edited_comment'])
         self.assertEqual('', data['edited_comment'])
-        self.assertIn('Horizontal rules', str(req.chrome['warnings'][0]))
+        self.assertIn('Raw HTML', str(req.chrome['warnings'][0]))
 
         req = MockRequest(self.env, method='POST', path_info='/ticket/1',
                           authname='user1', args=args)
@@ -1692,7 +1693,7 @@ class MarkdownInputTestCase(unittest.TestCase):
         with self.assertRaises(RequestDone):
             self.module.process_request(req)
         response = req.response_sent.getvalue()
-        self.assertIn(b'Horizontal rules', response)
+        self.assertIn(b'Raw HTML', response)
         self.assertNotIn(b'saved comment', response)
 
     def test_xhr_comment_preview_rejects_invalid_arguments(self):
@@ -1957,12 +1958,12 @@ class MarkdownInputTestCase(unittest.TestCase):
     def test_invalid_markdown_description_preserves_ticket_and_draft(self):
         old = 'saved description'
         self._ticket(description=old)
-        req, data = self._update(field_description='---',
+        req, data = self._update(field_description='<div>x</div>',
                                  field_description_format='markdown')
         self.assertEqual(old, data['ticket']['description'])
         self.assertEqual(old, Ticket(self.env, 1)['description'])
         self.assertNotIn('description', data['change_preview']['fields'])
-        self.assertEqual({'format': 'markdown', 'text': '---',
+        self.assertEqual({'format': 'markdown', 'text': '<div>x</div>',
                           'conversion_failed': True},
                          data['text_inputs']['description'])
 
@@ -2040,9 +2041,9 @@ class MarkdownInputTestCase(unittest.TestCase):
     def test_convert_failure_is_reported(self):
         self._ticket()
         reply = self._convert(convert_format='markdown',
-                              convert_text="a\n----\n")
+                              convert_text='> ' * 21 + 'quote')
         self.assertFalse(reply['ok'])
-        self.assertEqual(['Horizontal rules are not supported.'],
+        self.assertEqual(['The text has too many nested blocks.'],
                          reply['errors'])
         reply = self._convert(convert_format='wiki', convert_text="<i>x</i>")
         self.assertEqual(['Raw HTML is not supported.'], reply['errors'])

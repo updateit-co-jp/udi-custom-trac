@@ -80,6 +80,9 @@ _CODE_LANGUAGES = frozenset(('bash', 'c', 'cpp', 'css', 'diff', 'java',
 _MAX_CONVERSION_SIZE = 65536
 _MAX_LINE_WORK = 1024 * 1024
 _MAX_WIKI_NESTING = 20
+# Info string of a Markdown fenced block which holds Trac Wiki text as it
+# is, for what the supported Markdown can't express.
+_WIKI_FENCE = 'trac-wiki'
 
 
 def _unsupported(message):
@@ -97,7 +100,7 @@ def _text_of(inlines):
         kind = node[0]
         if kind in ('t', 'c'):
             out.append(node[1])
-        elif kind in ('b', 'i'):
+        elif kind in ('b', 'i', 's'):
             out.append(_text_of(node[1]))
         elif kind == 'a':
             out.append(node[2] or node[1])
@@ -144,7 +147,7 @@ def _norm_inlines(inlines, preserve):
 
     for node in inlines:
         kind = node[0]
-        if kind in ('b', 'i'):
+        if kind in ('b', 'i', 's'):
             add((kind, _norm_inlines(node[1], preserve)))
         elif kind == 'a':
             add(('a', node[1], node[2]))
@@ -197,7 +200,7 @@ def _norm_blocks(blocks, preserve):
                      for item in block[3]]
             out.append(('list', block[1], block[2] if block[1] else 1,
                         items))
-        elif kind == 'code':
+        elif kind in ('code', 'raw', 'hr'):
             out.append(block)
         elif kind == 'table':
             out.append(('table',
@@ -222,7 +225,7 @@ def _block_summary(block):
     kind = block[0]
     if kind in ('p', 'h'):
         text = _text_of(block[-1])
-    elif kind == 'code':
+    elif kind in ('code', 'raw'):
         text = block[1]
     elif kind == 'quote':
         text = _first_text(block[1])
@@ -283,7 +286,7 @@ def _get_md_parser():
                            "administrator to install markdown-it-py."))
         from markdown_it.rules_block.table import table
 
-        md = MarkdownIt('commonmark').enable('table')
+        md = MarkdownIt('commonmark').enable(['table', 'strikethrough'])
         md.block.ruler.at('table', partial(_rectangular_table, table),
                           {'alt': ['paragraph', 'reference']})
         # Keep destinations as typed; Trac handles URLs by itself.
@@ -333,6 +336,15 @@ class _MarkdownReader(object):
                 blocks.append(node)
             elif ttype in ('fence', 'code_block'):
                 language = tok.info.strip()
+                if language == _WIKI_FENCE:
+                    text = tok.content[:-1] if tok.content.endswith('\n') \
+                           else tok.content
+                    if not text.strip():
+                        _unsupported(_("Empty code blocks are not "
+                                       "supported."))
+                    blocks.append(('raw', text))
+                    idx += 1
+                    continue
                 if language and language not in _CODE_LANGUAGES:
                     _unsupported(_("Unsupported code block language: "
                                    "%(language)s", language=language))
@@ -344,7 +356,8 @@ class _MarkdownReader(object):
                 node, idx = self._table(tokens, idx)
                 blocks.append(node)
             elif ttype == 'hr':
-                _unsupported(_("Horizontal rules are not supported."))
+                blocks.append(('hr',))
+                idx += 1
             elif ttype == 'html_block':
                 _unsupported(_("Raw HTML is not supported."))
             else:
@@ -425,14 +438,14 @@ class _MarkdownReader(object):
                 stack[-1].append(('hb',))
             elif ttype == 'code_inline':
                 stack[-1].append(('c', tok.content))
-            elif ttype in ('em_open', 'strong_open'):
+            elif ttype in ('em_open', 'strong_open', 's_open'):
                 stack.append([])
                 info.append(ttype[:-5])
-            elif ttype in ('em_close', 'strong_close'):
+            elif ttype in ('em_close', 'strong_close', 's_close'):
                 inner = stack.pop()
                 info.pop()
-                stack[-1].append(('i' if ttype == 'em_close' else 'b',
-                                  inner))
+                stack[-1].append(({'em_close': 'i', 'strong_close': 'b',
+                                   's_close': 's'}[ttype], inner))
             elif ttype == 'link_open':
                 stack.append([])
                 info.append(tok)
@@ -483,6 +496,7 @@ class _MarkdownReader(object):
 _TABLE_SEP_RE = re.compile(r'(?<!!)=?(?:\|\|)+=?')
 _LIST_RE = re.compile(r'(\s*)(?:([-*\u2022])|(\d+)\.)\s+(?=\S)')
 _ALPHA_LIST_RE = re.compile(r'\s*(?:[a-zA-Z]|[ivxIVX]{1,5})\.\s')
+_HR_RE = re.compile(r'-{4,}\s*$')
 _HEADING_RE = re.compile(r'(={1,6})\s+(.*?)\s*$')
 _IMAGE_RE = re.compile(r'\[\[Image\((.*)\)\]\]$')
 _SPLIT_ARGS_RE = re.compile(r'''((?:[^,"']|"[^"]*"|'[^']*')+)''')
@@ -492,7 +506,7 @@ _ESCAPED = {'bolditalic', 'bold', 'bold_wc', 'italic', 'italic_wc',
             'inlinecode2', 'lhref', 'anchor', 'macrolink', 'linebreak_wc',
             'table_cell'}
 _FORMAT_TOKENS = {'bold': 'b', 'bold_wc': 'b', 'italic': 'i',
-                  'italic_wc': 'i'}
+                  'italic_wc': 'i', 'strike': 's', 'bolditalic': 'bi'}
 
 
 def _match_type(fullmatch, helpers):
@@ -520,11 +534,20 @@ class _WikiReader(object):
     def _blocks(self, lines, depth=0):
         blocks = []
         para = []
+        para_start = 0
         idx = 0
+
+        def raw(start, end):
+            """Keep lines the Markdown can't express as Trac Wiki text."""
+            text = '\n'.join(lines[start:end]).rstrip('\n')
+            blocks.append(('raw', text))
 
         def flush():
             if para:
-                blocks.append(('p', self._join_lines(para)))
+                try:
+                    blocks.append(('p', self._join_lines(para)))
+                except _Unsupported:
+                    raw(para_start, para_start + len(para))
                 del para[:]
 
         while idx < len(lines):
@@ -537,8 +560,14 @@ class _WikiReader(object):
                 start = WikiParser._startblock_re.match(line)
                 if start:
                     flush()
-                    node, idx = self._code(lines, idx, start)
-                    blocks.append(node)
+                    try:
+                        node, end = self._code(lines, idx, start)
+                    except _Unsupported:
+                        end = self._code_end(lines, idx)
+                        raw(idx, end)
+                    else:
+                        blocks.append(node)
+                    idx = end
                     continue
             if line.strip().startswith('>'):
                 if depth >= _MAX_WIKI_NESTING:
@@ -554,38 +583,94 @@ class _WikiReader(object):
                 blocks.append(('quote', self._blocks(quoted, depth + 1)))
                 continue
             line = line.replace('\t', ' ' * 8)
-            if line.startswith('----'):
-                _unsupported(_("Horizontal rules are not supported."))
+            if _HR_RE.match(line):
+                flush()
+                blocks.append(('hr',))
+                idx += 1
+                continue
             if line.startswith('||'):
                 flush()
-                node, idx = self._table(lines, idx)
-                blocks.append(node)
+                end = idx
+                while end < len(lines) and lines[end].startswith('||'):
+                    end += 1
+                try:
+                    node, _end = self._table(lines, idx)
+                except _Unsupported:
+                    raw(idx, end)
+                else:
+                    blocks.append(node)
+                idx = end
                 continue
-            if line.startswith(' ') and not _LIST_RE.match(line) and \
-                    not _ALPHA_LIST_RE.match(line):
-                if re.match(r'\s+(?!\s).*?::(?:\s+|$)', line):
-                    _unsupported(_("Definition lists are not supported."))
-                _unsupported(_("Indented text is not supported."))
-            if _ALPHA_LIST_RE.match(line) and not _LIST_RE.match(line):
-                _unsupported(_("Lists with letters or roman numerals are "
-                               "not supported."))
+            if line.startswith(' ') and not _LIST_RE.match(line):
+                # indented text, definition lists and lists with letters
+                flush()
+                end = idx
+                while end < len(lines) and lines[end].strip() and \
+                        lines[end].replace('\t', ' ' * 8).startswith(' ') \
+                        and not _LIST_RE.match(
+                            lines[end].replace('\t', ' ' * 8)):
+                    end += 1
+                raw(idx, end)
+                idx = end
+                continue
             if _LIST_RE.match(line):
                 flush()
-                node, idx = self._list(lines, idx)
-                blocks.extend(node)
+                end = self._list_end(lines, idx)
+                try:
+                    node, _end = self._list(lines, idx)
+                except _Unsupported:
+                    raw(idx, end)
+                else:
+                    blocks.extend(node)
+                idx = end
                 continue
             heading = _HEADING_RE.match(line)
             if heading:
                 flush()
-                blocks.append(self._heading(heading))
+                try:
+                    blocks.append(self._heading(heading))
+                except _Unsupported:
+                    raw(idx, idx + 1)
                 idx += 1
                 continue
             if re.match(r'\|-', line.strip()):
-                _unsupported(_("Table row separators are not supported."))
+                flush()
+                raw(idx, idx + 1)
+                idx += 1
+                continue
+            if not para:
+                para_start = idx
             para.append(line)
             idx += 1
         flush()
         return blocks
+
+    def _code_end(self, lines, idx):
+        """Return the index after the code block starting at `idx`."""
+        depth = 1
+        idx += 1
+        while idx < len(lines):
+            line = lines[idx]
+            if '}}}' not in line and WikiParser._startblock_re.match(line):
+                depth += 1
+            elif line.strip() == '}}}':
+                depth -= 1
+                if depth == 0:
+                    return idx + 1
+            idx += 1
+        return len(lines)
+
+    def _list_end(self, lines, idx):
+        """Return the index after the list starting at `idx`."""
+        while idx < len(lines):
+            line = lines[idx].replace('\t', ' ' * 8)
+            if not _LIST_RE.match(line) and not (
+                    line.startswith(' ') and line.strip() and
+                    not line.strip().startswith('>') and
+                    not WikiParser._startblock_re.match(line)):
+                break
+            idx += 1
+        return idx
 
     def _heading(self, match):
         depth = len(match.group(1))
@@ -776,7 +861,11 @@ class _WikiReader(object):
                 kind = _FORMAT_TOKENS[itype]
                 if stack[-1][0] == (kind, itype):
                     _k, inner = stack.pop()
-                    stack[-1][1].append((kind, inner))
+                    if kind == 'bi':
+                        # the same model as of ***text*** in Markdown
+                        stack[-1][1].append(('i', [('b', inner)]))
+                    else:
+                        stack[-1][1].append((kind, inner))
                 elif any(s[0] == (kind, itype) for s in stack):
                     _unsupported(_("Overlapping bold and italic text is "
                                    "not supported."))
@@ -792,8 +881,7 @@ class _WikiReader(object):
                 stack[-1][1].append(self._macro(match))
             elif itype == 'linebreak_wc':
                 stack[-1][1].append(('hb',))
-            elif itype in ('bolditalic', 'underline', 'strike', 'subscript',
-                           'superscript'):
+            elif itype in ('underline', 'subscript', 'superscript'):
                 _unsupported(_("Unsupported text style: %(markup)s",
                                markup=match))
             elif itype == 'anchor':
@@ -827,6 +915,8 @@ class _WikiReader(object):
         return ('a', target, label or None)
 
     def _macro(self, match):
+        if match in ('[[BR]]', '[[br]]'):
+            return ('hb',)
         m = _IMAGE_RE.match(match)
         if not m:
             _unsupported(_("Unsupported macro or link: %(markup)s",
@@ -910,6 +1000,12 @@ class _MarkdownWriter(object):
             return '%s%s\n%s%s' % (fence, block[2], body, fence)
         if kind == 'table':
             return self._table(block)
+        if kind == 'hr':
+            return '---'
+        if kind == 'raw':
+            runs = [len(m) for m in _FENCE_RE.findall(block[1])]
+            fence = '`' * max(3, max(runs or [0]) + 1)
+            return '%s%s\n%s\n%s' % (fence, _WIKI_FENCE, block[1], fence)
         raise AssertionError(kind)
 
     def _lines(self, text):
@@ -960,6 +1056,8 @@ class _MarkdownWriter(object):
             return '**' + self._inlines(node[1]) + '**'
         if kind == 'i':
             return '*' + self._inlines(node[1]) + '*'
+        if kind == 's':
+            return '~~' + self._inlines(node[1]) + '~~'
         if kind == 'c':
             return self._code(node[1])
         if kind == 'a':
@@ -1027,6 +1125,10 @@ class _WikiWriter(object):
             return '{{{%s\n%s}}}' % (directive, body)
         if kind == 'table':
             return self._table(block)
+        if kind == 'hr':
+            return '----'
+        if kind == 'raw':
+            return block[1]
         raise AssertionError(kind)
 
     def _list(self, block, depth):
@@ -1081,6 +1183,8 @@ class _WikiWriter(object):
             return '**' + self._inlines(node[1]) + '**'
         if kind == 'i':
             return "''" + self._inlines(node[1]) + "''"
+        if kind == 's':
+            return '~~' + self._inlines(node[1]) + '~~'
         if kind == 'c':
             if '`' not in node[1] and node[1]:
                 return '`' + node[1] + '`'

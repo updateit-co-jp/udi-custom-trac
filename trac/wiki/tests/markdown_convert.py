@@ -135,7 +135,8 @@ class MarkdownConvertTestCase(unittest.TestCase):
                          self.to_wiki("<https://e.com/>"))
         self.assertEqual("[mailto:a@e.com a@e.com]\n",
                          self.to_wiki("<a@e.com>"))
-        self.assertUnsupported(self.to_md, '[wiki:"A B"]', "spaces")
+        self.assertIn('```trac-wiki\n[wiki:"A B"]\n```',
+                      self.to_md('[wiki:"A B"]'))
 
     def test_reply_links(self):
         """Text made by the reply buttons."""
@@ -245,7 +246,6 @@ class MarkdownConvertTestCase(unittest.TestCase):
 
     def test_markdown_unsupported(self):
         for md, expected in (
-                ("a\n\n---", "Horizontal"),
                 ("<div>x</div>", "HTML"),
                 ("a <b>x</b>", "HTML"),
                 ("```html\nx\n```", "language"),
@@ -260,59 +260,109 @@ class MarkdownConvertTestCase(unittest.TestCase):
                 ("[a](WikiStart)", "target"),
                 ("![a](dir/a.png)", "attachment"),
                 ("- a\n\n  b", "List items"),
-                ("- ```\n  x\n  ```", "List items"),
-                ("# h\n\n* * *", "Horizontal")):
+                ("- ```\n  x\n  ```", "List items")):
             self.assertUnsupported(self.to_wiki, md, expected)
 
     def test_markdown_unsupported_reports_everything_checked(self):
         # a reread of the generated text must not drop content
         self.assertUnsupported(self.to_wiki, "= not heading")
 
-    def test_wiki_unsupported(self):
-        for wiki, expected in (
-                ("----", "Horizontal"),
-                ("[[BR]]", "macro"),
-                ("[[Image(a.png)]]", "nolink"),
-                ("[[Image(a.png, nolink, 20)]]", "option"),
-                ("[[Image(a.png, nolink, width=20)]]", "option"),
-                ("[[Image(a.png, nolink, left)]]", "option"),
-                ("[[Image(wiki:Foo:a.png, nolink)]]", "source"),
-                ("[[TracGuideToc]]", "macro"),
-                ("{{{#!python lineno=3 marks=3\nx\n}}}", "processor"),
-                ("{{{\n#!python lineno\nx\n}}}", "processor"),
-                ("{{{#!div\nx\n}}}", "processor"),
-                ("{{{#!html\nx\n}}}", "processor"),
-                ("{{{#!unknown\nx\n}}}", "processor"),
-                ("__u__", "style"),
-                ("~~s~~", "style"),
-                (",,s,,", "style"),
-                ("^s^", "style"),
-                ("'''''bi'''''", "style"),
-                ("**b ''i** x''", "Overlapping"),
-                ("**unclosed", "closed"),
-                (" indented", "Indented"),
-                (" term:: def", "Definition"),
-                (" a. letters", "letters"),
-                ("[=#anchor]", "Anchors"),
-                ("= Heading = #label", "anchors"),
-                ("||a||b||\n||c||", "Tables need"),
-                ("||=a=||=b=||\n||c||", "same number"),
-                ("||=a=||\n||=b=||", "Header cells"),
-                ("||=a=||=b=||\n||||c||", "Merged"),
-                ("||=a=||\n||a ||", "alignment"),
-                ("||=a=||\n|| a||", "alignment"),
-                ("||=a=||\n||  a  ||", "alignment"),
-                ("||=a=||\n|-", "row"),
-                ("||=a=||=b=||\n|| a || b \\\n|| c ||", "continued"),
-                ("[[Image(a.png, nolink)]] [[Foo]]", "macro")):
-            self.assertUnsupported(self.to_md, wiki, expected)
+    def test_wiki_kept_as_wiki_text(self):
+        # What Markdown can't express stays Trac Wiki text in a fenced
+        # block, which converts back unchanged.
+        for wiki in ("[[Image(a.png)]]",
+                     "[[Image(a.png, nolink, 20)]]",
+                     "[[Image(a.png, nolink, width=20)]]",
+                     "[[Image(wiki:Foo:a.png, nolink)]]",
+                     "[[TracGuideToc]]",
+                     "{{{#!python lineno=3 marks=3\nx\n}}}",
+                     "{{{\n#!python lineno\nx\n}}}",
+                     "{{{#!div\nx\n}}}",
+                     "{{{#!html\nx\n}}}",
+                     "{{{#!unknown\nx\n}}}",
+                     "__u__", ",,s,,", "^s^",
+                     "**b ''i** x''", "**unclosed",
+                     " indented", " term:: def", " a. letters",
+                     "[=#anchor]", "= Heading = #label",
+                     "||a||b||\n||c||",
+                     "||=a=||=b=||\n||c||",
+                     "||=a=||\n||=b=||",
+                     "||=a=||=b=||\n||||c||",
+                     "||=a=||\n||a ||",
+                     "||=a=||\n|| a||",
+                     "||=a=||\n||  a  ||",
+                     "||=a=||=b=||\n|| a || b \\\n|| c ||",
+                     "[[Image(a.png, nolink)]] [[Foo]]",
+                     "[wiki:\"A B\"]",
+                     " 1. a\n   a. b\n"):
+            with self.subTest(wiki=wiki):
+                md = self.to_md(wiki)
+                self.assertIn('```trac-wiki\n', md)
+                self.assertEqual(wiki.rstrip() + '\n', self.to_wiki(md))
 
-    def test_wiki_unchanged_text_conversion_errors(self):
-        try:
-            self.to_md("a\n\n----\n")
-        except ConversionError as e:
-            self.assertEqual(["Horizontal rules are not supported."],
-                             e.messages)
+    def test_wiki_raw_mixed_with_markdown_syntax(self):
+        wiki = ("= Title =\n\n"
+                "text ''em'' and [[TicketQuery(status=new)]]\n\n"
+                " * a\n * b\n\n"
+                " term:: def\n\n"
+                "> quoted\n> {{{#!html\n> <b>x</b>\n> }}}\n\n"
+                "last **bold**\n")
+        md = self.to_md(wiki)
+        self.assertEqual(
+            "# Title\n\n"
+            "```trac-wiki\ntext ''em'' and [[TicketQuery(status=new)]]\n```"
+            "\n\n- a\n- b\n\n"
+            "```trac-wiki\n term:: def\n```\n\n"
+            "> quoted\n>\n"
+            "> ```trac-wiki\n> {{{#!html\n> <b>x</b>\n> }}}\n> ```\n\n"
+            "last **bold**\n", md)
+        self.assertEqual("= Title =\n\n"
+                         "text ''em'' and [[TicketQuery(status=new)]]\n\n"
+                         " * a\n * b\n\n"
+                         " term:: def\n\n"
+                         "> quoted\n>\n"
+                         "> {{{#!html\n> <b>x</b>\n> }}}\n\n"
+                         "last **bold**\n", self.to_wiki(md))
+
+    def test_wiki_raw_fence_with_backticks(self):
+        wiki = " term:: ```\n"
+        md = self.to_md(wiki)
+        self.assertEqual("````trac-wiki\n term:: ```\n````\n", md)
+        self.assertEqual(wiki, self.to_wiki(md))
+
+    def test_markdown_wiki_fence(self):
+        self.assertEqual("[[Foo]]\n",
+                         self.to_wiki("```trac-wiki\n[[Foo]]\n```"))
+        self.assertUnsupported(self.to_wiki, "```trac-wiki\n\n```",
+                               "Empty")
+        # text which Markdown can express is not kept as it is
+        self.assertUnsupported(self.to_wiki, "```trac-wiki\nplain\n```",
+                               "changing")
+
+    def test_horizontal_rule(self):
+        self.assertEqual("a\n\n----\n\nb\n",
+                         self.to_wiki("a\n\n---\n\nb"))
+        self.assertEqual("----\n", self.to_wiki("* * *"))
+        self.assertEqual("a\n\n---\n\nb\n", self.to_md("a\n\n----\n\nb"))
+        self.assertEqual("---\n", self.to_md("------"))
+        self.assertIn('<hr', self.render(self.to_wiki("a\n\n---\n\nb")))
+
+    def test_line_break_macro(self):
+        self.assertEqual("a\\\nb\n", self.to_md("a[[BR]]b"))
+        self.assertEqual("a\\\nb\n", self.to_md("a[[br]]b"))
+        self.assertEqual("a\\\\\nb\n", self.to_wiki("a\\\nb"))
+
+    def test_strikethrough(self):
+        self.assertEqual("a ~~b~~ c\n", self.to_md("a ~~b~~ c"))
+        self.assertEqual("a ~~b~~ c\n", self.to_wiki("a ~~b~~ c"))
+        self.assertEqual("~~**b**~~\n", self.to_wiki("~~**b**~~"))
+        self.assertIn('<del>b</del>', self.render("a ~~b~~"))
+
+    def test_bold_italic(self):
+        self.assertEqual("***a***\n", self.to_md("'''''a'''''"))
+        self.assertEqual("''**a**''\n", self.to_wiki("***a***"))
+        self.assertEqual("x ***a*** b\n",
+                         self.to_md("x '''''a''''' b"))
 
     def test_conversion_limits(self):
         for convert in (self.to_md, self.to_wiki):

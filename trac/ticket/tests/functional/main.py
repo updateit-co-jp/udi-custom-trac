@@ -253,11 +253,13 @@ class TestTicketMarkdownComment(MarkdownEditorTestCase):
         self.assertEqual('wiki', self.format_of(field))
 
         # a failing conversion keeps the format and the draft
-        self.type_text(area, "text\n----\n")
+        unconvertible = "> " * 21 + "quote"
+        self.type_text(area, unconvertible)
         self.choose(field, 'markdown')
-        self.wait(lambda d: 'Horizontal rules' in self.error_text(field))
+        self.wait(lambda d: 'too many nested blocks' in self.error_text(field))
         self.assertEqual('wiki', self.format_of(field))
-        self.assertEqual("text\n----\n", self.find(area).get_property('value'))
+        self.assertEqual(unconvertible,
+                         self.find(area).get_property('value'))
         self.assertTrue(self.toolbar_displayed(area))
         # the reason goes away with the next edit
         self.find(area).send_keys("x")
@@ -307,17 +309,17 @@ class TestTicketMarkdownComment(MarkdownEditorTestCase):
         self.assertEqual(2, len(self.find_all('#ticketchange li')))
 
         # saving something that has no Trac Wiki equivalent is refused
-        self.type_text(area, "text\n\n---\n")
+        self.type_text(area, "text\n\n<div>x</div>\n")
         tc.submit('preview')
-        self.assertIn('Horizontal rules are not supported',
+        self.assertIn('Raw HTML is not supported',
                       self.find('#trac-preview-warning').text)
         self.assertEqual('markdown', self.format_of(field))
-        self.assertEqual("text\n\n---\n",
+        self.assertEqual("text\n\n<div>x</div>\n",
                          self.find(area).get_property('value').replace(
                              '\r\n', '\n'))
         self.assertFalse(self.toolbar_displayed(area))
         tc.submit('submit')
-        self.assertIn('Horizontal rules are not supported',
+        self.assertIn('Raw HTML is not supported',
                       self.find('#trac-preview-warning').text)
         self.assertFalse(self.find_all('#changelog .comment'))
 
@@ -427,7 +429,7 @@ class TestTicketMarkdownDescription(MarkdownEditorTestCase):
         # a ticket from before Markdown, whose text can't be converted
         env = self._testenv.get_trac_environment()
         ticket = Ticket(env)
-        original = "\n= Title =\n----\n[[BR]]\ntrailing spaces  "
+        original = "\n= Title =\n" + "> " * 21 + "quote\ntrailing spaces  "
         ticket.populate({'summary': 'Legacy', 'reporter': 'admin',
                          'description': original})
         tid = ticket.insert()
@@ -438,7 +440,7 @@ class TestTicketMarkdownDescription(MarkdownEditorTestCase):
         area = '#field-description'
         # no equivalent in Markdown: the format stays
         self.choose(field, 'markdown')
-        self.wait(lambda d: 'Horizontal rules' in self.error_text(field))
+        self.wait(lambda d: 'too many nested blocks' in self.error_text(field))
         self.assertEqual('wiki', self.format_of(field))
         # the ticket can still be commented without touching the description
         tc.formvalue('propertyform', 'comment', 'Thank you')
@@ -473,17 +475,19 @@ class TestTicketMarkdownRevertDescription(MarkdownEditorTestCase):
         area = '#field-description'
         self.choose(field, 'markdown')
         self.wait_for_format(field, 'markdown')
-        self.type_text(area, "---")
-        self.wait(lambda d: 'Horizontal rules' in
+        self.type_text(area, "<div>x</div>")
+        self.wait(lambda d: 'Raw HTML' in
                   self.find('#trac-preview-warning').text)
         self.assertFalse(self.find_all('#ticket .description .searchable'))
-        self.assertEqual("---", self.find(area).get_property('value'))
+        self.assertEqual("<div>x</div>",
+                         self.find(area).get_property('value'))
         baseline = 'input[name="markdown_baseline_field_description"]'
         original_baseline = self.find(baseline).get_property('value')
         self.assertTrue(original_baseline)
         tc.submit('preview')
         self.assertFalse(self.find_all('#ticket .description .searchable'))
-        self.assertEqual("---", self.find(area).get_property('value'))
+        self.assertEqual("<div>x</div>",
+                         self.find(area).get_property('value'))
         self.assertEqual('markdown', self.format_of(field))
         self.assertEqual(original_baseline,
                          self.find(baseline).get_property('value'))
