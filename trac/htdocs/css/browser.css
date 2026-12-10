@@ -58,7 +58,7 @@ table.dirlist td.rev, table.dirlist td.age, table.dirlist td.author, table.dirli
  vertical-align: middle;
 }
 table.dirlist td.rev {
- font-family: monospace;
+ font-family: var(--trac-font-mono-configured, monospace);
  letter-spacing: -0.01em;
  text-align: right;
 }
@@ -148,7 +148,7 @@ table.chglist { margin-top: 0 }
 .chglist td.age { font-size: 85% }
 .chglist td.author { font-size: 85% }
 .chglist td.rev {
- font-family: monospace;
+ font-family: var(--trac-font-mono-configured, monospace);
  letter-spacing: -0.01em;
  text-align: right;
 }

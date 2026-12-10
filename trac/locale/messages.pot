@@ -593,12 +593,6 @@ msgstr ""
 msgid "Trac Error"
 msgstr ""
 
-#: trac/env.py:196
-msgid ""
-"Visit the Trac open source project at<br /><a "
-"href=\"https://trac.edgewall.org/\">https://trac.edgewall.org/</a>"
-msgstr ""
-
 #: trac/env.py:404
 #, python-format
 msgid ""
@@ -2196,6 +2190,13 @@ msgid ""
 msgstr ""
 
 #: trac/templates/about.html:45
+#, python-format
+msgid ""
+"This is the UDI version of Trac, a fork maintained by update it, Inc. "
+"Official site: %(site)s"
+msgstr ""
+
+#: trac/templates/about.html:45
 msgid "online"
 msgstr ""
 
@@ -2756,15 +2757,6 @@ msgstr ""
 
 #: trac/templates/theme.html:113
 msgid "Context Navigation"
-msgstr ""
-
-#: trac/templates/theme.html:148
-msgid "Trac Powered"
-msgstr ""
-
-#: trac/templates/theme.html:157
-#, python-format
-msgid "Powered by %(trac_version)s By %(eo)s."
 msgstr ""
 
 #: trac/ticket/admin.py:39

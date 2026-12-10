@@ -18,7 +18,7 @@
     <!-- # endblock head (placeholder in theme.html) -->
   </head> {# jinjacheck: "()" OK #}
 
-  <body>
+  <body class="trac-layout">
     # block body
     <!-- # block body (content inherited from theme.html) -->
     <!--   # include 'site_header.html' (theme.html) -->
@@ -71,12 +71,13 @@
 
     <div id="banner">
       <div id="header">
-        # if chrome.logo.src:
+        # set header_logo_src = chrome.logo.header_src or chrome.logo.src
+        # if header_logo_src:
         <a id="logo"
            href="${chrome.logo.link or
                  href.wiki('TracIni') + '#header_logo-section'}">
           <img ${{
-               'src': chrome.logo.src,
+               'src': header_logo_src,
                'alt': chrome.logo.alt,
                'height': chrome.logo.height,
                'width': chrome.logo.width,
@@ -142,24 +143,11 @@
       <!-- # endblock content (placeholder in theme.html) -->
     </div>
 
-    <div id="footer"><hr/>
-      <a id="tracpowered" href="https://trac.edgewall.org/"
-         ><img src="${chrome.htdocs_location}trac_logo_mini.png" height="30"
-               width="107" alt="${_('Trac Powered')}"/></a>
+    <div id="footer" role="contentinfo"><hr/>
       <p class="left">
-        # set trac_version
         <a href="${href.about()}"><strong>Trac ${trac.version}</strong></a>
-        <br />
-        # endset
-        # set eo
-        <a href="http://www.edgewall.org/">Edgewall Software</a>
-        # endset
-        # trans trac_version, eo
-
-        Powered by ${trac_version}
-        By ${eo}.
-
-        # endtrans
+        by <a href="https://www.updateit.co.jp" target="_blank"
+              rel="noopener noreferrer">update it, Inc.</a>
       </p>
       <p class="right">${chrome.footer}</p>
     </div>

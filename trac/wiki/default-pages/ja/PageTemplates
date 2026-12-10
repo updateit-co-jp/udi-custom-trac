@@ -1,0 +1,11 @@
+= Wiki ページテンプレート
+
+新規ページの本文を共通のひな形から作成できます。たとえば `PageTemplates/MeetingNotes` という Wiki ページを作り、議事録用の見出しや項目を本文に記入します。
+
+`PageTemplates/` で始まるページがある場合、新規ページの作成ボタンの横にテンプレートの選択欄が表示されます。テンプレートを選ぶと、その本文が新規ページの編集欄に入ります。`PageTemplates/DefaultPage` が存在する場合は既定で選択されます。空白ページを選ぶこともできます。
+
+== このサイトで使えるテンプレート
+
+[[TitleIndex(PageTemplates/)]]
+
+関連情報: [wiki:WikiNewPage Wiki ページの作り方]

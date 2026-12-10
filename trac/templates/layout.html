@@ -39,6 +39,10 @@
     #     endfor
     #   endif
 
+    #   if chrome.font_css:
+    <style>${chrome.font_css}</style>
+    #   endif
+
     <noscript>
       <style>
         .trac-noscript { display: none !important }
@@ -94,7 +98,7 @@
     <!--   end of site_head.html -->
     <!-- # endblock head (content inherited from layout.html) -->
     # endblock head
-    ## jinjacheck: "got (title meta meta meta link noscript link script script script )" OK
+    ## jinjacheck: "got (title meta meta meta link style noscript link script script script )" OK
   </head>
 
   <body>
@@ -147,6 +151,7 @@
     #   endfor
 
     #   if 'alternate' in chrome.links:
+    #   set format_labels = {'txt': 'TXT', 'csv': 'CSV', 'tab': 'TSV'}
     <div id="altlinks">
       <h3>${_("Download in other formats:")}</h3>
       <ul>
@@ -154,7 +159,7 @@
         <li class="${first_last(loop.index0, chrome.links.alternate)}">
           <a rel="nofollow" href="${link.href}"
              ${{'class': classes(link.class)}|htmlattr}>
-            ${link.title}</a>
+            ${format_labels.get(link.class|string, link.title)}</a>
         </li>
         # endfor
       </ul>

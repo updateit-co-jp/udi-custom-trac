@@ -354,6 +354,56 @@ fieldset.radio label { padding-right: 1em }
 
 #content.ticket .trac-nav a { margin-left: 1em; }
 
+#attachments dt.trac-attachment-has-actions {
+  list-style: none;
+  position: relative;
+}
+.trac-attachment-actions {
+  left: -1.5em;
+  position: absolute;
+  top: 0;
+}
+.trac-attachment-actions-toggle {
+  background: #eee;
+  border: 1px solid #bbb;
+  border-radius: .2em;
+  color: #222;
+  cursor: pointer;
+  font: inherit;
+  height: 1em;
+  line-height: 1;
+  padding: 0;
+  width: 1.15em;
+}
+.trac-attachment-actions-menu {
+  background: #fff;
+  border: 1px solid #bbb;
+  border-radius: .2em;
+  box-shadow: 0 .2em .5em #0003;
+  left: 0;
+  min-width: max-content;
+  padding: .2em;
+  position: absolute;
+  top: 100%;
+  z-index: 2;
+}
+.trac-attachment-actions-menu > button,
+.trac-attachment-actions-menu > a {
+  background: none;
+  border: 0;
+  box-sizing: border-box;
+  color: #222;
+  cursor: pointer;
+  display: block;
+  font: inherit;
+  padding: .3em .6em;
+  text-align: left;
+  width: 100%;
+}
+.trac-attachment-actions-menu > :is(button, a):hover {
+  background: #eee;
+}
+
 /* Drag-and-drop attachment upload (attachment_dnd.js) */
 #content.attachment-dnd-active {
   outline: 2px dashed #5a8ec7;

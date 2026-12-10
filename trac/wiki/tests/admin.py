@@ -50,6 +50,35 @@ class WikiAdminTestCase(unittest.TestCase):
     def tearDown(self):
         self.env.reset_db_and_disk()
 
+    def test_install_japanese_default_pages(self):
+        self.env.config.set('trac', 'default_language', 'ja_JP')
+        self.admin.environment_created()
+
+        start = WikiPage(self.env, 'WikiStart')
+        sandbox = WikiPage(self.env, 'SandBox')
+        self.assertIn('Trac へようこそ', start.text)
+        self.assertIn('Wiki の練習ページ', sandbox.text)
+        self.assertEqual((1, 1), (start.version, sandbox.version))
+        self.assertFalse(start.readonly)
+        self.assertFalse(sandbox.readonly)
+        self.assertTrue(WikiPage(self.env, 'TracGuide').readonly)
+        self.assertTrue(WikiPage(self.env, 'WikiFormatting').exists)
+
+    def test_upgrade_japanese_default_pages_preserves_editable_pages(self):
+        self.admin.environment_created()
+        start = WikiPage(self.env, 'WikiStart')
+        start.text = 'Project home'
+        start.save('trac', '')
+
+        self.env.config.set('trac', 'default_language', 'ja')
+        self.admin._do_upgrade()
+
+        self.assertEqual('Project home', WikiPage(self.env, 'WikiStart').text)
+        self.assertEqual(1, WikiPage(self.env, 'SandBox').version)
+        guide = WikiPage(self.env, 'TracGuide')
+        self.assertIn('Trac 利用・管理ガイド', guide.text)
+        self.assertTrue(guide.readonly)
+
     def _import_page(self, *args, **kwargs):
         with open(os.devnull, 'w', encoding='utf-8') as devnull:
             stdout = sys.stdout

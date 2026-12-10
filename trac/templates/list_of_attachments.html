@@ -16,11 +16,14 @@
  - compact=False: if True, show the list in compact format (e.g. as used in the wiki view)
  - add_button_title=None: the title of the "Attach" button
  - foldable=False: if True, make the list of attachments foldable
+ - ticket_actions=False: if True, add actions to each file on the ticket page
+ - can_insert_attachment=False: if True, offer insertion into a ticket comment
 #}
 
 # macro show_one_attachment(attachment)
 #   set attachment_links
-<a href="${url_of(attachment.resource)}" title="${_('View attachment')}">${
+<a class="trac-attachment-name" href="${url_of(attachment.resource)}"
+   title="${_('View attachment')}">${
   attachment.filename
   }</a><a href="${url_of(attachment.resource, format='raw')}"
           class="trac-rawlink" title="${_('Download')}">&#8203;</a>
@@ -83,7 +86,27 @@ ${attachment_links} (${size}) - added by ${author} ${date}.
     #     if alist.attachments:
     <dl class="attachments">
       #     for attachment in alist.attachments:
-      <dt>${show_one_attachment(attachment)}</dt>
+      #       set can_delete = ticket_actions|default(false) and 'ATTACHMENT_DELETE' in perm(attachment.resource)
+      #       set can_insert = can_insert_attachment|default(false)
+      <dt${{'class': 'trac-attachment-has-actions' if can_insert or can_delete}|htmlattr}>
+        # if can_insert or can_delete:
+        <span class="trac-attachment-actions trac-noscript">
+          <button type="button" class="trac-attachment-actions-toggle"
+                  aria-label="${_('Actions for %(filename)s', filename=attachment.filename)}"
+                  aria-expanded="false">&#9662;</button>
+          <span class="trac-attachment-actions-menu" hidden="hidden">
+            # if can_insert:
+            <button type="button" data-insert="image">${_("Insert image into comment")}</button>
+            <button type="button" data-insert="link">${_("Insert link into comment")}</button>
+            # endif
+            # if can_delete:
+            <a href="${url_of(attachment.resource, action='delete')}">${_("Delete attachment")}</a>
+            # endif
+          </span>
+        </span>
+        # endif
+        ${show_one_attachment(attachment)}
+      </dt>
       #       if attachment.description:
       <dd>${wiki_to_oneliner(context, attachment.description)}</dd>
       #       endif

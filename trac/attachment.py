@@ -612,7 +612,7 @@ class AttachmentModule(Component):
                                                   attachment.resource,
                                                   req.href, format='txt')
                 add_link(req, 'alternate', plaintext_href, _("Plain Text"),
-                         mime_type)
+                         mime_type, 'txt')
 
             # add ''Original Format'' alternate link (always)
             raw_href = get_resource_url(self.env, attachment.resource,

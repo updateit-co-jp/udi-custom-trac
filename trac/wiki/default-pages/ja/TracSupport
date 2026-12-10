@@ -1,0 +1,5 @@
+= Trac のサポート情報
+
+この配布版に関する情報や不具合報告先は、[https://github.com/updateit-co-jp/udi-custom-trac udi-custom-trac の GitHub リポジトリ]を参照してください。
+
+Trac の基本機能については [wiki:TracGuide Trac 利用・管理ガイド]や、フォーク元の [trac:TracFaq FAQ]、[trac:TracTroubleshooting トラブルシューティング]を参照してください。

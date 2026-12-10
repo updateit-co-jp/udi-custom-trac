@@ -502,7 +502,7 @@ class TestTicketAltFormats(FunctionalTestCaseSetup):
         summary = random_sentence(5)
         summary_bytes = summary.encode('utf-8')
         self._tester.create_ticket(summary)
-        for fmt in ('Comma-delimited Text', 'Tab-delimited Text', 'RSS Feed'):
+        for fmt in ('CSV', 'TSV', 'RSS Feed'):
             code, content = tc.download_link(fmt)
             self.assertEqual(200, code)
             if content.find(summary_bytes) < 0:
@@ -515,7 +515,7 @@ class TestTicketCSVFormat(FunctionalTestCaseSetup):
     def runTest(self):
         """Download ticket in CSV format"""
         self._tester.create_ticket()
-        code, csv = tc.download_link('Comma-delimited Text')
+        code, csv = tc.download_link('CSV')
         if not csv.startswith(b'\xef\xbb\xbfid,summary,'): # BOM
             raise AssertionError('Bad CSV format: %r' % csv)
 
@@ -524,7 +524,7 @@ class TestTicketTabFormat(FunctionalTestCaseSetup):
     def runTest(self):
         """Download ticket in Tab-delimited format"""
         self._tester.create_ticket()
-        code, tab = tc.download_link('Tab-delimited Text')
+        code, tab = tc.download_link('TSV')
         if not tab.startswith(b'\xef\xbb\xbfid\tsummary\t'): # BOM
             raise AssertionError('Bad tab delimited format: %r' % tab)
 

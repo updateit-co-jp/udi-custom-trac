@@ -1,0 +1,58 @@
+= Trac 利用・管理ガイド
+
+[[TracGuideToc]]
+
+== はじめに
+
+Trac は、ソフトウェア開発のためのチケット管理、Wiki、バージョン管理システムとの連携を提供します。Wiki やチケットの本文から別のチケット、変更セット、ファイルにリンクできます。タイムラインではプロジェクト内の変更を時系列で確認でき、ロードマップではマイルストーンごとの進捗を確認できます。
+
+== 利用ガイド
+
+ * Wiki
+   * [wiki:TracWiki Wiki の使い方]
+   * [wiki:WikiFormatting Wiki の書式リファレンス]
+ * リポジトリ
+   * [wiki:TracBrowser ソースコードを閲覧する]
+   * [wiki:TracChangeset 変更内容を確認する]
+   * [wiki:TracRevisionLog 変更履歴を確認する]
+ * チケット
+   * [wiki:TracTickets チケットを使う]
+   * [wiki:TracRoadmap ロードマップで進捗を確認する]
+   * [wiki:TracReports レポートを作成・閲覧する]
+   * [wiki:TracQuery 検索条件を指定してチケットを一覧にする]
+   * [wiki:TracBatchModify チケットを一括更新する]
+ * その他
+   * [wiki:TracSearch 全文検索]
+   * [wiki:TracTimeline タイムライン]
+   * [wiki:TracRss RSS フィード]
+   * [wiki:TracAccessibility アクセシビリティ]
+
+== 管理ガイド
+
+ * インストールとアップグレード
+   * [wiki:TracInstall インストールと起動]
+   * [wiki:TracUpgrade 既存環境のアップグレード]
+   * [wiki:TracImport チケットの移行]
+   * [wiki:TracPlugins プラグインの管理]
+ * 設定とカスタマイズ
+   * [wiki:TracIni trac.ini の設定項目]
+   * [wiki:TracPermissions 権限とアクセス制御]
+   * [wiki:TracNavigation ナビゲーションの設定]
+   * [wiki:TracInterfaceCustomization 画面のカスタマイズ]
+   * [wiki:TracLogging ログの設定]
+ * [wiki:TracRepositoryAdmin リポジトリの管理]
+ * チケット管理
+   * [wiki:TracTicketsCustomFields カスタムフィールド]
+   * [wiki:TracNotification メール通知]
+   * [wiki:TracWorkflow ワークフロー]
+ * リファレンス
+   * [wiki:TracEnvironment Trac 環境]
+   * [wiki:TracAdmin コマンドラインでの管理]
+
+== サポート
+
+ * [wiki:TracSupport サポート情報]
+ * [trac:TracFaq フォーク元 Trac の FAQ]
+ * [trac:TracDev/ApiDocs API リファレンス]
+
+日本語版が同梱されていないリファレンスは英語で表示されます。

@@ -94,7 +94,7 @@ def main():
     names = sorted(c.name
                    for c
                    in resource_path('trac.wiki', 'default-pages').iterdir()
-                   if not c.name.startswith('.'))
+                   if c.is_file() and not c.name.startswith('.'))
 
     env = EnvironmentStub()
     load_components(env)

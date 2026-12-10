@@ -40,6 +40,62 @@
           $("#attachments").removeClass("collapsed");
           return true;
         });
+        var $attachmentList = $("#attachments");
+        var $openAttachmentMenu = $();
+        function closeAttachmentMenu() {
+          $openAttachmentMenu.children("button").attr("aria-expanded", "false");
+          $openAttachmentMenu.children(".trac-attachment-actions-menu")
+            .prop("hidden", true);
+          $openAttachmentMenu = $();
+        }
+        $attachmentList.on("click", ".trac-attachment-actions-toggle", function() {
+          var wasOpen = $(this).attr("aria-expanded") === "true";
+          closeAttachmentMenu();
+          if (!wasOpen) {
+            $openAttachmentMenu = $(this).parent();
+            $(this).attr("aria-expanded", "true").next().prop("hidden", false);
+          }
+        }).on("keydown", ".trac-attachment-actions", function(event) {
+          if (event.key === "Escape" && $openAttachmentMenu.is(this)) {
+            event.preventDefault();
+            closeAttachmentMenu();
+            $(this).children("button").trigger("focus");
+          }
+        }).on("click", ".trac-attachment-actions-menu button", function() {
+          var comment = document.getElementById("comment");
+          if (!comment || comment.disabled || comment.readOnly)
+            return;
+          var link = $(this).closest("dt").children(".trac-attachment-name");
+          var filename = link.text();
+          var image = this.dataset.insert === "image";
+          var target;
+          // Use a server-relative URL for filenames with wiki delimiters.
+          if (/["'?#\[\]:,()]/.test(filename)) {
+            var url = image ? link.next(".trac-rawlink")[0] : link[0];
+            target = "/" + url.pathname.replace(/[()']/g,
+              function(c) { return "%" + c.charCodeAt(0).toString(16); });
+            if (!image) {
+              var quote = filename.includes('"') ? "'" : '"';
+              if (!filename.includes(quote))
+                target += " " + quote + filename + quote;
+            }
+          } else {
+            var scheme = image ? "ticket:${ticket.id}:" : "attachment:";
+            target = scheme + '"' + filename + '"';
+          }
+          var markup = image ? "[[Image(" + target + ")]]" : "[" + target + "]";
+          closeAttachmentMenu();
+          $(comment).closest("#trac-add-comment").removeClass("collapsed");
+          comment.focus();
+          comment.setRangeText(markup, comment.selectionStart,
+                               comment.selectionEnd, "end");
+          $(comment).trigger("input");
+        });
+        $(document).on("click focusin", function(event) {
+          if ($openAttachmentMenu.length &&
+              !$openAttachmentMenu[0].contains(event.target))
+            closeAttachmentMenu();
+        });
         $("#attachfile").on("submit", function() {
           // The inline upload panel (attachment_dnd.js) keeps the page
           if (window.attachment_dnd)
@@ -181,6 +237,8 @@
 
       #   if not version and version != 0 and ticket.exists:
       #     with alist = attachments, foldable = True
+      #       set ticket_actions = True
+      #       set can_insert_attachment = can_append
       #       include 'list_of_attachments.html'
       #     endwith
       #   endif

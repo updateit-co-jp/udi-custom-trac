@@ -1,0 +1,13 @@
+= Trac へようこそ
+
+Trac では、チケットによる課題管理、Wiki での情報共有、リポジトリの変更履歴の確認ができます。
+
+このページはプロジェクトのトップページです。編集権限がある場合は、ページ下部の「このページを編集」から、プロジェクトの概要やチーム内のリンクを追加できます。
+
+== はじめに
+
+ * [wiki:TracGuide Trac 利用・管理ガイド]
+ * [wiki:TracWiki Wiki の使い方]と[wiki:SandBox 編集の練習]
+ * [wiki:WikiNewPage Wiki ページの作り方]
+ * [wiki:TitleIndex Wiki ページ一覧]
+ * [https://github.com/updateit-co-jp/udi-custom-trac udi-custom-trac のプロジェクトページ]

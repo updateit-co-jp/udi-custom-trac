@@ -1,5 +1,12 @@
 @charset "UTF-8"; /* -*- coding: utf-8 -*- */
 
+:root {
+ --trac-font-sans-default: Roboto,'Segoe UI',Verdana,'Bitstream Vera Sans',Helvetica,sans-serif;
+ --trac-font-mono-default: 'Open Sans Mono',Consolas,'Lucida Console',monospace;
+ --trac-font-sans: var(--trac-font-sans-default);
+ --trac-font-mono: var(--trac-font-mono-default);
+}
+
 html { overflow-y: scroll }
 body {
  font-size: 100%;
@@ -10,7 +17,7 @@ body {
 }
 body, th, tr {
  font-style: normal;
- font-family: Roboto,'Segoe UI',Verdana,'Bitstream Vera Sans',Helvetica,sans-serif; /* trac_sans_serif */
+ font-family: var(--trac-font-sans); /* trac_sans_serif */
 }
 h1, h2, h3, h4 {
  font-weight: bold;
@@ -109,7 +116,7 @@ input, textarea, select, .trac-button { margin: 2px }
 input, select, button {
  font-style: normal;
  font-size: .9em;
- font-family: Roboto,'Segoe UI',Verdana,'Bitstream Vera Sans',Helvetica,sans-serif; /* trac_sans_serif */
+ font-family: var(--trac-font-sans); /* trac_sans_serif */
 }
 
 textarea {
@@ -245,7 +252,7 @@ input[type=submit].trac-delete:hover,
  color: #e31313;
 }
 textarea {
- font-family: 'Open Sans Mono',Consolas,'Lucida Console',monospace; /* code_monospace */
+ font-family: var(--trac-font-mono); /* code_monospace */
 }
 textarea.trac-fullwidth, input.trac-fullwidth, button.trac-fullwidth {
  -moz-box-sizing: border-box;
@@ -421,11 +428,11 @@ form.mod #changeinfo .options { padding: 0 0 0.5em 1em }
  margin-top: .4em;
  text-align: center;
 }
-#altlinks h3 { font-size: 1.1em; letter-spacing: normal; margin: 0 }
-#altlinks ul { list-style: none; margin: 0; padding: 0 }
+#altlinks h3 { display: inline; font-size: 1.1em; letter-spacing: normal; margin: 0 }
+#altlinks ul { display: inline; list-style: none; margin: 0; padding: 0 }
 #altlinks li {
  border-right: 1px solid #d7d7d7;
- display: inline;
+ display: inline-block;
  font-size: 1.1em;
  line-height: 1.5;
  padding: 0 1em;
@@ -448,28 +455,39 @@ form.mod #changeinfo .options { padding: 0 0 0.5em 1em }
 }
 
 /* Footer */
+@media screen {
+ body.trac-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 1em);
+ }
+ body.trac-layout > #main { flex: 1 0 auto; min-width: 0 }
+}
 #footer {
  clear: both;
- color: #bbb;
+ display: flex;
+ flex-wrap: wrap;
+ justify-content: space-between;
+ align-items: center;
+ gap: .25em 1em;
+ color: #666;
  font-size: .9em;
- height: 31px;
  padding: .25em 0;
 }
-#footer :link, #footer :visited { color: #bbb; }
+#footer :link, #footer :visited { color: inherit }
 #footer hr { display: none }
-#footer #tracpowered { border: 0; float: left }
-#footer #tracpowered:hover { background: transparent }
 #footer p { margin: 0 }
-#footer p.left {
- float: left;
- margin-left: 1em;
- padding: 0 1em;
- border-left: 1px solid #d7d7d7;
- border-right: 1px solid #d7d7d7;
-}
 #footer p.right {
- float: right;
+ margin-left: auto;
  text-align: right;
+}
+#footer .trac-github {
+ display: inline-block;
+ width: 16px;
+ height: 16px;
+ background: url(../github.svg) center no-repeat;
+ border: 0;
+ vertical-align: middle;
 }
 
 /* Container for all the elements in the page, usually single child of the body element */
@@ -667,7 +685,7 @@ div.wiki-code {
 
 code, tt {
  color: #600;
- font-family: 'Open Sans Mono',Consolas,'Lucida Console',monospace; /* code_monospace */
+ font-family: var(--trac-font-mono); /* code_monospace */
  border: 1px solid #edc;
  border-radius: .25em;
  padding: 0 0.15em;
@@ -681,7 +699,7 @@ h1 code, h2 code, h3 code, h4 code, h5 code, h6 code {
 }
 
 pre {
- font-family: 'Open Sans Mono',Consolas,'Lucida Console',monospace; /* code_monospace */
+ font-family: var(--trac-font-mono); /* code_monospace */
  font-size: .9em;
 }
 
@@ -945,7 +963,7 @@ div.system-message .trac-close-msg:hover {
 #content.error #traceback div { margin-left: 1em; }
 #content.error #traceback h3 { font-size: 95%; margin: .5em 0 0; }
 #content.error #traceback :link var, #content.error #traceback :visited var {
-  font-family: 'Open Sans Mono',Consolas,'Lucida Console',monospace; /* code_monospace */
+  font-family: var(--trac-font-mono); /* code_monospace */
   font-style: normal;
   font-weight: bold;
 }
@@ -959,7 +977,7 @@ div.system-message .trac-close-msg:hover {
  padding: 1px;
 }
 #content.error #traceback th var {
-  font-family: 'Open Sans Mono',Consolas,'Lucida Console',monospace; /* code_monospace */
+  font-family: var(--trac-font-mono); /* code_monospace */
   font-style: normal;
 }
 #content.error #traceback td code { white-space: pre; }
@@ -996,7 +1014,6 @@ div.system-message .trac-close-msg:hover {
 /* Styles for the About page */
 #content.about a.logo { border: none; float: right; margin-left: 2em; }
 #content.about a.logo img { display: block; }
-#content.about #python-logo img { width: 140px; height: 56px; }
 #content.about p.copyright { color: #999; font-size: 90%; }
 
 /* Styles for environment info (error and about pages) */

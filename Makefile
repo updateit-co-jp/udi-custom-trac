@@ -5,11 +5,7 @@
 #
 # Note about customization:
 #
-#   No changes to the present Makefile should be necessary,
-#   configuration should take place in the Makefile.cfg file.
-#
-#   Copy Makefile.cfg.sample to Makefile.cfg and adapt it
-#   to match your local environment.
+#   Put local settings in an optional Makefile.cfg file.
 #
 # Note that this is a GNU Makefile, nmake and other abominations are
 # not supported. On Windows, you can use it from a msys2 shell, like
@@ -46,9 +42,8 @@ endef
 export HELP
 
 define HELP_CFG
- It looks like you don't have a Makefile.cfg file yet.
- You can get started by doing `cp Makefile.cfg.sample Makefile.cfg'
- and then adapt it to your environment.
+ To set local defaults, create a Makefile.cfg file with settings such as
+ port = 8000 or env = ./temp/test-env. See make help-server for server settings.
 endef
 export HELP_CFG
 
@@ -119,9 +114,7 @@ Makefile: ;
 
 # ----------------------------------------------------------------------------
 #
-# Copy Makefile.cfg.sample to Makefile.cfg and adapt to your local
-# environment, no customization of the present Makefile should be
-# necessary.
+# Load optional local settings.
 #
 #
 -include Makefile.cfg
@@ -716,13 +709,17 @@ else
 	    contrib/trac-svn-post-commit-hook.cmd
 	@PREFIX=; $(SED) $(copyright_re) COPYING
 	@$(SED) "s/( year *= *)'(20[0-9][0-9])-20[0-9][0-9]'/\1'\2-$(year)'/" \
-	    trac/admin/console.py trac/templates/about.html
+	    trac/admin/console.py
+	@$(SED) "s/( udi_year *= *)'(20[0-9][0-9])-20[0-9][0-9]'/\1'\2-$(year)'/" \
+	    trac/templates/about.html
 endif
 
 # These pages describe this fork's installation and upgrade process.
 local_help_pages = TracInstall TracUpgrade
 upstream_help_pages = $(filter-out $(local_help_pages), \
     $(notdir $(wildcard trac/wiki/default-pages/*)))
+# 日本語版は default-pages/ja/ にあり、upstream から取得しない。
+upstream_help_pages := $(filter-out ja, $(upstream_help_pages))
 
 update-help:
 	@$(PYTHON) contrib/checkwiki.py -d --prefix=$(prefix) $(upstream_help_pages)
