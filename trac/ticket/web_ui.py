@@ -64,7 +64,7 @@ from trac.web.chrome import (
 from trac.wiki.api import WikiSystem
 from trac.wiki.formatter import format_to, format_to_html
 from trac.wiki.markdown_convert import (
-    ConversionError, markdown_to_wiki, wiki_to_markdown
+    ConversionError, markdown_available, markdown_to_wiki, wiki_to_markdown
 )
 
 
@@ -805,12 +805,19 @@ class TicketModule(Component):
                          'reassign_owner': req.authname,
                          'resolve_resolution': None,
                          'start_time': ticket['changetime']})
-            cnum_edit = req.args.getint('cnum_edit', None)
-            change = ticket.get_change(cnum_edit) \
-                     if cnum_edit is not None else None
+            baseline = None
+            if req.args.get('edited_comment_format') == 'markdown':
+                # the saved text is only the baseline of the editor of
+                # a comment the user may edit
+                req.args.require('cnum_edit')
+                cnum_edit = req.args.getint('cnum_edit')
+                req.perm(Resource('comment', cnum_edit,
+                                  parent=ticket.resource)) \
+                   .require('TICKET_EDIT_COMMENT')
+                change = ticket.get_change(cnum_edit)
+                baseline = self._comment_text(change) if change else None
             text_inputs, text_valid = self._convert_text_inputs(
-                req, {'edited_comment': self._comment_text(change)
-                                        if change else None})
+                req, {'edited_comment': baseline})
             self._validate_ticket(req, ticket)
         elif 'cancel_comment' in req.args:
             req.redirect(req.href.ticket(ticket.id))
@@ -1031,6 +1038,7 @@ class TicketModule(Component):
         return {'ticket': ticket, 'to_utimestamp': to_utimestamp,
                 'context': web_context(req, ticket.resource, absurls=absurls),
                 'preserve_newlines': self.must_preserve_newlines,
+                'markdown_available': markdown_available(),
                 'ticket_format_help': [] if absurls
                                       else self._get_format_help(req),
                 'emtpy': empty}

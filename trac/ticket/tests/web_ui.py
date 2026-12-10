@@ -1733,6 +1733,47 @@ class MarkdownInputTestCase(unittest.TestCase):
         self.assertEqual("''old''", Ticket(self.env, 1).get_change(1)
                                     ['fields']['comment']['new'])
 
+    def test_preview_comment_requires_cnum_and_permission_for_markdown(self):
+        ticket = self._ticket()
+        ticket.save_changes('user1', "old")
+        # a malformed cnum_edit is ignored for Trac Wiki
+        req, data = self._post('/ticket/1', preview_comment='1',
+                               cnum_edit='abc', edited_comment="text")
+        self.assertEqual('text', data['edited_comment'])
+        with self.assertRaises(HTTPBadRequest):
+            self._post('/ticket/1', preview_comment='1',
+                       edited_comment="*md*",
+                       edited_comment_format='markdown')
+        PermissionSystem(self.env).revoke_permission('anonymous',
+                                                     'TICKET_EDIT_COMMENT')
+        PermissionSystem(self.env).grant_permission('viewer', 'TICKET_VIEW')
+        req = MockRequest(self.env, method='POST', path_info='/ticket/1',
+                          authname='viewer',
+                          args={'preview_comment': '1', 'cnum_edit': '1',
+                                'edited_comment': "*md*",
+                                'edited_comment_format': 'markdown'})
+        self.assertTrue(self.module.match_request(req))
+        with self.assertRaises(PermissionError):
+            self.module.process_request(req)
+
+    def test_convert_comment_requires_cnum(self):
+        ticket = self._ticket()
+        ticket.save_changes('user1', "old")
+        with self.assertRaises(HTTPBadRequest):
+            self._convert(convert_field='edited_comment',
+                          convert_format='markdown', convert_text='x')
+
+    def test_markdown_switch_is_hidden_without_markdown_it(self):
+        self._ticket()
+        req, data = self._post('/ticket/1', preview_comment='1',
+                               edited_comment='text')
+        self.assertTrue(data['markdown_available'])
+        with patch('trac.wiki.markdown_convert.importlib.util.find_spec',
+                   return_value=None):
+            req, data = self._post('/ticket/1', preview_comment='1',
+                                   edited_comment='text')
+        self.assertFalse(data['markdown_available'])
+
     def test_xhr_comment_preview_permissions(self):
         ticket = self._ticket()
         ticket.save_changes('user1', "old")

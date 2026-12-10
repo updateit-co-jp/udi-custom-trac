@@ -454,4 +454,6 @@ fieldset.radio label { padding-right: 1em }
 .trac-format-switch .trac-format-button[aria-pressed="true"] {
   background: #e1e8f0; border-color: #8aa4c0; font-weight: bold;
 }
+.trac-format-switch .trac-format-status { margin-inline-start: .6em }
+.trac-format-switch .trac-format-cancel { margin-inline-start: .3em }
 .trac-format-switch .trac-format-error { margin: .3em 0 }

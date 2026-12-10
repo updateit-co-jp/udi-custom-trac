@@ -7556,6 +7556,10 @@ msgstr ""
 msgid "Formatting help:"
 msgstr ""
 
+#: trac/templates/macros.html:85
+msgid "Converting…"
+msgstr ""
+
 #: trac/ticket/web_ui.py:533 trac/ticket/web_ui.py:554
 #: trac/ticket/web_ui.py:746
 msgid "Invalid text format"

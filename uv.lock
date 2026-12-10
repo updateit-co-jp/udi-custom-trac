@@ -712,7 +712,6 @@ name = "trac"
 source = { editable = "." }
 dependencies = [
     { name = "jinja2" },
-    { name = "markdown-it-py" },
     { name = "multipart" },
     { name = "packaging" },
     { name = "setuptools" },
@@ -721,6 +720,9 @@ dependencies = [
 [package.optional-dependencies]
 babel = [
     { name = "babel" },
+]
+markdown = [
+    { name = "markdown-it-py" },
 ]
 mysql = [
     { name = "pymysql" },
@@ -751,6 +753,7 @@ dev = [
     { name = "bcrypt" },
     { name = "cryptography" },
     { name = "docutils" },
+    { name = "markdown-it-py" },
     { name = "multipart" },
     { name = "passlib" },
     { name = "pygments" },
@@ -768,7 +771,7 @@ requires-dist = [
     { name = "babel", marker = "extra == 'babel'", specifier = ">=2.7.0" },
     { name = "docutils", marker = "extra == 'rest'", specifier = ">=0.16" },
     { name = "jinja2", specifier = ">=3.0" },
-    { name = "markdown-it-py", specifier = ">=3.0" },
+    { name = "markdown-it-py", marker = "extra == 'markdown'", specifier = ">=3.0" },
     { name = "multipart", marker = "python_full_version >= '3.13'", specifier = ">=2.0.1" },
     { name = "packaging", specifier = ">=24.2" },
     { name = "psycopg2", marker = "extra == 'postgresql'", specifier = ">=2.5" },
@@ -779,7 +782,7 @@ requires-dist = [
     { name = "setuptools", specifier = ">=67.0" },
     { name = "textile", marker = "extra == 'textile'", specifier = ">=2.3" },
 ]
-provides-extras = ["babel", "mysql", "postgresql", "psycopg2", "psycopg2-binary", "pygments", "rest", "textile"]
+provides-extras = ["babel", "markdown", "mysql", "postgresql", "psycopg2", "psycopg2-binary", "pygments", "rest", "textile"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -788,6 +791,7 @@ dev = [
     { name = "bcrypt", specifier = "<4.1.0" },
     { name = "cryptography" },
     { name = "docutils" },
+    { name = "markdown-it-py", specifier = ">=3.0" },
     { name = "multipart", specifier = ">=2.0.1" },
     { name = "passlib" },
     { name = "pygments" },

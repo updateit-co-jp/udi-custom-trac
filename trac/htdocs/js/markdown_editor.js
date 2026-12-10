@@ -17,6 +17,8 @@
     var baseline = $sw.find("input[name='markdown_baseline_" + name + "']");
     var error = $sw.find(".trac-format-error");
     var buttons = $sw.find(".trac-format-button");
+    var status = $sw.find(".trac-format-status");
+    var xhr = null;
     var pending = 0;
 
     var fieldNames = {field_description: "description",
@@ -45,12 +47,32 @@
       error.hide().empty();
     }
 
+    // The draft can't be edited while the server converts it.
+    function setBusy(busy) {
+      buttons.prop("disabled", busy);
+      textarea.readOnly = busy;
+      status.toggle(busy);
+    }
+
+    function cancelConversion() {
+      ++pending;
+      if (xhr)
+        xhr.abort();
+      xhr = null;
+      setBusy(false);
+    }
+
+    status.find(".trac-format-cancel").on("click", function() {
+      cancelConversion();
+      $textarea.trigger("focus");
+      return false;
+    });
+
     buttons.on("click", function() {
       var format = $(this).data("format");
-      // Clicking the active format cancels a conversion to the other one.
-      var request = ++pending;
       if (format === hidden.val())
         return false;
+      var request = ++pending;
       var sent = textarea.value;
       var data = {
         __FORM_TOKEN: form.find("input[name='__FORM_TOKEN']").val(),
@@ -62,13 +84,17 @@
       var cnum = form.find("input[name='cnum_edit']").val();
       if (cnum !== undefined)
         data.convert_cnum = cnum;
-      $.ajax({
+      clearError();
+      setBusy(true);
+      xhr = $.ajax({
         type: "POST", url: form.attr("action"), data: data,
         dataType: "json",
         success: function(reply) {
-          // ignore the answer if the draft was edited meanwhile
-          if (request !== pending || textarea.value !== sent)
+          // ignore the answer of a canceled conversion
+          if (request !== pending)
             return;
+          xhr = null;
+          setBusy(false);
           if (reply.ok) {
             clearError();
             textarea.value = reply.text;
@@ -81,20 +107,20 @@
           }
         },
         error: function() {
-          if (request === pending && textarea.value === sent)
-            showError([_("The text could not be converted.")]);
+          if (request !== pending)
+            return;
+          xhr = null;
+          setBusy(false);
+          showError([_("The text could not be converted.")]);
         }
       });
       return false;
     });
 
-    // a new edit invalidates a pending conversion and the old reason
-    $textarea.on("input", function() {
-      pending++;
-      clearError();
-    });
+    // a new edit invalidates the old reason
+    $textarea.on("input", clearError);
     $textarea.on("trac:restore-wiki", function() {
-      pending++;
+      cancelConversion();
       clearError();
       baseline.val("");
       showFormat("wiki");

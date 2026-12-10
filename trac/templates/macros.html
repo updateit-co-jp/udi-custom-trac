@@ -62,7 +62,9 @@
 # macro format_switch(name, format='wiki', baseline='')
 {# Switch between Trac Wiki and Markdown for the textarea `name`.
    The chosen format is submitted as `<name>_format` (see markdown_editor.js).
+    Nothing is shown if the optional markdown-it-py package is missing.
  #}
+# if markdown_available:
 <div class="trac-format-switch" data-field="${name}">
   <span class="trac-format-label">${_("Format:")}</span>
   <button type="button" class="trac-format-button" data-format="wiki"
@@ -81,9 +83,14 @@
     # endfor
   </span>
   # endif
+  <span class="trac-format-status" role="status" style="display: none">
+    ${_("Converting…")}
+    <button type="button" class="trac-format-cancel">${_("Cancel")}</button>
+  </span>
   <div class="trac-format-error warning system-message" role="alert"
        style="display: none"></div>
 </div>
+# endif
 # endmacro
 ## jinjacheck: "input" OK
 

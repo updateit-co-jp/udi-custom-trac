@@ -78,7 +78,7 @@
               return "%" + c.charCodeAt(0).toString(16);
             });
             target = "<" + url.href + ">";
-            var label = filename.replace(/[\\[\]\x60*_!<>&]/g, "\\$&");
+            var label = filename.replace(/[\\[\]\x60*_!<>&|~]/g, "\\$&");
             if (image) {
               // The Wiki Image macro cannot quote every alt value.
               if (/["'\[\]\r\n]/.test(filename))

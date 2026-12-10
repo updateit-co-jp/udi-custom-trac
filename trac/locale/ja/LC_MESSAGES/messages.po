@@ -7496,6 +7496,10 @@ msgstr "ヘルプ/ガイド"
 msgid "Formatting help:"
 msgstr "書式のヘルプ:"
 
+#: trac/templates/macros.html:85
+msgid "Converting…"
+msgstr "変換中…"
+
 #: trac/wiki/web_ui.py:132
 #, python-format
 msgid "No version \"%(num)s\" for Wiki page \"%(name)s\""

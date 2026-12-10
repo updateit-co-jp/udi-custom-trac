@@ -34,6 +34,7 @@ tickets are rendered by the regular Trac Wiki formatter.
 """
 
 from functools import partial
+import importlib.util
 import re
 
 from trac.util.text import unquote_label
@@ -263,6 +264,11 @@ def _rectangular_table(table, state, start_line, end_line, silent):
             widths.append(len(cells) - (cells[0] == '') - (cells[-1] == ''))
         state.tokens[first_token].meta['body_widths'] = widths
     return True
+
+
+def markdown_available():
+    """Whether the optional `markdown-it-py` package is installed."""
+    return importlib.util.find_spec('markdown_it') is not None
 
 
 def _get_md_parser():
