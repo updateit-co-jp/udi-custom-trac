@@ -19,7 +19,9 @@ import time
 import unittest
 
 from datetime import timedelta
+from io import BytesIO
 
+from trac.attachment import Attachment
 from trac.test import locale_en
 from trac.ticket.model import Ticket
 from trac.tests.contentgen import random_sentence, random_unique_camel, \
@@ -260,18 +262,39 @@ class TestTicketMarkdownComment(MarkdownEditorTestCase):
         self.find(area).send_keys("x")
         self.assertEqual('', self.error_text(field))
 
-        # an answer to a conversion that was overtaken by typing is dropped
+        # Deliver the response after the user changes the draft or cancels.
         self.type_text(area, "**stale**")
-        self.driver.execute_script(
-            "var t = document.querySelector(arguments[0]);"
-            "document.querySelector(arguments[1]).click();"
-            "t.value += ' typed meanwhile';"
-            "jQuery(t).trigger('input');",
-            area, '%s [data-format="markdown"]' % self.switch(field))
-        time.sleep(1.5)
-        self.assertEqual('wiki', self.format_of(field))
-        self.assertEqual("**stale** typed meanwhile",
-                         self.find(area).get_property('value'))
+        for cancel in (True, False):
+            requests = self.driver.execute_script("""
+                var textarea = document.querySelector(arguments[0]);
+                var buttons = document.querySelector(arguments[1]);
+                var ajax = jQuery.ajax, requests = 0, reply;
+                jQuery.ajax = function(options) {
+                  if (options.data && options.data.convert_field) {
+                    requests++;
+                    reply = options.success;
+                  } else {
+                    return ajax.apply(this, arguments);
+                  }
+                };
+                try {
+                  buttons.querySelector('[data-format=markdown]').click();
+                  if (arguments[2]) {
+                    buttons.querySelector('[data-format=wiki]').click();
+                  } else {
+                    textarea.value += ' typed meanwhile';
+                    jQuery(textarea).trigger('input');
+                  }
+                  reply({ok: true, format: "markdown", text: "old response"});
+                  return requests;
+                } finally {
+                  jQuery.ajax = ajax;
+                }
+            """, area, self.switch(field), cancel)
+            self.assertEqual(1, requests)
+            self.assertEqual('wiki', self.format_of(field))
+            expected = "**stale**" if cancel else "**stale** typed meanwhile"
+            self.assertEqual(expected, self.find(area).get_property('value'))
 
         # Markdown, with an automatic preview
         self.type_text(area, "# Big\n\n* item *one*\n* item two")
@@ -305,6 +328,37 @@ class TestTicketMarkdownComment(MarkdownEditorTestCase):
             '#changelog .comment a.ext-link[href="https://e.com/"]'))
         self.assertTrue(self.find_all('#changelog .comment em'))
         self.assertEqual('wiki', self.format_of(field))
+
+
+class TestTicketMarkdownAttachment(MarkdownEditorTestCase):
+    def runTest(self):
+        """Insert and save Markdown attachment links and images."""
+        tid = self._tester.create_ticket()
+        env = self._testenv.get_trac_environment()
+        filename = 'image [1], test.png'
+        attachment = Attachment(env, 'ticket', tid)
+        attachment.author = 'admin'
+        attachment.insert(filename, BytesIO(b'image'), 5)
+        self._tester.go_to_ticket(tid)
+        self.expand_modify_ticket()
+        self.find('#trac-up-attachments').click()
+        self.choose('comment', 'markdown')
+        self.wait_for_format('comment', 'markdown')
+
+        toggle = '#attachments .trac-attachment-actions-toggle'
+        menu = '#attachments .trac-attachment-actions-menu'
+        self.find(toggle).click()
+        self.find(menu + ' [data-insert=link]').click()
+        self.find('#comment').send_keys("\n\n")
+        self.find(toggle).click()
+        self.find(menu + ' [data-insert=image]').click()
+        tc.submit('submit')
+        tc.url(r'.*/ticket/%s#comment:1' % tid)
+        link = self.find('#changelog .comment a[href*="/attachment/ticket/"]')
+        image = self.find('#changelog .comment img')
+        self.assertIn('/attachment/ticket/%s/' % tid, link.get_attribute('href'))
+        self.assertIn('/raw-attachment/ticket/%s/' % tid,
+                      image.get_attribute('src'))
 
 
 class TestTicketMarkdownEditComment(MarkdownEditorTestCase):
@@ -2178,6 +2232,7 @@ def functionalSuite(suite=None):
     suite.addTest(TestTicketPreview())
     suite.addTest(TestTicketMarkdownNewTicket())
     suite.addTest(TestTicketMarkdownComment())
+    suite.addTest(TestTicketMarkdownAttachment())
     suite.addTest(TestTicketMarkdownEditComment())
     suite.addTest(TestTicketMarkdownDescription())
     suite.addTest(TestTicketMarkdownRevertDescription())

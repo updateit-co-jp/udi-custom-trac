@@ -33,10 +33,8 @@ image attributes survive. Everything else is reported through
 tickets are rendered by the regular Trac Wiki formatter.
 """
 
+from functools import partial
 import re
-
-from markdown_it import MarkdownIt
-from markdown_it.rules_block.table import table
 
 from trac.util.text import unquote_label
 from trac.util.translation import _
@@ -249,7 +247,7 @@ def _first_text(blocks):
 _md_parser = None
 
 
-def _rectangular_table(state, start_line, end_line, silent):
+def _rectangular_table(table, state, start_line, end_line, silent):
     first_token = len(state.tokens)
     if not table(state, start_line, end_line, silent):
         return False
@@ -270,8 +268,17 @@ def _rectangular_table(state, start_line, end_line, silent):
 def _get_md_parser():
     global _md_parser
     if _md_parser is None:
+        try:
+            from markdown_it import MarkdownIt
+        except ModuleNotFoundError as e:
+            if e.name != 'markdown_it':
+                raise
+            _unsupported(_("Markdown editing is unavailable. Ask the site "
+                           "administrator to install markdown-it-py."))
+        from markdown_it.rules_block.table import table
+
         md = MarkdownIt('commonmark').enable('table')
-        md.block.ruler.at('table', _rectangular_table,
+        md.block.ruler.at('table', partial(_rectangular_table, table),
                           {'alt': ['paragraph', 'reference']})
         # Keep destinations as typed; Trac handles URLs by itself.
         md.normalizeLink = lambda url: url
@@ -1162,9 +1169,7 @@ def markdown_to_wiki(env, text, preserve_newlines=False):
     Raises `ConversionError` if the text uses something the Trac Wiki
     can't express or the result can't be read back unchanged.
     """
-    if not text:
-        return ''
-    return _convert(text, _MarkdownReader(preserve_newlines),
+    return _convert(text or '', _MarkdownReader(preserve_newlines),
                     _WikiWriter(env, preserve_newlines),
                     _WikiReader(env, preserve_newlines), preserve_newlines)
 
@@ -1176,8 +1181,6 @@ def wiki_to_markdown(env, text, preserve_newlines=False):
     supported syntax) can't express or the result can't be read back
     unchanged.
     """
-    if not text:
-        return ''
-    return _convert(text, _WikiReader(env, preserve_newlines),
+    return _convert(text or '', _WikiReader(env, preserve_newlines),
                     _MarkdownWriter(preserve_newlines),
                     _MarkdownReader(preserve_newlines), preserve_newlines)

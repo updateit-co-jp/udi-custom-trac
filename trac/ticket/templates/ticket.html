@@ -69,21 +69,42 @@
           var filename = link.text();
           var image = this.dataset.insert === "image";
           var target;
-          // Use a server-relative URL for filenames with wiki delimiters.
-          if (/["'?#\[\]:,()]/.test(filename)) {
-            var url = image ? link.next(".trac-rawlink")[0] : link[0];
-            target = "/" + url.pathname.replace(/[()']/g,
-              function(c) { return "%" + c.charCodeAt(0).toString(16); });
-            if (!image) {
-              var quote = filename.includes('"') ? "'" : '"';
-              if (!filename.includes(quote))
-                target += " " + quote + filename + quote;
+          var markup;
+          var attachment = image ? link.next(".trac-rawlink")[0] : link[0];
+          if (comment.form.elements.comment_format.value === "markdown") {
+            var url = new URL(attachment.href);
+            // Keep punctuation in the path literal in both syntaxes.
+            url.pathname = url.pathname.replace(/[(),'\[\]]/g, function(c) {
+              return "%" + c.charCodeAt(0).toString(16);
+            });
+            target = "<" + url.href + ">";
+            var label = filename.replace(/[\\[\]\x60*_!<>&]/g, "\\$&");
+            if (image) {
+              // The Wiki Image macro cannot quote every alt value.
+              if (/["'\[\]\r\n]/.test(filename))
+                label = "";
+              markup = "![" + label + "](" + target + ")";
+            } else {
+              // A literal closing bracket cannot appear in a Wiki link label.
+              markup = /[\]\r\n]/.test(filename) || !filename.trim() ? target :
+                       "[" + label + "](" + target + ")";
             }
           } else {
-            var scheme = image ? "ticket:${ticket.id}:" : "attachment:";
-            target = scheme + '"' + filename + '"';
+            // Use a server-relative URL for filenames with wiki delimiters.
+            if (/["'?#\[\]:,()]/.test(filename)) {
+              target = "/" + attachment.pathname.replace(/[()']/g,
+                function(c) { return "%" + c.charCodeAt(0).toString(16); });
+              if (!image) {
+                var quote = filename.includes('"') ? "'" : '"';
+                if (!filename.includes(quote))
+                  target += " " + quote + filename + quote;
+              }
+            } else {
+              var scheme = image ? "ticket:${ticket.id}:" : "attachment:";
+              target = scheme + '"' + filename + '"';
+            }
+            markup = image ? "[[Image(" + target + ")]]" : "[" + target + "]";
           }
-          var markup = image ? "[[Image(" + target + ")]]" : "[" + target + "]";
           closeAttachmentMenu();
           $(comment).closest("#trac-add-comment").removeClass("collapsed");
           comment.focus();

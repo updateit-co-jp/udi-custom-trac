@@ -46,10 +46,11 @@
 
     buttons.on("click", function() {
       var format = $(this).data("format");
+      // Clicking the active format cancels a conversion to the other one.
+      var request = ++pending;
       if (format === hidden.val())
         return false;
       var sent = textarea.value;
-      var request = ++pending;
       var data = {
         __FORM_TOKEN: form.find("input[name='__FORM_TOKEN']").val(),
         convert_field: fieldNames[name],

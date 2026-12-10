@@ -1,6 +1,7 @@
 setuptools
 packaging>=24.2
 Jinja2
+markdown-it-py>=3.0
 multipart>=2.0.1; python_version>='3.11'
 aiosmtpd; python_version>='3.10'
 selenium!=4.10.0

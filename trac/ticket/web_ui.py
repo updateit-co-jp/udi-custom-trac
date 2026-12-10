@@ -508,7 +508,9 @@ class TicketModule(Component):
                 for message in e.messages:
                     add_warning(req, tag_("%(field)s: %(reason)s",
                                           field=_(label), reason=message))
-                req.args[name] = baseline or ''
+                # A comment draft that could not be converted has no preview.
+                req.args[name] = '' if name == 'edited_comment' \
+                    else baseline or ''
         return inputs, valid
 
     def _send_converted_text(self, req, ticket):
@@ -695,16 +697,14 @@ class TicketModule(Component):
             text_format = req.args.get('edited_comment_format', 'wiki')
             if text_format not in self._text_formats:
                 raise HTTPBadRequest(_("Invalid text format"))
-            if text_format != 'wiki':
-                baseline = None
-                if text_format == 'markdown':
-                    ticket = model.Ticket(self.env, id, version=version)
-                    req.args.require('cnum_edit')
-                    cnum = req.args.getint('cnum_edit')
-                    req.perm(Resource('comment', cnum, parent=ticket.resource)) \
-                       .require('TICKET_EDIT_COMMENT')
-                    change = ticket.get_change(cnum)
-                    baseline = self._comment_text(change) if change else None
+            if text_format == 'markdown':
+                req.args.require('cnum_edit')
+                cnum = req.args.getint('cnum_edit')
+                ticket = model.Ticket(self.env, id, version=version)
+                req.perm(Resource('comment', cnum, parent=ticket.resource)) \
+                   .require('TICKET_EDIT_COMMENT')
+                change = ticket.get_change(cnum)
+                baseline = self._comment_text(change) if change else None
                 self._convert_text_inputs(req, {'edited_comment': baseline})
             context = web_context(req, self.realm, id, version)
             escape_newlines = self.must_preserve_newlines
@@ -764,9 +764,6 @@ class TicketModule(Component):
             text_inputs, text_valid = self._convert_text_inputs(
                 req, {'edited_comment': self._comment_text(change)
                                         if change else None})
-            if not text_valid:
-                # don't preview the saved text in place of the draft
-                req.args['edited_comment'] = ''
             self._validate_ticket(req, ticket)
         elif 'cancel_comment' in req.args:
             req.redirect(req.href.ticket(ticket.id))

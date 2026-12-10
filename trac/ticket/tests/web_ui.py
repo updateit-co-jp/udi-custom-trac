@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 import io
 import json
 import unittest
+from unittest.mock import patch
 
 from trac.core import Component, TracError, implements
 from trac.perm import PermissionCache, PermissionError, PermissionSystem
@@ -1661,8 +1662,55 @@ class MarkdownInputTestCase(unittest.TestCase):
         self.assertEqual(1, len(req.chrome['warnings']))
         self.assertEqual({'format': 'markdown', 'text': "a\n\n---"},
                          data['text_inputs']['edited_comment'])
-        # the previous text is shown as the preview
-        self.assertEqual("''old''", data['edited_comment'])
+        self.assertEqual('', data['edited_comment'])
+
+    def test_invalid_markdown_comment_preview_keeps_draft_without_preview(self):
+        ticket = self._ticket()
+        ticket.save_changes('user1', 'saved comment')
+        args = {'preview_comment': '1', 'cnum_edit': '1',
+                'edited_comment_format': 'markdown', 'edited_comment': '---'}
+        req, data = self._post('/ticket/1', **args)
+        self.assertEqual({'format': 'markdown', 'text': '---'},
+                         data['text_inputs']['edited_comment'])
+        self.assertEqual('', data['edited_comment'])
+        self.assertIn('Horizontal rules', str(req.chrome['warnings'][0]))
+
+        req = MockRequest(self.env, method='POST', path_info='/ticket/1',
+                          authname='user1', args=args)
+        req.environ['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest'
+        self.assertTrue(self.module.match_request(req))
+        with self.assertRaises(RequestDone):
+            self.module.process_request(req)
+        response = req.response_sent.getvalue()
+        self.assertIn(b'Horizontal rules', response)
+        self.assertNotIn(b'saved comment', response)
+
+    def test_xhr_comment_preview_rejects_invalid_arguments(self):
+        self._ticket()
+        for text_format in ('unknown', 'markdown'):
+            req = MockRequest(self.env, method='POST', path_info='/ticket/1',
+                              authname='user1',
+                              args={'preview_comment': '1',
+                                    'edited_comment_format': text_format,
+                                    'edited_comment': 'text'})
+            req.environ['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest'
+            self.assertTrue(self.module.match_request(req))
+            with self.subTest(text_format=text_format), \
+                    self.assertRaises(HTTPBadRequest):
+                self.module.process_request(req)
+
+    def test_missing_markdown_dependency_keeps_wiki_available(self):
+        ticket = self._ticket()
+        with patch('trac.wiki.markdown_convert._md_parser', None), \
+                patch.dict('sys.modules', {'markdown_it': None}):
+            req, data = self._update(comment='[[BR]]', comment_format='wiki')
+            self.assertIsNone(data)
+            reply = self._convert(convert_field='comment',
+                                  convert_format='markdown', convert_text='')
+            self.assertFalse(reply['ok'])
+            self.assertIn('markdown-it-py', reply['errors'][0])
+        self.assertEqual('[[BR]]',
+                         self.module._comment_text(ticket.get_change(1)))
 
     def test_preview_comment_edit_with_markdown(self):
         ticket = self._ticket()

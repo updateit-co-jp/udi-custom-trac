@@ -347,6 +347,6 @@ msgstr ""
 msgid "Could not refresh the attachment list. Reload the page to update it."
 msgstr ""
 
-#: trac/htdocs/js/markdown_editor.js:81
+#: trac/htdocs/js/markdown_editor.js:82
 msgid "The text could not be converted."
 msgstr ""
