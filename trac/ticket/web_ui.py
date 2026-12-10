@@ -528,6 +528,7 @@ class TicketModule(Component):
         elif field == 'comment' and ticket.exists:
             req.perm(ticket.resource).require('TICKET_APPEND')
         elif field == 'edited_comment' and ticket.exists:
+            req.args.require('convert_cnum')
             cnum = req.args.getint('convert_cnum')
             change = ticket.get_change(cnum)
             if not change:
@@ -984,7 +985,8 @@ class TicketModule(Component):
         return {'ticket': ticket, 'to_utimestamp': to_utimestamp,
                 'context': web_context(req, ticket.resource, absurls=absurls),
                 'preserve_newlines': self.must_preserve_newlines,
-                'ticket_format_help': self._get_format_help(req),
+                'ticket_format_help': [] if absurls
+                                      else self._get_format_help(req),
                 'emtpy': empty}
 
     def _get_format_help(self, req):
