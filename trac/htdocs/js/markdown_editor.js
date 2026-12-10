@@ -30,9 +30,8 @@
         $(this).attr("aria-pressed",
                      $(this).data("format") === format ? "true" : "false");
       });
-      // the Wiki toolbar is only useful for Trac Wiki
-      $textarea.prevAll(".wikitoolbar").first()
-               .toggle(format !== "markdown");
+      $textarea.data("trac-format", format)
+               .triggerHandler("trac:format-changed");
     }
 
     function showError(messages) {
@@ -130,9 +129,7 @@
       showFormat("wiki");
     });
 
-    // the toolbar is added when the page is ready
     showFormat(hidden.val());
-    $(window).on("load", function() { showFormat(hidden.val()); });
   }
 
   $(function() {

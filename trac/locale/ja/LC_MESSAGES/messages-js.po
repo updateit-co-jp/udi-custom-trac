@@ -266,46 +266,86 @@ msgstr "このセクションににリンクする"
 msgid "Link to #%(id)s"
 msgstr "#%(id)s にリンクする"
 
-#: trac/htdocs/js/wikitoolbar.js:59
+#: trac/htdocs/js/wikitoolbar.js:110
 msgid "Bold text: **Example**"
 msgstr "太字: **例**"
 
-#: trac/htdocs/js/wikitoolbar.js:62
+#: trac/htdocs/js/wikitoolbar.js:115
 msgid "Italic text: ''Example''"
 msgstr "斜体: ''例''"
 
-#: trac/htdocs/js/wikitoolbar.js:65
+#: trac/htdocs/js/wikitoolbar.js:117
+msgid "Italic text: *Example*"
+msgstr "斜体: *例*"
+
+#: trac/htdocs/js/wikitoolbar.js:120
 msgid "Heading: == Example"
 msgstr "ヘッダ: == 例"
 
-#: trac/htdocs/js/wikitoolbar.js:68
+#: trac/htdocs/js/wikitoolbar.js:122
+msgid "Heading: ## Example"
+msgstr "ヘッダ: ## 例"
+
+#: trac/htdocs/js/wikitoolbar.js:125
 msgid "Link: [http://www.example.com/ Example]"
 msgstr "リンク: [http://www.example.com/ 例]"
 
-#: trac/htdocs/js/wikitoolbar.js:71
+#: trac/htdocs/js/wikitoolbar.js:127
+msgid "Link: [Example](https://example.com/)"
+msgstr "リンク: [例](https://example.com/)"
+
+#: trac/htdocs/js/wikitoolbar.js:130
 msgid "Code block: {{{ example }}}"
 msgstr "コードブロック: {{{ 例 }}}"
 
-#: trac/htdocs/js/wikitoolbar.js:74
+#: trac/htdocs/js/wikitoolbar.js:132
+msgid "Code block: ```"
+msgstr "コードブロック: ```"
+
+#: trac/htdocs/js/wikitoolbar.js:135
 msgid "Horizontal rule: ----"
 msgstr "横罫線: ----"
 
-#: trac/htdocs/js/wikitoolbar.js:77
+#: trac/htdocs/js/wikitoolbar.js:137
+msgid "Horizontal rule: ---"
+msgstr "横罫線: ---"
+
+#: trac/htdocs/js/wikitoolbar.js:140
 msgid "New paragraph"
 msgstr "段落"
 
-#: trac/htdocs/js/wikitoolbar.js:80
+#: trac/htdocs/js/wikitoolbar.js:145
 msgid "Line break: \\\\"
 msgstr "改行: \\\\"
 
-#: trac/htdocs/js/wikitoolbar.js:83
+#: trac/htdocs/js/wikitoolbar.js:147
+msgid "Line break: \\"
+msgstr "改行: \\"
+
+#: trac/htdocs/js/wikitoolbar.js:150
 msgid "Image: [[Image()]]"
 msgstr "画像: [[Image()]]"
+
+#: trac/htdocs/js/wikitoolbar.js:152
+msgid "Image: ![Example](https://example.com/image.png)"
+msgstr "画像: ![例](https://example.com/image.png)"
 
 #: trac/notification/templates/prefs_notification.html:57
 #: trac/notification/templates/prefs_notification.html:77
 msgid "Drag rule to reorder"
 msgstr "ドラッグでこのルールの順番を変更する"
+
+#: trac/ticket/templates/ticket.html
+msgid "Choose an attachment"
+msgstr "添付ファイルを選択"
+
+#: trac/ticket/templates/ticket.html
+msgid "Enter image source manually"
+msgstr "画像の参照先を手動で入力"
+
+#: trac/ticket/templates/ticket.html
+msgid "Insert image"
+msgstr "画像を挿入"
 
 #: trac/versioncontrol/templates/changeset.html:8
 msgid "Link to this diff"
