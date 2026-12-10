@@ -26,7 +26,7 @@
   $(function() {
     $("#fullsearch .filters").exclusiveOnClick(":checkbox, :checkbox + label");
 
-    $("#trac-search-excerpts").prop("disabled", false).on("change", function() {
+    $("#trac-search-excerpts").on("change", function() {
       $("#results .result-excerpt").prop("hidden", !this.checked);
       var options = this.dataset;
       if (options.cookieValue) {
@@ -39,6 +39,23 @@
         }
         if (options.cookieSecure === "1") cookie += "; Secure";
         document.cookie = cookie;
+      } else {
+        // Carry the current choice across navigation without a login cookie.
+        var name = this.name;
+        var checked = this.checked;
+        function excerptUrl(href) {
+          var url = new URL(href, document.baseURI);
+          if (checked) {
+            url.searchParams.set(name, "on");
+          } else {
+            url.searchParams.delete(name);
+          }
+          return url.href;
+        }
+        history.replaceState(history.state, "", excerptUrl(window.location.href));
+        $("#content.search .paging a, link[rel=next], link[rel=prev]").each(function() {
+          this.href = excerptUrl(this.href);
+        });
       }
     });
 

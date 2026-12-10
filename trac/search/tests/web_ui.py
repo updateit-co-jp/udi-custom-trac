@@ -13,15 +13,18 @@
 
 import os
 import unittest
+from unittest.mock import Mock, patch
+from urllib.parse import parse_qsl, urlsplit
 
 from trac.perm import PermissionSystem
-from trac.search.web_ui import SearchModule
+from trac.search.web_ui import SearchModule, _EXCERPTS_ARG, _SEARCH_FORM_ARG
 from trac.web.auth import SEARCH_EXCERPTS_COOKIE, SEARCH_FILTERS_COOKIE
 from trac.test import EnvironmentStub, MockRequest, makeSuite
 from trac.ticket.model import Ticket
 from trac.ticket.test import insert_ticket
 from trac.ticket.web_ui import TicketModule
 from trac.util import resource_filename
+from trac.util.datefmt import datetime_now, utc
 from trac.wiki.admin import WikiAdmin
 from trac.wiki.web_ui import WikiModule
 from trac.web.api import RequestDone
@@ -158,14 +161,73 @@ class SearchModuleTestCase(unittest.TestCase):
             permissions.grant_permission('anonymous', action)
         self._insert_ticket(summary='Sample ticket',
                             description='Searchable sample text')
-        req = MockRequest(self.env, path_info='/search',
-                          args={'q': 'sample', 'noquickjump': 1,
-                                'ticket': 'on', 'excerpts': 'on'})
+        args = {'q': 'sample', 'noquickjump': 1, 'ticket': 'on',
+                _EXCERPTS_ARG: 'on', _SEARCH_FORM_ARG: '1'}
+        req = MockRequest(self.env, path_info='/search', args=args)
+        self.assertRaises(RequestDone, self._process_request, req)
+        args = parse_qsl(urlsplit(req.headers_sent['Location']).query)
+        self.assertNotIn((_SEARCH_FORM_ARG, '1'), args)
+        req = MockRequest(self.env, path_info='/search', arg_list=args)
         template, data = self._process_request(req)
         self.assertTrue(data['show_excerpts'])
         self.assertNotIn('hidden="hidden"',
                          self._render_template(req, template, data))
-        self.assertIn('excerpts=on', data['page_href'])
+        self.assertIn(_EXCERPTS_ARG + '=on', data['page_href'])
+
+    def test_signed_in_excerpt_form_saves_both_on_and_off(self):
+        for action in ('SEARCH_VIEW', 'TICKET_VIEW'):
+            PermissionSystem(self.env).grant_permission('anonymous', action)
+        for _ in range(12):
+            self._insert_ticket(summary='Sample ticket', description='sample')
+
+        def request(args, cookie='trac_auth=first'):
+            return MockRequest(self.env, path_info='/search', authname='user',
+                               arg_list=args, cookie=cookie)
+
+        search_args = [('q', 'sample'), ('noquickjump', '1'), ('ticket', 'on')]
+        form_args = search_args + [(_SEARCH_FORM_ARG, '1')]
+        cookie = 'trac_auth=first'
+        for enabled in (True, False):
+            with self.subTest(enabled=enabled):
+                args = form_args + ([(_EXCERPTS_ARG, 'on')] if enabled else [])
+                req = request(args, cookie)
+                self.assertRaises(RequestDone, self._process_request, req)
+                redirected_url = req.headers_sent['Location']
+                redirected = parse_qsl(urlsplit(redirected_url).query)
+                self.assertEqual(search_args, redirected)
+                excerpt_cookie = req.outcookie[SEARCH_EXCERPTS_COOKIE]
+                self.assertEqual(enabled, bool(excerpt_cookie.value))
+                self.assertEqual('' if enabled else 0, excerpt_cookie['max-age'])
+                cookie = (f'trac_auth=first; {SEARCH_EXCERPTS_COOKIE}='
+                          f'{excerpt_cookie.value}')
+                req = request(redirected, cookie)
+                self.assertEqual(enabled,
+                                 self._process_request(req)[1]['show_excerpts'])
+                next_url = req.chrome['links']['next'][0]['href']
+                paging = parse_qsl(urlsplit(next_url).query)
+                self.assertNotIn(_EXCERPTS_ARG, dict(paging))
+                data = self._process_request(request(paging))[1]
+                self.assertFalse(data['show_excerpts'])
+
+    def test_plugin_filter_named_excerpts_keeps_its_own_argument(self):
+        source = Mock()
+        source.get_search_filters.return_value = [('excerpts', 'Plugin excerpts')]
+        now = datetime_now(utc)
+        source.get_search_results.return_value = [
+            ('/result/%d' % i, 'Sample', now, '', 'Excerpt')
+            for i in range(12)]
+        args = {'q': 'sample', 'excerpts': 'on', _EXCERPTS_ARG: 'on'}
+        with patch.object(SearchModule, 'search_sources', [source]):
+            req = MockRequest(self.env, path_info='/search', args=args)
+            data = self._process_request(req)[1]
+            self.assertTrue(data['filters'][0]['active'])
+            self.assertTrue(data['show_excerpts'])
+            next_url = req.chrome['links']['next'][0]['href']
+            paging = parse_qsl(urlsplit(next_url).query)
+            self.assertEqual(1, paging.count(('excerpts', 'on')))
+            self.assertIn((_EXCERPTS_ARG, 'on'), paging)
+            req = MockRequest(self.env, path_info='/search', arg_list=paging)
+            self.assertTrue(self._process_request(req)[1]['show_excerpts'])
 
     def test_filters_saved_in_session_without_login_cookie(self):
         # Authenticated by an external mechanism: no trac_auth cookie

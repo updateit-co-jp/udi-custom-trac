@@ -48,6 +48,7 @@ history and logs, available at https://trac.edgewall.org/.
           <input type="text" id="q" name="q" class="trac-autofocus" size="40"
                  ${{'value': query}|htmlattr} />
           <input type="hidden" name="noquickjump" value="1" />
+          <input type="hidden" name="${search_form_arg}" value="1" />
           <input type="submit" value="${_('Search')}" />
         </div>
         <div class="filters">
@@ -60,7 +61,7 @@ history and logs, available at https://trac.edgewall.org/.
           # endfor
         </div>
         <span class="excerpt-option">
-          <input type="checkbox" id="trac-search-excerpts" name="excerpts"
+          <input type="checkbox" id="trac-search-excerpts" name="${excerpt_arg}"
                  autocomplete="off"
                  data-cookie-name="${excerpt_cookie}"
                  data-cookie-path="${href.search()}"
