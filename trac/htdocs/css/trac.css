@@ -19,14 +19,19 @@ body, th, tr {
  font-style: normal;
  font-family: var(--trac-font-sans); /* trac_sans_serif */
 }
-h1, h2, h3, h4 {
+h1, h2, h3, h4, h5, h6 {
  font-weight: bold;
  letter-spacing: -0.018em;
+ line-height: 1.25;
+ margin: .8em 0 .35em;
  page-break-after: avoid;
 }
-h1 { font-size: 1.8em; margin: .15em 1em 0.5em 0 }
-h2 { font-size: 1.6em; }
-h3 { font-size: 1.2em; }
+h1 { font-size: 1.6em; margin: .15em 1em .4em 0 }
+h2 { font-size: 1.4em }
+h3 { font-size: 1.2em }
+h4 { font-size: 1.1em }
+h5 { font-size: 1em }
+h6 { font-size: .95em }
 
 hr { border: none;  border-top: 1px solid #ccb; margin: 2em 0 }
 address { font-style: normal }

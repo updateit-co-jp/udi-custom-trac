@@ -2157,6 +2157,10 @@ msgstr ""
 msgid "Search Results"
 msgstr ""
 
+#: trac/search/templates/search.html:71
+msgid "Show excerpts"
+msgstr ""
+
 #: trac/search/templates/search.html:66
 #: trac/ticket/templates/report_view.html:134
 msgid "Results"

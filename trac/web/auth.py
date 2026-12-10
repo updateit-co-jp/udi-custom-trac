@@ -39,6 +39,11 @@ from trac.util.text import exception_to_unicode
 from trac.util.translation import _, tag_
 
 
+# Cookies of the search page that are reset when a login starts
+SEARCH_FILTERS_COOKIE = 'trac_search_filters'
+SEARCH_EXCERPTS_COOKIE = 'trac_search_excerpts'
+
+
 def _auth_cookie_hash(value):
     return sha256(value.encode('utf-8')).hexdigest()
 
@@ -217,6 +222,15 @@ class LoginModule(Component):
         req.outcookie['trac_auth']['samesite'] = 'Lax'
         if lifetime > 0:
             req.outcookie['trac_auth']['expires'] = lifetime
+        # A successful login can reuse the existing auth cookie.
+        for name in (SEARCH_FILTERS_COOKIE, SEARCH_EXCERPTS_COOKIE):
+            req.outcookie[name] = ''
+            preference = req.outcookie[name]
+            preference['path'] = req.href.search()
+            preference['max-age'] = 0
+            preference['samesite'] = 'Lax'
+            if req.scheme == 'https' or self.env.secure_cookies:
+                preference['secure'] = True
 
     def _do_logout(self, req):
         """Log the user out.

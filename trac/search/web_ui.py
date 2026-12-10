@@ -15,7 +15,9 @@
 # Author: Jonas Borgström <jonas@edgewall.com>
 
 from heapq import nlargest
+import hmac
 import re
+from urllib.parse import quote, unquote
 
 from trac.config import IntOption, ListOption
 from trac.core import *
@@ -27,12 +29,17 @@ from trac.util.html import Markup, escape, find_element, tag
 from trac.util.presentation import Paginator
 from trac.util.text import quote_query_string
 from trac.util.translation import _
+from trac.web.auth import SEARCH_EXCERPTS_COOKIE, SEARCH_FILTERS_COOKIE
 from trac.web.api import IRequestHandler
 from trac.web.chrome import (INavigationContributor, ITemplateProvider,
                              accesskey, add_link, add_notice, add_stylesheet,
                              add_warning, web_context)
 from trac.wiki.api import IWikiSyntaxProvider
 from trac.wiki.formatter import extract_link
+
+
+_EXCERPTS_ARG = '__trac_search_excerpts'
+_SEARCH_FORM_ARG = '__trac_search_form'
 
 
 class SearchModule(Component):
@@ -97,8 +104,33 @@ class SearchModule(Component):
             available_filters.extend(source.get_search_filters(req) or [])
         available_filters.sort(key=lambda f: f[1].lower())
 
-        filters = self._get_selected_filters(req, available_filters)
+        preference_id = self._preference_id(req)
+        if req.args.get(_SEARCH_FORM_ARG) == '1':
+            form_args = {_SEARCH_FORM_ARG}
+            if preference_id:
+                show_excerpts = req.args.getbool(_EXCERPTS_ARG, False)
+                self._set_preference_cookie(req, SEARCH_EXCERPTS_COOKIE,
+                                            preference_id if show_excerpts
+                                            else '')
+                form_args.add(_EXCERPTS_ARG)
+            # A reload or a return from login should never resubmit the form.
+            search_args = [(name, value) for name, value in req.arg_list
+                           if name not in form_args]
+            req.redirect(req.href.search(search_args))
+
+        filters = self._get_selected_filters(req, available_filters,
+                                             preference_id)
         data = self._prepare_data(req, query, available_filters, filters)
+        data.update(
+            show_excerpts=self._show_excerpts(req, preference_id),
+            excerpt_arg=_EXCERPTS_ARG,
+            search_form_arg=_SEARCH_FORM_ARG,
+            excerpt_cookie=SEARCH_EXCERPTS_COOKIE,
+            preference_id=preference_id,
+            preference_secure=req.scheme == 'https' or self.env.secure_cookies,
+            preference_lifetime=max(0, self.config.getint(
+                'trac', 'auth_cookie_lifetime', 0)),
+        )
         if query:
             noquickjump = req.args.getbool('noquickjump', False)
             data['quickjump'] = self._check_quickjump(req, noquickjump, query)
@@ -109,9 +141,21 @@ class SearchModule(Component):
             if terms:
                 results = self._do_search(req, terms, filters)
                 if results.num_items:
-                    data.update(self._prepare_results(req, filters, results))
+                    data.update(self._prepare_results(
+                        req, filters, results,
+                        carry_excerpts=not preference_id and
+                                       data['show_excerpts']))
             if noquickjump and filters:
-                req.session['search.filters'] = ','.join(filters)
+                saved_filters = ','.join(filters)
+                if preference_id and 'page' not in req.args:
+                    self._set_preference_cookie(
+                        req, SEARCH_FILTERS_COOKIE,
+                        preference_id + ':' + quote(saved_filters, safe=''),
+                        httponly=True)
+                elif not preference_id:
+                    # Anonymous users and authenticated users without a
+                    # Trac login cookie (e.g. external authentication).
+                    req.session['search.filters'] = saved_filters
 
         add_stylesheet(req, 'common/css/search.css')
         return 'search.html', data
@@ -145,13 +189,51 @@ class SearchModule(Component):
 
     # IRequestHandler helper methods
 
-    def _get_selected_filters(self, req, available_filters):
+    def _preference_id(self, req):
+        auth_cookie = req.incookie.get('trac_auth')
+        if req.is_authenticated and auth_cookie and auth_cookie.value:
+            # The browser needs a login-specific identifier for the excerpt
+            # preference. Keep it distinct from the authentication token.
+            scope = 'trac-search-preferences-v1:' + req.authname
+            return hmac.digest(auth_cookie.value.encode('utf-8'),
+                               scope.encode('utf-8'), 'sha256').hex()
+
+    def _show_excerpts(self, req, preference_id):
+        if preference_id:
+            excerpts = req.incookie.get(SEARCH_EXCERPTS_COOKIE)
+            return bool(excerpts and excerpts.value == preference_id)
+        return req.args.getbool(_EXCERPTS_ARG, False)
+
+    def _set_preference_cookie(self, req, name, value, *, httponly=False):
+        req.outcookie[name] = value
+        cookie = req.outcookie[name]
+        cookie['path'] = req.href.search()
+        cookie['samesite'] = 'Lax'
+        if httponly:
+            cookie['httponly'] = True
+        if req.scheme == 'https' or self.env.secure_cookies:
+            cookie['secure'] = True
+        lifetime = self.config.getint('trac', 'auth_cookie_lifetime', 0)
+        if not value:
+            cookie['max-age'] = 0
+        elif lifetime > 0:
+            cookie['max-age'] = lifetime
+
+    def _get_selected_filters(self, req, available_filters, preference_id):
         """Return selected filters or the default filters if none was
         selected.
         """
         filters = [f[0] for f in available_filters if f[0] in req.args]
         if not filters:
-            session_filters = req.session.get('search.filters')
+            session_filters = None
+            if preference_id:
+                preference = req.incookie.get(SEARCH_FILTERS_COOKIE)
+                if preference:
+                    scope, _, saved = preference.value.partition(':')
+                    if scope == preference_id:
+                        session_filters = unquote(saved)
+            else:
+                session_filters = req.session.get('search.filters')
             if session_filters:
                 available_filters_dict = dict([f[0:2]
                                                for f in available_filters])
@@ -250,7 +332,7 @@ class SearchModule(Component):
         start = (page - 1) * size
         return Paginator(results[start:start + size], page - 1, size, count)
 
-    def _prepare_results(self, req, filters, results):
+    def _prepare_results(self, req, filters, results, carry_excerpts):
         page = results.page + 1
 
         for idx, result in enumerate(results):
@@ -260,6 +342,8 @@ class SearchModule(Component):
 
         search_args = [('q', req.args.get('q')), ('noquickjump', '1')]
         search_args.extend((filter_, 'on') for filter_ in filters)
+        if carry_excerpts:
+            search_args.append((_EXCERPTS_ARG, 'on'))
 
         pagedata = []
         shown_pages = results.get_shown_pages(21)
