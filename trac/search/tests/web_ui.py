@@ -14,6 +14,8 @@
 import os
 import unittest
 
+from trac.perm import PermissionSystem
+from trac.search import _EXCERPTS_COOKIE, _FILTERS_COOKIE
 from trac.search.web_ui import SearchModule
 from trac.test import EnvironmentStub, MockRequest, makeSuite
 from trac.ticket.model import Ticket
@@ -102,6 +104,53 @@ class SearchModuleTestCase(unittest.TestCase):
                                'ticket=on&page=1',
                        'title': 'Previous Page', 'type': None, 'class': None},
                       req.chrome['links']['prev'])
+
+    def test_preferences_belong_to_the_active_login(self):
+        permissions = PermissionSystem(self.env)
+        for action in ('SEARCH_VIEW', 'TICKET_VIEW', 'WIKI_VIEW'):
+            permissions.grant_permission('anonymous', action)
+
+        def request(cookie, authname='user', **args):
+            return MockRequest(self.env, path_info='/search',
+                               authname=authname, cookie=cookie, args=args)
+
+        def selected(data):
+            return {f['name'] for f in data['filters'] if f['active']}
+
+        self._insert_ticket(summary='Sample ticket',
+                            description='Searchable sample text')
+        req = request('trac_auth=first', q='sample', noquickjump=1, ticket='on')
+        template, data = self._process_request(req)
+        self.assertEqual({'ticket'}, selected(data))
+        self.assertFalse(data['show_excerpts'])
+        rendered = self._render_template(req, template, data)
+        self.assertIn('hidden="hidden"', rendered)
+
+        filters = req.outcookie[_FILTERS_COOKIE]
+        self.assertEqual('/trac.cgi/search', filters['path'])
+        self.assertTrue(filters['httponly'])
+        preferences = '%s=%s; %s=%s' % (_FILTERS_COOKIE, filters.value,
+                                        _EXCERPTS_COOKIE, data['preference_id'])
+
+        req = request('trac_auth=first; ' + preferences, q='sample')
+        template, data = self._process_request(req)
+        self.assertEqual({'ticket'}, selected(data))
+        self.assertTrue(data['show_excerpts'])
+        rendered = self._render_template(req, template, data)
+        self.assertIn('class="result-excerpt searchable"', rendered)
+        self.assertNotIn('hidden="hidden"', rendered)
+
+        req = request('trac_auth=first; ' + preferences, q='sample', page=2,
+                      wiki='on', noquickjump=1)
+        self.assertEqual({'wiki'}, selected(self._process_request(req)[1]))
+        self.assertNotIn(_FILTERS_COOKIE, req.outcookie)
+
+        for authname, cookie in [('user', 'trac_auth=second; ' + preferences),
+                                 ('anonymous', preferences)]:
+            with self.subTest(authname=authname):
+                data = self._process_request(request(cookie, authname))[1]
+                self.assertIn('wiki', selected(data))
+                self.assertFalse(data['show_excerpts'])
 
     def test_camelcase_quickjump(self):
         """CamelCase word does quick-jump."""

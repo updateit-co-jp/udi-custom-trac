@@ -36,14 +36,13 @@
 /* Wiki page headings -- h1 to h6 (h2 and h3 have a special underline) */
 
 h1.section {
- font-size: 1.8em;
  color: #822;
  padding-left: .5rem; /* wiki_h_left_padding */
 }
 h2.section {
- font-size: 1.6em;
  color: #822;
- margin-top: 1.4em;
+ margin-top: 1em;
+ margin-bottom: .7em;
  padding: .2em .3em 1em .5rem; /* wiki_h_underline_padding _ _ wiki_h_left_padding */
  background: linear-gradient(to top,
   rgba(255, 255, 255, 0) 0,
@@ -57,11 +56,10 @@ h2.section {
  /* wiki_h2_underline_background */
 }
 h3.section {
- font-size: 1.3em;
  font-weight: 600;
  color: #822;
- margin-top: 1.4em;
- margin-bottom: 1em;
+ margin-top: 1em;
+ margin-bottom: .7em;
  padding: .2em .3em 1em .5rem; /* _ _ (wiki_h_underline_padding + wiki_h_underline_shadow) wiki_h_left_padding */
  background: linear-gradient(to top,
   rgba(255, 255, 255, 0) 0,
@@ -140,28 +138,22 @@ h3.section:target {
 }
 
 h4.section {
- font-size: 1.15em;
  font-weight: 600;
  color: #822;
- margin-top: 1.4em;
- margin-bottom: 1em;
+ margin-top: 1em;
  padding-left: .5rem; /* wiki_h_left_padding */
 }
 h5.section {
- font-size: 1.1em;
  font-weight: normal;
  color: #822;
- margin-top: 1.4em;
- margin-bottom: .9em;
+ margin-top: 1em;
  padding-left: .5rem; /* wiki_h_left_padding */
 }
 h6.section {
- font-size: 1em;
  font-style: italic;
  font-weight: normal;
  color: #822;
- margin-top: 1.4em;
- margin-bottom: .8em;
+ margin-top: 1em;
  padding-left: .5rem; /* wiki_h_left_padding */
 }
 

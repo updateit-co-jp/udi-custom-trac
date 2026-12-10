@@ -121,6 +121,9 @@ class LoginModuleTestCase(unittest.TestCase):
         self.assertEqual('123', req.outcookie['trac_auth'].value)
         self.assertEqual(60, req.outcookie['trac_auth']['expires'])
         self.assertEqual('Lax', req.outcookie['trac_auth']['samesite'])
+        for name in ('trac_search_filters', 'trac_search_excerpts'):
+            self.assertEqual('/trac.cgi/search', req.outcookie[name]['path'])
+            self.assertEqual(0, req.outcookie[name]['max-age'])
         self.assertEqual([(1059,)], self.env.db_query(
             "SELECT time FROM auth_cookie WHERE cookie=%s",
             (_auth_cookie_hash('123'),)))

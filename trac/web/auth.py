@@ -28,6 +28,7 @@ import urllib.request
 
 from trac.config import BoolOption, IntOption, Option
 from trac.core import *
+from trac.search import _EXCERPTS_COOKIE, _FILTERS_COOKIE
 from trac.web.api import HTTPBadRequest, IAuthenticator, IRequestHandler
 from trac.web.chrome import Chrome, INavigationContributor
 from trac.util import hex_entropy, md5crypt
@@ -217,6 +218,15 @@ class LoginModule(Component):
         req.outcookie['trac_auth']['samesite'] = 'Lax'
         if lifetime > 0:
             req.outcookie['trac_auth']['expires'] = lifetime
+        # A successful login can reuse the existing auth cookie.
+        for name in (_FILTERS_COOKIE, _EXCERPTS_COOKIE):
+            req.outcookie[name] = ''
+            preference = req.outcookie[name]
+            preference['path'] = req.href.search()
+            preference['max-age'] = 0
+            preference['samesite'] = 'Lax'
+            if req.scheme == 'https' or self.env.secure_cookies:
+                preference['secure'] = True
 
     def _do_logout(self, req):
         """Log the user out.

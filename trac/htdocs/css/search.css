@@ -1,14 +1,46 @@
-#content.search .filters { color: #333; font-size: 85%; }
+#content.search #fullsearch,
+#content.search .search-query,
+#content.search .filters {
+ display: flex;
+ align-items: baseline;
+ flex-wrap: wrap;
+ gap: .25em .75em;
+}
+#content.search .search-query { flex-wrap: nowrap; max-width: 100% }
+#content.search #q { min-width: 0 }
+#content.search .filters,
+#content.search .excerpt-option { color: #333; font-size: 85% }
+#content.search .filters > span,
+#content.search .excerpt-option { white-space: nowrap }
+#content.search hr { margin: .75em 0 .5em }
+#content.search #notfound { margin: .75em 0; font-size: 110% }
 
-#content.search form { margin: 1em 0 0 }
-#content.search form p { margin: .5em 0 }
-#content.search hr { clear: left; margin-bottom: 0 }
-#content.search #notfound { margin: 2em; font-size: 110% }
+#content.search .results-heading,
+#content.search .result-heading {
+ display: flex;
+ align-items: baseline;
+ flex-wrap: wrap;
+ gap: .15em 1em;
+}
+#content.search .results-heading h2 { margin: 0 }
+#content.search .paging { margin: 0; padding: 0 }
+#content.search .results-heading .paging { margin-inline-start: auto }
 
-#content.search #results { margin-right: 3em }
-#content.search #results dt { margin: 1.5em 0 0 }
-#content.search #results dt a { color: #33c }
-#content.search #results dd { font-size: 80%; margin: 0; padding: 0 }
-#content.search #results .trac-author, #results .date { color: #090; }
+#content.search #results { list-style: none; margin: .4em 0; padding: 0 }
+#content.search #results > li { padding: .25em 0; line-height: 1.4 }
+#content.search .result-heading > a {
+ color: #33c;
+ flex: 1 1 24ch;
+ min-width: 0;
+}
+#content.search .result-meta,
+#content.search .result-excerpt,
+#content.search .quickjump-result > div + div { font-size: 85% }
+#content.search .result-heading,
+#content.search .result-excerpt,
+#content.search .quickjump-result { overflow-wrap: anywhere }
+#content.search .result-meta .trac-author,
+#content.search .result-meta .date { color: #090 }
 
-#content.search #quickjump { font-style: italic; font-weight: bold; }
+#content.search .quickjump-result { margin: .4em 0 }
+#content.search #quickjump { font-style: italic; font-weight: bold }

@@ -24,7 +24,23 @@
   };
 
   $(function() {
-    $("p.filters").exclusiveOnClick(":checkbox, :checkbox + label");
+    $("#fullsearch .filters").exclusiveOnClick(":checkbox, :checkbox + label");
+
+    $("#trac-search-excerpts").prop("disabled", false).on("change", function() {
+      $("#results .result-excerpt").prop("hidden", !this.checked);
+      var options = this.dataset;
+      if (options.cookieValue) {
+        var cookie = options.cookieName + "=" +
+                     (this.checked ? options.cookieValue : "") +
+                     "; Path=" + options.cookiePath + "; SameSite=Lax";
+        if (!this.checked || Number(options.cookieLifetime) > 0) {
+          cookie += "; Max-Age=" +
+                    (this.checked ? options.cookieLifetime : "0");
+        }
+        if (options.cookieSecure === "1") cookie += "; Secure";
+        document.cookie = cookie;
+      }
+    });
 
     var elems = $(".searchable");
     if (!elems.length) return;

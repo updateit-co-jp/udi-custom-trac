@@ -15,11 +15,14 @@
 # Author: Jonas Borgström <jonas@edgewall.com>
 
 from heapq import nlargest
+import hmac
 import re
+from urllib.parse import quote, unquote
 
 from trac.config import IntOption, ListOption
 from trac.core import *
 from trac.perm import IPermissionRequestor
+from trac.search import _EXCERPTS_COOKIE, _FILTERS_COOKIE
 from trac.search.api import ISearchSource
 from trac.util import resource_filename
 from trac.util.datefmt import format_datetime, user_time
@@ -97,8 +100,20 @@ class SearchModule(Component):
             available_filters.extend(source.get_search_filters(req) or [])
         available_filters.sort(key=lambda f: f[1].lower())
 
-        filters = self._get_selected_filters(req, available_filters)
+        preference_id = self._preference_id(req)
+        filters = self._get_selected_filters(req, available_filters,
+                                             preference_id)
         data = self._prepare_data(req, query, available_filters, filters)
+        excerpts = req.incookie.get(_EXCERPTS_COOKIE)
+        data.update(
+            show_excerpts=bool(preference_id and excerpts and
+                               excerpts.value == preference_id),
+            excerpt_cookie=_EXCERPTS_COOKIE,
+            preference_id=preference_id,
+            preference_secure=req.scheme == 'https' or self.env.secure_cookies,
+            preference_lifetime=max(0, self.config.getint(
+                'trac', 'auth_cookie_lifetime', 0)),
+        )
         if query:
             noquickjump = req.args.getbool('noquickjump', False)
             data['quickjump'] = self._check_quickjump(req, noquickjump, query)
@@ -111,7 +126,20 @@ class SearchModule(Component):
                 if results.num_items:
                     data.update(self._prepare_results(req, filters, results))
             if noquickjump and filters:
-                req.session['search.filters'] = ','.join(filters)
+                saved_filters = ','.join(filters)
+                if preference_id and 'page' not in req.args:
+                    req.outcookie[_FILTERS_COOKIE] = \
+                        preference_id + ':' + quote(saved_filters, safe='')
+                    preference = req.outcookie[_FILTERS_COOKIE]
+                    preference['path'] = req.href.search()
+                    preference['httponly'] = True
+                    preference['samesite'] = 'Lax'
+                    if data['preference_secure']:
+                        preference['secure'] = True
+                    if data['preference_lifetime']:
+                        preference['max-age'] = data['preference_lifetime']
+                elif not req.is_authenticated:
+                    req.session['search.filters'] = saved_filters
 
         add_stylesheet(req, 'common/css/search.css')
         return 'search.html', data
@@ -145,13 +173,30 @@ class SearchModule(Component):
 
     # IRequestHandler helper methods
 
-    def _get_selected_filters(self, req, available_filters):
+    def _preference_id(self, req):
+        auth_cookie = req.incookie.get('trac_auth')
+        if req.is_authenticated and auth_cookie and auth_cookie.value:
+            # The browser needs a login-specific identifier for the excerpt
+            # preference. Keep it distinct from the authentication token.
+            scope = 'trac-search-preferences-v1:' + req.authname
+            return hmac.digest(auth_cookie.value.encode('utf-8'),
+                               scope.encode('utf-8'), 'sha256').hex()
+
+    def _get_selected_filters(self, req, available_filters, preference_id):
         """Return selected filters or the default filters if none was
         selected.
         """
         filters = [f[0] for f in available_filters if f[0] in req.args]
         if not filters:
-            session_filters = req.session.get('search.filters')
+            session_filters = None
+            if preference_id:
+                preference = req.incookie.get(_FILTERS_COOKIE)
+                if preference:
+                    scope, _, saved = preference.value.partition(':')
+                    if scope == preference_id:
+                        session_filters = unquote(saved)
+            elif not req.is_authenticated:
+                session_filters = req.session.get('search.filters')
             if session_filters:
                 available_filters_dict = dict([f[0:2]
                                                for f in available_filters])

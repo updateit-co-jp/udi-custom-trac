@@ -2271,6 +2271,10 @@ msgstr "前のページ"
 msgid "Search Results"
 msgstr "検索結果"
 
+#: trac/search/templates/search.html:71
+msgid "Show excerpts"
+msgstr "抜粋を表示"
+
 #: trac/search/templates/search.html:66
 #: trac/ticket/templates/report_view.html:134
 msgid "Results"
