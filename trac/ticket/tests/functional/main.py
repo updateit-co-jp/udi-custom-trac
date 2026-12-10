@@ -181,6 +181,17 @@ class MarkdownEditorTestCase(FunctionalTestCaseSetup):
             "  bar = bar.previousElementSibling;"
             "return !!bar && bar.offsetParent !== null;", textarea_selector)
 
+    def toolbar_button(self, area, style):
+        from selenium.webdriver.common.by import By
+        toolbar = self.find(area).find_element(
+            By.XPATH, 'preceding-sibling::div[@class="wikitoolbar"][1]')
+        return toolbar.find_element(By.CLASS_NAME, 'trac-wikitoolbar-' + style)
+
+    def select_text(self, area, start, end):
+        self.driver.execute_script(
+            "arguments[0].focus(); arguments[0].setSelectionRange("
+            "arguments[1], arguments[2]);", self.find(area), start, end)
+
     def expand_modify_ticket(self):
         self.driver.execute_script(
             "jQuery('#modify').parent().removeClass('collapsed')")
@@ -204,11 +215,42 @@ class TestTicketMarkdownNewTicket(MarkdownEditorTestCase):
 
         self.choose(field, 'markdown')
         self.wait_for_format(field, 'markdown')
-        self.assertFalse(self.toolbar_displayed(area))
+        self.assertTrue(self.toolbar_displayed(area))
 
-        markdown = ("## Heading\n\n**bold** and [link](https://e.com/)\n\n"
-                    "| a | b |\n|---|---|\n| 1 | 2 |")
-        self.type_text(area, markdown)
+        cases = [
+            ('strong', ' bold ', 0, 6, ' **bold** ', 10),
+            ('em', 'text', 0, 4, '*text*', 6),
+            ('heading', 'Heading', 0, 7, '\n\n## Heading\n\n', 14),
+            ('link', 'a [b]', 0, 5, r'[a \[b\]]()', 10),
+            ('code', '', 0, 0, '\n\n```\n\n```\n\n', 6),
+            ('code', '```', 0, 3, '\n\n````\n```\n````\n\n', 17),
+            ('hr', 'beforeafter', 6, 6, 'before\n\n---\n\nafter', 13),
+            ('np', 'beforeafter', 6, 6, 'before\n\nafter', 8),
+            ('br', 'beforeafter', 6, 6, 'before\\\nafter', 8),
+            ('img', 'alt', 0, 3, '![alt]()', 7),
+        ]
+        for style, source, start, end, expected, cursor in cases:
+            with self.subTest(style=style):
+                textarea = self.type_text(area, source)
+                self.select_text(area, start, end)
+                self.toolbar_button(area, style).click()
+                self.assertEqual(expected, textarea.get_property('value'))
+                self.assertEqual(cursor,
+                                 textarea.get_property('selectionStart'))
+                self.assertEqual(cursor,
+                                 textarea.get_property('selectionEnd'))
+
+        textarea = self.type_text(area, 'Heading')
+        self.select_text(area, 0, 7)
+        self.toolbar_button(area, 'heading').click()
+        textarea.send_keys("**bold** and link")
+        start = len("\n\n## Heading\n\n**bold** and ")
+        self.select_text(area, start, start + 4)
+        self.toolbar_button(area, 'link').click()
+        textarea.send_keys("https://e.com/")
+        end = len(textarea.get_property('value'))
+        self.select_text(area, end, end)
+        textarea.send_keys("\n\n| a | b |\n|---|---|\n| 1 | 2 |")
         tc.formvalue('propertyform', 'field_summary', 'Markdown ticket')
         # automatic preview: converted and rendered by the Wiki formatter
         self.wait(lambda d: self.find_all('#ticket .description .searchable h2'))
@@ -227,6 +269,8 @@ class TestTicketMarkdownNewTicket(MarkdownEditorTestCase):
         value = self.find(area).get_property('value')
         self.assertIn("== Heading ==", value)
         self.assertIn("||= a =||= b =||", value)
+        self.assertIn("''Example''",
+                      self.toolbar_button(area, 'em').get_attribute('title'))
 
         # create it in Markdown
         self.choose(field, 'markdown')
@@ -307,8 +351,13 @@ class TestTicketMarkdownComment(MarkdownEditorTestCase):
         self.type_text(area, "# Big\n\n* item *one*\n* item two")
         self.choose(field, 'markdown')
         self.wait_for_format(field, 'markdown')
-        self.assertFalse(self.toolbar_displayed(area))
-        self.type_text(area, "# Big\n\n- item *one*\n- item two")
+        self.assertTrue(self.toolbar_displayed(area))
+        self.type_text(area, "# Big\n\n- item one\n- item two")
+        start = len("# Big\n\n- item ")
+        self.select_text(area, start, start + 3)
+        self.toolbar_button(area, 'em').click()
+        self.assertEqual("# Big\n\n- item *one*\n- item two",
+                         self.find(area).get_property('value'))
         self.wait(lambda d: self.find_all('#ticketchange li em'))
         self.assertEqual(2, len(self.find_all('#ticketchange li')))
 
@@ -321,7 +370,9 @@ class TestTicketMarkdownComment(MarkdownEditorTestCase):
         self.assertEqual("text\n\n<div>x</div>\n",
                          self.find(area).get_property('value').replace(
                              '\r\n', '\n'))
-        self.assertFalse(self.toolbar_displayed(area))
+        self.assertTrue(self.toolbar_displayed(area))
+        self.assertIn('*Example*',
+                      self.toolbar_button(area, 'em').get_attribute('title'))
         tc.submit('submit')
         self.assertIn('Raw HTML is not supported',
                       self.find('#trac-preview-warning').text)
@@ -384,7 +435,7 @@ class TestTicketMarkdownEditComment(MarkdownEditorTestCase):
         self.assertEqual('wiki', self.format_of(field))
         self.choose(field, 'markdown')
         self.wait_for_format(field, 'markdown')
-        self.assertFalse(self.toolbar_displayed(area))
+        self.assertTrue(self.toolbar_displayed(area))
         self.assertEqual("**bold** and *it*\n\n```python\nprint(1)\n```",
                          self.find(area).get_property('value').strip())
         self.choose(field, 'wiki')
@@ -401,7 +452,9 @@ class TestTicketMarkdownEditComment(MarkdownEditorTestCase):
         tc.go('%s/ticket/%s?cnum_edit=1#comment:1' % (self._tester.url, tid))
         self.choose(field, 'markdown')
         self.wait_for_format(field, 'markdown')
-        self.type_text(area, "## New *text*")
+        self.type_text(area, "## New text")
+        self.select_text(area, 7, 11)
+        self.toolbar_button(area, 'em').click()
         self.wait(lambda d: self.find_all(
             '#trac-comment-editor + .comment h2 em'))
         # unsupported text is refused and kept
