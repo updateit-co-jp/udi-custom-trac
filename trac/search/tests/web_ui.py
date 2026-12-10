@@ -15,8 +15,8 @@ import os
 import unittest
 
 from trac.perm import PermissionSystem
-from trac.search import _EXCERPTS_COOKIE, _FILTERS_COOKIE
 from trac.search.web_ui import SearchModule
+from trac.web.auth import SEARCH_EXCERPTS_COOKIE, SEARCH_FILTERS_COOKIE
 from trac.test import EnvironmentStub, MockRequest, makeSuite
 from trac.ticket.model import Ticket
 from trac.ticket.test import insert_ticket
@@ -126,11 +126,11 @@ class SearchModuleTestCase(unittest.TestCase):
         rendered = self._render_template(req, template, data)
         self.assertIn('hidden="hidden"', rendered)
 
-        filters = req.outcookie[_FILTERS_COOKIE]
+        filters = req.outcookie[SEARCH_FILTERS_COOKIE]
         self.assertEqual('/trac.cgi/search', filters['path'])
         self.assertTrue(filters['httponly'])
-        preferences = '%s=%s; %s=%s' % (_FILTERS_COOKIE, filters.value,
-                                        _EXCERPTS_COOKIE, data['preference_id'])
+        preferences = '%s=%s; %s=%s' % (SEARCH_FILTERS_COOKIE, filters.value,
+                                        SEARCH_EXCERPTS_COOKIE, data['preference_id'])
 
         req = request('trac_auth=first; ' + preferences, q='sample')
         template, data = self._process_request(req)
@@ -143,7 +143,7 @@ class SearchModuleTestCase(unittest.TestCase):
         req = request('trac_auth=first; ' + preferences, q='sample', page=2,
                       wiki='on', noquickjump=1)
         self.assertEqual({'wiki'}, selected(self._process_request(req)[1]))
-        self.assertNotIn(_FILTERS_COOKIE, req.outcookie)
+        self.assertNotIn(SEARCH_FILTERS_COOKIE, req.outcookie)
 
         for authname, cookie in [('user', 'trac_auth=second; ' + preferences),
                                  ('anonymous', preferences)]:
@@ -151,6 +151,37 @@ class SearchModuleTestCase(unittest.TestCase):
                 data = self._process_request(request(cookie, authname))[1]
                 self.assertIn('wiki', selected(data))
                 self.assertFalse(data['show_excerpts'])
+
+    def test_excerpts_argument_without_javascript(self):
+        permissions = PermissionSystem(self.env)
+        for action in ('SEARCH_VIEW', 'TICKET_VIEW'):
+            permissions.grant_permission('anonymous', action)
+        self._insert_ticket(summary='Sample ticket',
+                            description='Searchable sample text')
+        req = MockRequest(self.env, path_info='/search',
+                          args={'q': 'sample', 'noquickjump': 1,
+                                'ticket': 'on', 'excerpts': 'on'})
+        template, data = self._process_request(req)
+        self.assertTrue(data['show_excerpts'])
+        self.assertNotIn('hidden="hidden"',
+                         self._render_template(req, template, data))
+        self.assertIn('excerpts=on', data['page_href'])
+
+    def test_filters_saved_in_session_without_login_cookie(self):
+        # Authenticated by an external mechanism: no trac_auth cookie
+        for action in ('SEARCH_VIEW', 'TICKET_VIEW'):
+            PermissionSystem(self.env).grant_permission('anonymous', action)
+        req = MockRequest(self.env, path_info='/search', authname='user',
+                          args={'q': 'sample', 'noquickjump': 1,
+                                'ticket': 'on'})
+        self._process_request(req)
+        self.assertEqual('ticket', req.session['search.filters'])
+        req = MockRequest(self.env, path_info='/search', authname='user',
+                          args={'q': 'sample'})
+        req.session['search.filters'] = 'ticket'
+        data = self._process_request(req)[1]
+        self.assertEqual({'ticket'}, {f['name'] for f in data['filters']
+                                      if f['active']})
 
     def test_camelcase_quickjump(self):
         """CamelCase word does quick-jump."""

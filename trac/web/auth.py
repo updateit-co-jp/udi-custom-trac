@@ -28,7 +28,6 @@ import urllib.request
 
 from trac.config import BoolOption, IntOption, Option
 from trac.core import *
-from trac.search import _EXCERPTS_COOKIE, _FILTERS_COOKIE
 from trac.web.api import HTTPBadRequest, IAuthenticator, IRequestHandler
 from trac.web.chrome import Chrome, INavigationContributor
 from trac.util import hex_entropy, md5crypt
@@ -38,6 +37,11 @@ from trac.util.datefmt import time_now
 from trac.util.html import tag
 from trac.util.text import exception_to_unicode
 from trac.util.translation import _, tag_
+
+
+# Cookies of the search page that are reset when a login starts
+SEARCH_FILTERS_COOKIE = 'trac_search_filters'
+SEARCH_EXCERPTS_COOKIE = 'trac_search_excerpts'
 
 
 def _auth_cookie_hash(value):
@@ -219,7 +223,7 @@ class LoginModule(Component):
         if lifetime > 0:
             req.outcookie['trac_auth']['expires'] = lifetime
         # A successful login can reuse the existing auth cookie.
-        for name in (_FILTERS_COOKIE, _EXCERPTS_COOKIE):
+        for name in (SEARCH_FILTERS_COOKIE, SEARCH_EXCERPTS_COOKIE):
             req.outcookie[name] = ''
             preference = req.outcookie[name]
             preference['path'] = req.href.search()

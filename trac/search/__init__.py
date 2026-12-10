@@ -12,7 +12,3 @@
 # history and logs, available at https://trac.edgewall.org/log/.
 
 from trac.search.api import *
-
-
-_FILTERS_COOKIE = 'trac_search_filters'
-_EXCERPTS_COOKIE = 'trac_search_excerpts'

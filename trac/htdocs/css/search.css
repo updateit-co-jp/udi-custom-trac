@@ -10,6 +10,11 @@
 #content.search #q { min-width: 0 }
 #content.search .filters,
 #content.search .excerpt-option { color: #333; font-size: 85% }
+#content.search .excerpt-option {
+ display: inline-block;
+ margin-top: .25em;
+ color: #666;
+}
 #content.search .filters > span,
 #content.search .excerpt-option { white-space: nowrap }
 #content.search hr { margin: .75em 0 .5em }
@@ -24,18 +29,28 @@
 }
 #content.search .results-heading h2 { margin: 0 }
 #content.search .paging { margin: 0; padding: 0 }
+#content.search .results-heading { max-width: 70em }
 #content.search .results-heading .paging { margin-inline-start: auto }
 
-#content.search #results { list-style: none; margin: .4em 0; padding: 0 }
+#content.search #results {
+ list-style: none;
+ margin: .4em 0;
+ padding: 0;
+ max-width: 70em;
+}
 #content.search #results > li { padding: .25em 0; line-height: 1.4 }
 #content.search .result-heading > a {
  color: #33c;
- flex: 1 1 24ch;
+ flex: 0 1 auto;
  min-width: 0;
 }
 #content.search .result-meta,
 #content.search .result-excerpt,
 #content.search .quickjump-result > div + div { font-size: 85% }
+#content.search .result-excerpt {
+ color: #666;
+ margin: .1em 0 0 1.5em;
+}
 #content.search .result-heading,
 #content.search .result-excerpt,
 #content.search .quickjump-result { overflow-wrap: anywhere }
