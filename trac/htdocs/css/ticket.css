@@ -443,6 +443,7 @@ fieldset.radio label { padding-right: 1em }
 }
 
 /* Text format (Trac Wiki / Markdown) switch of the editors */
+.trac-format-hint { margin: 0 0 .3em; font-size: 90% }
 .trac-format-switch { margin: 0 0 .3em; font-size: 90% }
 .trac-format-switch .trac-format-label { margin-right: .4em }
 .trac-format-switch .trac-format-help { margin-inline-start: .6em }

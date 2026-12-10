@@ -62,7 +62,7 @@
 # macro format_switch(name, format='wiki', baseline='')
 {# Switch between Trac Wiki and Markdown for the textarea `name`.
    The chosen format is submitted as `<name>_format` (see markdown_editor.js).
-    Nothing is shown if the optional markdown-it-py package is missing.
+   Without the optional markdown-it-py package, only the hint remains.
  #}
 # if markdown_available:
 <div class="trac-format-switch" data-field="${name}">
@@ -89,6 +89,14 @@
   </span>
   <div class="trac-format-error warning system-message" role="alert"
        style="display: none"></div>
+</div>
+# else:
+<div class="trac-format-hint">
+  # trans wikiformatting = wikiformatting_link()
+
+  You may use ${wikiformatting} here.
+
+  # endtrans
 </div>
 # endif
 # endmacro

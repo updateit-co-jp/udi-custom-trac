@@ -71,7 +71,8 @@
           var target;
           var markup;
           var attachment = image ? link.next(".trac-rawlink")[0] : link[0];
-          if (comment.form.elements.comment_format.value === "markdown") {
+          var formatInput = comment.form.elements.comment_format;
+          if (formatInput && formatInput.value === "markdown") {
             var url = new URL(attachment.href);
             // Keep punctuation in the path literal in both syntaxes.
             url.pathname = url.pathname.replace(/[(),'\[\]]/g, function(c) {

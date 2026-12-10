@@ -1756,6 +1756,21 @@ class MarkdownInputTestCase(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.module.process_request(req)
 
+    def test_format_switch_keeps_hint_without_markdown_it(self):
+        from trac.web.chrome import Chrome
+        ticket = self._ticket()
+        req, data = self._post('/ticket/1', preview_comment='1',
+                               edited_comment='text')
+        template = Chrome(self.env).load_template('ticket.html')
+        render = lambda: Chrome(self.env).render_template(
+            req, 'ticket.html', dict(data), {'iterable': False})
+        self.assertIn('trac-format-switch', str(render()))
+        data['markdown_available'] = False
+        html = str(render())
+        self.assertNotIn('trac-format-switch', html)
+        self.assertIn('trac-format-hint', html)
+        self.assertIn('WikiFormatting', html)
+
     def test_convert_comment_requires_cnum(self):
         ticket = self._ticket()
         ticket.save_changes('user1', "old")
