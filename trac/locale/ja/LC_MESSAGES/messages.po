@@ -2297,46 +2297,49 @@ msgstr "%(note)s 検索について詳しくは %(page)s を参照してくだ�
 
 #: trac/templates/about.html:33
 msgid ""
-"Trac is a web-based software project management and bug/issue tracking "
-"system emphasizing ease of use and low ceremony. It provides an "
-"integrated Wiki, an interface to version control systems, and a number of"
-" convenient ways to stay on top of events and changes within a project."
+"Trac is a web app for tracking requirements, bugs, tasks, and other work "
+"in software projects. It emphasizes ease of use and low ceremony.<br /> "
+"It includes a Wiki, interfaces with version control systems, and provides"
+" tools for keeping up with project events and changes."
 msgstr ""
-"Trac "
-"はソフトウェアプロジェクトの管理およびバグや案件のトラッキングを行うためのウェブベースのソフトウェアであり、使いやすく形式張らないことに重点を置いています。Wiki"
-" 機能を備え、バージョン管理システムへのインターフェースを持ち、プロジェクト内での出来事や変更を把握するのに役立つたくさんの方法を提供します。"
+"Trac はソフトウェアプロジェクトにおける、要件・バグ・タスクなどのトラッキングを行うための"
+"ウェブベースアプリであり、使いやすく形式張らないことに重点を置いています。<br />"
+"Wiki を備え、バージョン管理システムへのIFを持ち、"
+"プロジェクト内での出来事や変更を把握するのに役立つ機能を提供します。"
 
-#: trac/templates/about.html:45
+#: trac/templates/about.html:46
 #, python-format
 msgid ""
-"This is the UDI version of Trac, a fork maintained by update it, Inc. "
-"Official site: %(site)s"
+"This version is a fork maintained by update it, Inc. Official site: "
+"%(site)s<br /> Its development and maintenance follow a separate process "
+"from upstream Trac."
 msgstr ""
-"Trac の UDI 版です。update it, Inc. が保守するフォークです。"
-"公式サイト: %(site)s"
+"そして、本バージョンは update it, Inc. が保守するフォーク版です。公式サイト: %(site)s<br />"
+"本家と違う体系で開発・保守がなされています。"
 
 #: trac/templates/about.html:45
 msgid "online"
 msgstr "オンライン"
 
-#: trac/templates/about.html:47
+#: trac/templates/about.html:57
 #, python-format
 msgid ""
-"Trac is distributed under the modified BSD License.<br /> The complete "
-"text of the license can be found %(online)s as well as in the "
-"<code>COPYING</code> file included in the distribution."
+"Like upstream Trac, this version is distributed under the modified BSD "
+"License.<br /> The full license text is available %(online)s and in the "
+"<code>COPYING</code> file included with the distribution."
 msgstr ""
-"Trac は BSD ライセンスのもとで配布されています。<br />このライセンスの全文は、配布ファイルに含まれている "
-"<code>COPYING</code> ファイルと同じものが%(online)sで参照できます。"
+"本家 Trac に倣い、本バージョンも BSD ライセンスのもとで配布されています。<br />"
+"このライセンスの全文は、配布ファイルに含まれている "
+"<code>COPYING</code> ファイルと同じものが %(online)s で参照できます。"
 
 #: trac/templates/about.html:57
 msgid "python powered"
 msgstr "python powered"
 
-#: trac/templates/about.html:63
+#: trac/templates/about.html:69
 #, python-format
-msgid "Please visit the Trac open source project: %(teo)s"
-msgstr "Trac オープンソースプロジェクトのページ: %(teo)s"
+msgid "Upstream Trac open source project: %(teo)s"
+msgstr "本家 Trac オープンソースプロジェクトのページ: %(teo)s"
 
 #: trac/templates/about.html:73
 #, python-format
