@@ -693,10 +693,13 @@ class TicketModule(Component):
         if req.is_xhr and 'preview_comment' in req.args:
             req.perm(self.realm, id, version).require('TICKET_VIEW')
             text_format = req.args.get('edited_comment_format', 'wiki')
+            if text_format not in self._text_formats:
+                raise HTTPBadRequest(_("Invalid text format"))
             if text_format != 'wiki':
                 baseline = None
                 if text_format == 'markdown':
                     ticket = model.Ticket(self.env, id, version=version)
+                    req.args.require('cnum_edit')
                     cnum = req.args.getint('cnum_edit')
                     req.perm(Resource('comment', cnum, parent=ticket.resource)) \
                        .require('TICKET_EDIT_COMMENT')
@@ -755,10 +758,15 @@ class TicketModule(Component):
                          'reassign_owner': req.authname,
                          'resolve_resolution': None,
                          'start_time': ticket['changetime']})
-            change = ticket.get_change(req.args.getint('cnum_edit', None))
+            cnum_edit = req.args.getint('cnum_edit', None)
+            change = ticket.get_change(cnum_edit) \
+                     if cnum_edit is not None else None
             text_inputs, text_valid = self._convert_text_inputs(
                 req, {'edited_comment': self._comment_text(change)
                                         if change else None})
+            if not text_valid:
+                # don't preview the saved text in place of the draft
+                req.args['edited_comment'] = ''
             self._validate_ticket(req, ticket)
         elif 'cancel_comment' in req.args:
             req.redirect(req.href.ticket(ticket.id))
