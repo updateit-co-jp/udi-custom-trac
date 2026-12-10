@@ -61,17 +61,14 @@
             closeAttachmentMenu();
             $(this).children("button").trigger("focus");
           }
-        }).on("click", ".trac-attachment-actions-menu button", function() {
-          var comment = document.getElementById("comment");
-          if (!comment || comment.disabled || comment.readOnly)
-            return;
-          var link = $(this).closest("dt").children(".trac-attachment-name");
+        });
+
+        function insertAttachment(textarea, link, image) {
           var filename = link.text();
-          var image = this.dataset.insert === "image";
           var target;
           var markup;
           var attachment = image ? link.next(".trac-rawlink")[0] : link[0];
-          var formatInput = comment.form.elements.comment_format;
+          var formatInput = textarea.form.elements[textarea.name + "_format"];
           if (formatInput && formatInput.value === "markdown") {
             var url = new URL(attachment.href);
             // Keep punctuation in the path literal in both syntaxes.
@@ -106,17 +103,86 @@
             }
             markup = image ? "[[Image(" + target + ")]]" : "[" + target + "]";
           }
+          $(textarea).closest("#trac-add-comment").removeClass("collapsed");
+          textarea.focus();
+          textarea.setRangeText(markup, textarea.selectionStart,
+                                textarea.selectionEnd, "end");
+          $(textarea).trigger("input");
+        }
+        $attachmentList.on("click", ".trac-attachment-actions-menu button", function() {
+          var comment = document.getElementById("comment");
+          if (!comment || comment.disabled || comment.readOnly)
+            return;
+          var link = $(this).closest("dt").children(".trac-attachment-name");
           closeAttachmentMenu();
-          $(comment).closest("#trac-add-comment").removeClass("collapsed");
-          comment.focus();
-          comment.setRangeText(markup, comment.selectionStart,
-                               comment.selectionEnd, "end");
-          $(comment).trigger("input");
+          insertAttachment(comment, link, this.dataset.insert === "image");
+        });
+
+        var $imagePicker = $();
+        var imageButton = null;
+        function closeImagePicker() {
+          $(imageButton).attr("aria-expanded", "false");
+          $imagePicker.remove();
+          $imagePicker = $();
+          imageButton = null;
+        }
+        var $imageEditors = $("#field-description, #comment, #trac-comment-editor textarea");
+        $imageEditors.on("trac:pick-image", function(event, toolbar, insertManually) {
+          var textarea = this;
+          var button = $(toolbar).children(".trac-wikitoolbar-img")[0];
+          var wasOpen = imageButton === button;
+          closeImagePicker();
+          if (wasOpen)
+            return true;
+          var links = $attachmentList.find("dt > .trac-attachment-name");
+          if (!links.length)
+            return false;
+
+          var chooseAttachment = _("Choose an attachment");
+          var select = $("<select>", {"aria-label": chooseAttachment})
+            .append($("<option>", {value: "", text: chooseAttachment}));
+          links.each(function(index) {
+            select.append($("<option>", {value: index, text: $(this).text()}));
+          });
+          select.append($("<option>", {
+            value: "manual", text: _("Enter image source manually")
+          }));
+          var insert = $("<button>", {type: "button", text: _("Insert image")})
+            .prop("disabled", true);
+          select.on("change", function() {
+            insert.prop("disabled", select.val() === "");
+          });
+          insert.on("click", function() {
+            var selected = select.val();
+            closeImagePicker();
+            if (textarea.disabled || textarea.readOnly)
+              return;
+            if (selected === "manual")
+              insertManually();
+            else
+              insertAttachment(textarea, links.eq(Number(selected)), true);
+          });
+          $imagePicker = $("<div>", {"class": "trac-image-picker"})
+            .append(select, insert).insertAfter(toolbar)
+            .on("keydown", function(event) {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                closeImagePicker();
+                button.focus();
+              }
+            });
+          imageButton = button;
+          $(button).attr("aria-expanded", "true");
+          select.trigger("focus");
+          return true;
         });
         $(document).on("click focusin", function(event) {
           if ($openAttachmentMenu.length &&
               !$openAttachmentMenu[0].contains(event.target))
             closeAttachmentMenu();
+          if (imageButton && event.target !== imageButton &&
+              !$imagePicker[0].contains(event.target))
+            closeImagePicker();
         });
         $("#attachfile").on("submit", function() {
           // The inline upload panel (attachment_dnd.js) keeps the page

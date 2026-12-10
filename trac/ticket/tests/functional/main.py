@@ -390,16 +390,38 @@ class TestTicketMarkdownComment(MarkdownEditorTestCase):
 
 class TestTicketMarkdownAttachment(MarkdownEditorTestCase):
     def runTest(self):
-        """Insert and save Markdown attachment links and images."""
+        """Insert ticket attachments using the row menu and image picker."""
+        from selenium.webdriver.support.ui import Select
+
         tid = self._tester.create_ticket()
         env = self._testenv.get_trac_environment()
         filename = 'image [1], test.png'
-        attachment = Attachment(env, 'ticket', tid)
-        attachment.author = 'admin'
-        attachment.insert(filename, BytesIO(b'image'), 5)
+        for name in (filename, 'second.png'):
+            attachment = Attachment(env, 'ticket', tid)
+            attachment.author = 'admin'
+            attachment.insert(name, BytesIO(b'image'), 5)
         self._tester.go_to_ticket(tid)
         self.expand_modify_ticket()
         self.find('#trac-up-attachments').click()
+
+        picker = '.trac-image-picker'
+        description = '#field-description'
+        self.type_text(description, '')
+        self.toolbar_button(description, 'img').click()
+        select = Select(self.find(picker + ' select'))
+        self.assertFalse(self.find(picker + ' button').is_enabled())
+        select.select_by_value('manual')
+        self.find(picker + ' button').click()
+        self.assertEqual('[[Image()]]',
+                         self.find(description).get_property('value'))
+        self.assertFalse(self.find_all(picker))
+        self.type_text(description, '')
+        self.toolbar_button(description, 'img').click()
+        Select(self.find(picker + ' select')).select_by_visible_text('second.png')
+        self.find(picker + ' button').click()
+        self.assertEqual('[[Image(ticket:%s:"second.png")]]' % tid,
+                         self.find(description).get_property('value'))
+
         self.choose('comment', 'markdown')
         self.wait_for_format('comment', 'markdown')
 
@@ -410,13 +432,38 @@ class TestTicketMarkdownAttachment(MarkdownEditorTestCase):
         self.find('#comment').send_keys("\n\n")
         self.find(toggle).click()
         self.find(menu + ' [data-insert=image]').click()
+        self.find('#comment').send_keys("\n\n")
+        self.toolbar_button('#comment', 'img').click()
+        select = Select(self.find(picker + ' select'))
+        self.assertIn(filename, [option.text for option in select.options])
+        select.select_by_visible_text('second.png')
+        self.find(picker + ' button').click()
+        self.assertIn('![second.png](<',
+                      self.find('#comment').get_property('value'))
         tc.submit('submit')
         tc.url(r'.*/ticket/%s#comment:1' % tid)
         link = self.find('#changelog .comment a[href*="/attachment/ticket/"]')
-        image = self.find('#changelog .comment img')
+        images = self.find_all('#changelog .comment img')
         self.assertIn('/attachment/ticket/%s/' % tid, link.get_attribute('href'))
-        self.assertIn('/raw-attachment/ticket/%s/' % tid,
-                      image.get_attribute('src'))
+        self.assertEqual(2, len(images))
+        first_src = images[0].get_attribute('src')
+        self.assertIn('/raw-attachment/ticket/%s/' % tid, first_src)
+        self.assertTrue(images[1].get_attribute('src').endswith('/second.png'))
+
+        tc.go('%s/ticket/%s?cnum_edit=1#comment:1' % (self._tester.url, tid))
+        self.choose('edited_comment', 'markdown')
+        self.wait_for_format('edited_comment', 'markdown')
+        area = '#trac-comment-editor textarea'
+        self.type_text(area, '')
+        self.toolbar_button(area, 'img').click()
+        Select(self.find(picker + ' select')).select_by_visible_text(filename)
+        self.find(picker + ' button').click()
+        self.assertIn('![](<', self.find(area).get_property('value'))
+        tc.submit('edit_comment')
+        tc.url(r'.*/ticket/%s#comment:1' % tid)
+        updated = self.find_all('#changelog .comment img')
+        self.assertEqual(1, len(updated))
+        self.assertEqual(first_src, updated[0].get_attribute('src'))
 
 
 class TestTicketMarkdownEditComment(MarkdownEditorTestCase):

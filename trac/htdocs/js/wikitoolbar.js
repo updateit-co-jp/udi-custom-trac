@@ -148,10 +148,15 @@
       insertMarkdown("\\\n", "");
     });
     addButton("img", _("Image: [[Image()]]"), function() {
-      encloseSelection("[[Image(", ")]]");
+      insertImage(function() { encloseSelection("[[Image(", ")]]"); });
     }, _("Image: ![Example](https://example.com/image.png)"), function() {
-      insertMarkdown("![", "]()", "link");
+      insertImage(function() { insertMarkdown("![", "]()", "link"); });
     });
+
+    function insertImage(insertManually) {
+      if (!$textarea.triggerHandler("trac:pick-image", [toolbar, insertManually]))
+        insertManually();
+    }
 
     $textarea.before(toolbar);
   }

@@ -330,6 +330,18 @@ msgstr ""
 msgid "Drag rule to reorder"
 msgstr ""
 
+#: trac/ticket/templates/ticket.html
+msgid "Choose an attachment"
+msgstr ""
+
+#: trac/ticket/templates/ticket.html
+msgid "Enter image source manually"
+msgstr ""
+
+#: trac/ticket/templates/ticket.html
+msgid "Insert image"
+msgstr ""
+
 #: trac/versioncontrol/templates/changeset.html:8
 msgid "Link to this diff"
 msgstr ""

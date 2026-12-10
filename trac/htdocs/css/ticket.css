@@ -404,6 +404,14 @@ fieldset.radio label { padding-right: 1em }
   background: #eee;
 }
 
+.trac-image-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3em;
+  margin: .3em 0;
+}
+.trac-image-picker select { max-width: 100% }
+
 /* Drag-and-drop attachment upload (attachment_dnd.js) */
 #content.attachment-dnd-active {
   outline: 2px dashed #5a8ec7;

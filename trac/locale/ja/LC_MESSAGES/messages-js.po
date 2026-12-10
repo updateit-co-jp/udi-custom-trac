@@ -335,6 +335,18 @@ msgstr "画像: ![例](https://example.com/image.png)"
 msgid "Drag rule to reorder"
 msgstr "ドラッグでこのルールの順番を変更する"
 
+#: trac/ticket/templates/ticket.html
+msgid "Choose an attachment"
+msgstr "添付ファイルを選択"
+
+#: trac/ticket/templates/ticket.html
+msgid "Enter image source manually"
+msgstr "画像の参照先を手動で入力"
+
+#: trac/ticket/templates/ticket.html
+msgid "Insert image"
+msgstr "画像を挿入"
+
 #: trac/versioncontrol/templates/changeset.html:8
 msgid "Link to this diff"
 msgstr "この差分にリンクする"
