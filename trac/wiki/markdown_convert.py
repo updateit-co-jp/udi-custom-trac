@@ -29,11 +29,12 @@ with the lexical rules of `trac.wiki.parser.WikiParser`. The text generated
 for the other format is read again and compared with the model of the
 source, so a conversion succeeds only if text, formatting, link targets and
 image attributes survive. Everything else is reported through
-`ConversionError`. HTML is never generated here: previews and saved
-tickets are rendered by the regular Trac Wiki formatter.
+`ConversionError`. Embedded HTML is reduced to supported formatting before
+the comparison. Previews and saved tickets use the Trac Wiki formatter.
 """
 
 from functools import partial
+from html.parser import HTMLParser
 import importlib.util
 import re
 
@@ -77,8 +78,8 @@ _IMAGE_LIKE_RE = re.compile(r'!\[[^\]]*\]\([^)]*\)')
 _CODE_LANGUAGES = frozenset(('bash', 'c', 'cpp', 'css', 'diff', 'java',
                              'js', 'json', 'python', 'ruby', 'sh', 'sql',
                              'xml', 'yaml'))
-_MAX_CONVERSION_SIZE = 65536
-_MAX_LINE_WORK = 1024 * 1024
+_MAX_CONVERSION_SIZE = 256 * 1024
+_MAX_LINE_WORK = 64 * 1024 * 1024
 _MAX_WIKI_NESTING = 20
 # Info string of a Markdown fenced block which holds Trac Wiki text as it
 # is, for what the supported Markdown can't express.
@@ -286,7 +287,8 @@ def _get_md_parser():
                            "administrator to install markdown-it-py."))
         from markdown_it.rules_block.table import table
 
-        md = MarkdownIt('commonmark').enable(['table', 'strikethrough'])
+        md = MarkdownIt('commonmark', {'store_labels': True}) \
+            .enable(['table', 'strikethrough'])
         md.block.ruler.at('table', partial(_rectangular_table, table),
                           {'alt': ['paragraph', 'reference']})
         # Keep destinations as typed; Trac handles URLs by itself.
@@ -294,6 +296,192 @@ def _get_md_parser():
         md.normalizeLinkText = lambda text: text
         _md_parser = md
     return _md_parser
+
+
+class _HTMLFragment(HTMLParser):
+    """Read embedded HTML as formatting and text, without emitting HTML."""
+
+    _void = frozenset(('area', 'base', 'br', 'col', 'embed', 'hr', 'img',
+                       'input', 'link', 'meta', 'param', 'source', 'track',
+                       'wbr'))
+    _discard = frozenset(('script', 'style', 'iframe', 'template'))
+    _emphasis = {'b': 'b', 'strong': 'b', 'i': 'i', 'em': 'i', 's': 's',
+                 'strike': 's', 'del': 's'}
+    _headings = {'h%d' % n: n for n in range(1, 7)}
+    _containers = frozenset(('article', 'aside', 'details', 'div', 'figure',
+                             'figcaption', 'footer', 'header', 'main', 'p',
+                             'section', 'summary'))
+    _link_schemes = frozenset(('http', 'https', 'mailto', 'ticket', 'comment',
+                               'wiki', 'attachment', 'raw-attachment'))
+
+    def __init__(self, text):
+        super().__init__()
+        self.nodes = []
+        self._stack = [('', {}, self.nodes)]
+        try:
+            self.feed(text)
+            self.close()
+        except AssertionError:
+            _unsupported(_("The HTML contains a malformed declaration."))
+
+    def _append_tag(self, name, attrs):
+        node = (name, {key: value or '' for key, value in attrs}, [])
+        self._stack[-1][2].append(node)
+        return node
+
+    def handle_starttag(self, name, attrs):
+        if name == 'li':
+            # The end tag of an HTML list item is optional.
+            for ancestor, _, _ in reversed(self._stack):
+                if ancestor in ('ul', 'ol'):
+                    break
+                if ancestor == 'li':
+                    self.handle_endtag('li')
+                    break
+        node = self._append_tag(name, attrs)
+        if name not in self._void:
+            if len(self._stack) > _MAX_WIKI_NESTING:
+                _unsupported(_("The HTML has too many nested tags."))
+            self._stack.append(node)
+
+    def handle_startendtag(self, name, attrs):
+        self._append_tag(name, attrs)
+
+    def handle_endtag(self, name):
+        for index in range(len(self._stack) - 1, 0, -1):
+            if self._stack[index][0] == name:
+                del self._stack[index:]
+                break
+
+    def handle_data(self, data):
+        self._stack[-1][2].append(data)
+
+    def inlines(self, nodes):
+        for node in nodes:
+            if isinstance(node, str):
+                yield ('t', node)
+                continue
+            name, attrs, children = node
+            if name in self._discard:
+                continue
+            if name == 'br':
+                yield ('hb',)
+                continue
+            if name == 'img':
+                src = attrs.get('src', '')
+                alt = attrs.get('alt', '')
+                if _valid_image_src(src) and not re.search(r'[,()\[\]]', src):
+                    yield ('img', src, alt, attrs.get('title', ''))
+                elif alt:
+                    yield ('t', alt)
+                continue
+            inner = list(self.inlines(children))
+            if name in self._emphasis and _text_of(inner).strip():
+                yield (self._emphasis[name], inner)
+            elif name == 'code' and _text_of(inner).strip():
+                yield ('c', _WS_RE.sub(' ', _text_of(inner)).strip())
+            elif name == 'a' and self._link(attrs.get('href', ''), inner):
+                yield ('a', attrs['href'], _text_of(inner).strip())
+            else:
+                yield from inner
+
+    def _link(self, href, inner):
+        label = _text_of(inner).strip()
+        scheme, colon, _ = href.partition(':')
+        return (label and ']' not in label and _LINK_TARGET_RE.fullmatch(href)
+                and (not colon or scheme.lower() in self._link_schemes)
+                and all(node[0] != 'img' for node in inner))
+
+    def blocks(self, nodes):
+        pending = []
+        for node in nodes:
+            name = '' if isinstance(node, str) else node[0]
+            if name in self._containers or name in self._headings or \
+                    name in ('blockquote', 'hr', 'ol', 'ul', 'pre', 'table'):
+                if pending:
+                    yield ('p', list(self.inlines(pending)))
+                    pending = []
+                _, attrs, children = node
+                if name in self._containers:
+                    yield from self.blocks(children)
+                elif name in self._headings:
+                    yield ('h', self._headings[name],
+                           list(self.inlines(children)))
+                elif name == 'blockquote':
+                    yield ('quote', list(self.blocks(children)))
+                elif name == 'hr':
+                    yield ('hr',)
+                elif name == 'pre':
+                    code = self._plain(children).removeprefix('\n')
+                    if code:
+                        yield ('code', code if code.endswith('\n')
+                               else code + '\n', '')
+                elif name == 'table':
+                    yield from self._table(children)
+                else:
+                    yield from self._list(name, attrs, children)
+            else:
+                pending.append(node)
+        if pending:
+            yield ('p', list(self.inlines(pending)))
+
+    def _plain(self, nodes):
+        return ''.join(node if isinstance(node, str) else self._plain(node[2])
+                       for node in nodes
+                       if isinstance(node, str) or node[0] not in self._discard)
+
+    def _list(self, name, attrs, children):
+        items = []
+        for child in children:
+            if isinstance(child, str) or child[0] != 'li':
+                continue
+            nested, body = [], []
+            for node in child[2]:
+                if not isinstance(node, str) and node[0] in ('ul', 'ol'):
+                    nested.append(node)
+                else:
+                    body.append(node)
+            inlines = _norm_inlines(self.inlines(body), False)
+            lists = [block for block in self.blocks(nested)
+                     if block[0] == 'list']
+            if inlines:
+                items.append((inlines, lists))
+            else:
+                yield from lists
+        if items:
+            start = attrs.get('start', '')
+            start = int(start) if re.fullmatch(r'[1-9][0-9]{0,8}', start) else 1
+            yield ('list', name == 'ol', start, items)
+
+    def _table(self, children):
+        rows = []
+        for node in children:
+            if isinstance(node, str):
+                continue
+            name, _, content = node
+            if name in ('thead', 'tbody', 'tfoot'):
+                rows.extend(n for n in content
+                            if not isinstance(n, str) and n[0] == 'tr')
+            elif name == 'tr':
+                rows.append(node)
+            elif name == 'caption':
+                yield ('p', list(self.inlines(content)))
+        tags = [[cell for cell in row[2] if not isinstance(cell, str)
+                 and cell[0] in ('td', 'th')] for row in rows]
+        cells = [[list(self.inlines(cell[2])) for cell in row] for row in tags]
+        if tags and tags[0] and all(cell[0] == 'th' for cell in tags[0]) and \
+                all(len(row) == len(tags[0]) for row in tags) and \
+                not any(n[0] == 'hb' for row in cells for c in row for n in c):
+            yield ('table', cells[0], cells[1:])
+        else:
+            # The shared table model needs a rectangular table with a header.
+            for row in cells:
+                line = []
+                for cell in row:
+                    if line:
+                        line.append(('t', ' | '))
+                    line.extend(cell)
+                yield ('p', line)
 
 
 class _MarkdownReader(object):
@@ -304,7 +492,9 @@ class _MarkdownReader(object):
     def parse(self, text):
         env = {}
         tokens = _get_md_parser().parse(text, env)
-        if env.get('references'):
+        used_references = {child.meta.get('label') for token in tokens
+                           for child in token.children or ()}
+        if env.get('references', {}).keys() - used_references:
             _unsupported(_("Reference link definitions are not supported. "
                            "Use an inline link instead."))
         blocks, idx = self._blocks(tokens, 0, None)
@@ -359,7 +549,9 @@ class _MarkdownReader(object):
                 blocks.append(('hr',))
                 idx += 1
             elif ttype == 'html_block':
-                _unsupported(_("Raw HTML is not supported."))
+                fragment = _HTMLFragment(tok.content)
+                blocks.extend(fragment.blocks(fragment.nodes))
+                idx += 1
             else:
                 _unsupported(_("Unsupported Markdown syntax: %(name)s",
                                name=ttype))
@@ -421,6 +613,12 @@ class _MarkdownReader(object):
     # Inlines
 
     def _inlines(self, children):
+        if any(tok.type == 'html_inline' for tok in children or ()):
+            parser = _get_md_parser()
+            options = {**parser.options, 'breaks': self.preserve}
+            html = parser.renderer.renderInline(children, options, {})
+            fragment = _HTMLFragment(html)
+            return list(fragment.inlines(fragment.nodes))
         stack = [[]]
         info = [None]
         for tok in children or ():
@@ -455,8 +653,6 @@ class _MarkdownReader(object):
                 stack[-1].append(self._link(open_tok, inner))
             elif ttype == 'image':
                 stack[-1].append(self._image(tok))
-            elif ttype == 'html_inline':
-                _unsupported(_("Raw HTML is not supported."))
             else:
                 _unsupported(_("Unsupported Markdown syntax: %(name)s",
                                name=ttype))

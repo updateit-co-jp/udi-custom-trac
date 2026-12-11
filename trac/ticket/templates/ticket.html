@@ -477,17 +477,16 @@
                   <th class="trac-textarea"><label for="field-description">${
                       _("Description:")}</label></th>
                   <td class="fullrow" colspan="3">
-                    # set description_input = text_inputs.get('description')
+                    # set description_input = (text_inputs.get('description')
+                      or initial_ticket_text(ticket.description, ticket.exists))
                     ${jmacros.format_switch('field_description',
-                      description_input.format if description_input else 'wiki',
-                      description_input.get('baseline', '')
-                        if description_input else '')}
+                      description_input.format,
+                      description_input.get('baseline', ''))}
                     <textarea id="field-description"
                               name="field_description"
                               class="wikitext trac-fullwidth trac-resizable"
                               rows="10" cols="68">
-${description_input.text if description_input else ticket.description
-                    }</textarea>
+${description_input.text}</textarea>
                   </td>
                 </tr>
                 # endif
@@ -685,15 +684,15 @@ ${description_input.text if description_input else ticket.description
                 # endif
               </div>
               # endif
-              # set comment_input = text_inputs.get('comment')
-              ${jmacros.format_switch('comment', comment_input.format
-                                      if comment_input else 'wiki')}
+              # set comment_input = (text_inputs.get('comment')
+                or initial_ticket_text(comment))
+              ${jmacros.format_switch('comment', comment_input.format)}
               <textarea id="comment" name="comment"
                         class="${classes('wikitext', 'trac-fullwidth',
                                          'trac-resizable',
                                          'trac-autofocus' if replyto)}"
                         rows="10" cols="78">
-${comment_input.text if comment_input else comment}</textarea>
+${comment_input.text}</textarea>
             </fieldset>
           </div>
         </div>

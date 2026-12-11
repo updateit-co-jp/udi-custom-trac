@@ -30,6 +30,7 @@ from trac.tests.functional import FunctionalTestCaseSetup, b, \
                                   internal_error, regex_owned_by, tc
 from trac.util import create_file
 from trac.util.datefmt import datetime_now, format_datetime, localtz, utc
+from trac.web.session import DetachedSession
 
 
 def find_field_deleted(name, find=True):
@@ -151,6 +152,14 @@ class MarkdownEditorTestCase(FunctionalTestCaseSetup):
     def setUp(self):
         super().setUp()
         self._testenv.set_config('trac', 'auto_preview_timeout', '0.25')
+        self.reset_text_format()
+        self.addCleanup(self.reset_text_format)
+
+    def reset_text_format(self):
+        env = self._testenv.get_trac_environment()
+        session = DetachedSession(env, 'admin')
+        session.pop('ticket_text_format', None)
+        session.save()
 
     # Helpers (selenium is imported on use, the module is also loaded
     # when it isn't installed)
@@ -390,9 +399,12 @@ class TestTicketMarkdownNewTicket(MarkdownEditorTestCase):
         self._tester.ticketcount += 1
         self.assertTrue(self.find_all('#ticket .description .searchable h2'))
         self.assertEqual(2, len(self.find_all('#ticket .description .searchable th')))
-        # the ticket keeps Trac Wiki text; editing starts in Trac Wiki
-        self.assertEqual('wiki', self.format_of(field))
-        self.assertIn("== Heading ==", self.find(area).get_property('value'))
+        # The editor uses the saved preference while the model stores Wiki.
+        self.assertEqual('markdown', self.format_of(field))
+        self.assertIn("## Heading", self.find(area).get_property('value'))
+        env = self._testenv.get_trac_environment()
+        ticket = Ticket(env, self._tester.ticketcount)
+        self.assertIn("== Heading ==", ticket['description'])
 
 
 class TestTicketMarkdownComment(MarkdownEditorTestCase):
@@ -472,30 +484,31 @@ class TestTicketMarkdownComment(MarkdownEditorTestCase):
         self.assertEqual(2, len(self.find_all('#ticketchange li')))
 
         # saving something that has no Trac Wiki equivalent is refused
-        self.type_text(area, "text\n\n<div>x</div>\n")
+        unsupported = "text\n\n```html\nx\n```\n"
+        self.type_text(area, unsupported)
         tc.submit('preview')
-        self.assertIn('Raw HTML is not supported',
+        self.assertIn('Unsupported code block language',
                       self.find('#trac-preview-warning').text)
         self.assertEqual('markdown', self.format_of(field))
-        self.assertEqual("text\n\n<div>x</div>\n",
+        self.assertEqual(unsupported,
                          self.find(area).get_property('value').replace(
                              '\r\n', '\n'))
         self.assertTrue(self.toolbar_displayed(area))
         self.assertIn('*Example*',
                       self.toolbar_button(area, 'em').get_attribute('title'))
         tc.submit('submit')
-        self.assertIn('Raw HTML is not supported',
+        self.assertIn('Unsupported code block language',
                       self.find('#trac-preview-warning').text)
         self.assertFalse(self.find_all('#changelog .comment'))
 
         # a Markdown comment is saved as Trac Wiki and rendered the same way
-        self.type_text(area, "[Example](https://e.com/) *it*")
+        self.type_text(area, "[Example](https://e.com/) <em>it</em>")
         tc.submit('submit')
         tc.url(r'.*/ticket/%s#comment:1' % tid)
         self.assertTrue(self.find_all(
             '#changelog .comment a.ext-link[href="https://e.com/"]'))
         self.assertTrue(self.find_all('#changelog .comment em'))
-        self.assertEqual('wiki', self.format_of(field))
+        self.assertEqual('markdown', self.format_of(field))
 
 
 class TestTicketAttachmentRefreshUsesFragment(MarkdownEditorTestCase):
@@ -653,21 +666,21 @@ class TestTicketMarkdownEditComment(MarkdownEditorTestCase):
         self.wait(lambda d: self.find_all(
             '#trac-comment-editor + .comment h2 em'))
         # unsupported text is refused and kept
-        self.type_text(area, "<b>html</b>")
+        unsupported = "```html\nx\n```"
+        self.type_text(area, unsupported)
         tc.submit('edit_comment')
-        self.assertIn('Raw HTML is not supported',
+        self.assertIn('Unsupported code block language',
                       self.find('#trac-preview-warning').text)
         self.assertEqual('markdown', self.format_of(field))
-        self.assertEqual("<b>html</b>",
+        self.assertEqual(unsupported,
                          self.find(area).get_property('value').strip())
         tc.submit('cancel_comment')
         tc.url(r'.*/ticket/%s#comment:1$' % tid)
         self.assertFalse(self.find_all('#trac-comment-editor'))
         tc.go('%s/ticket/%s?cnum_edit=1#comment:1' % (self._tester.url, tid))
-        self.assertEqual('wiki', self.format_of(field))
-        self.assertEqual(original, self.find(area).get_property('value'))
-        self.choose(field, 'markdown')
-        self.wait_for_format(field, 'markdown')
+        self.assertEqual('markdown', self.format_of(field))
+        self.assertIn("**bold** and *it*",
+                      self.find(area).get_property('value'))
         self.type_text(area, "## New *text*")
         tc.submit('edit_comment')
         tc.url(r'.*/ticket/%s#comment:1' % tid)
@@ -727,18 +740,19 @@ class TestTicketMarkdownRevertDescription(MarkdownEditorTestCase):
         area = '#field-description'
         self.choose(field, 'markdown')
         self.wait_for_format(field, 'markdown')
-        self.type_text(area, "<div>x</div>")
-        self.wait(lambda d: 'Raw HTML' in
+        unsupported = "```html\nx\n```"
+        self.type_text(area, unsupported)
+        self.wait(lambda d: 'Unsupported code block language' in
                   self.find('#trac-preview-warning').text)
         self.assertFalse(self.find_all('#ticket .description .searchable'))
-        self.assertEqual("<div>x</div>",
+        self.assertEqual(unsupported,
                          self.find(area).get_property('value'))
         baseline = 'input[name="markdown_baseline_field_description"]'
         original_baseline = self.find(baseline).get_property('value')
         self.assertTrue(original_baseline)
         tc.submit('preview')
         self.assertFalse(self.find_all('#ticket .description .searchable'))
-        self.assertEqual("<div>x</div>",
+        self.assertEqual(unsupported,
                          self.find(area).get_property('value'))
         self.assertEqual('markdown', self.format_of(field))
         self.assertEqual(original_baseline,

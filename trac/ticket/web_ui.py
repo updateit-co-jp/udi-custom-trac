@@ -546,6 +546,25 @@ class TicketModule(Component):
                     inputs[key]['conversion_failed'] = True
         return inputs, valid
 
+    def _initial_text_input(self, req, text, saved=False):
+        """Open the editor in the last selected format when possible."""
+        text = text or ''
+        if req.session.get('ticket_text_format') == 'markdown' and \
+                markdown_available():
+            try:
+                source = wiki_to_markdown(self.env, text,
+                                          self.must_preserve_newlines)
+            except ConversionError:
+                pass
+            else:
+                input_ = {'format': 'markdown', 'text': source}
+                if saved:
+                    input_['baseline'] = '%s:%s' % (
+                        self._editor_text_digest(text),
+                        self._editor_text_digest(source))
+                return input_
+        return {'format': 'wiki', 'text': text}
+
     def _send_converted_text(self, req, ticket):
         """Convert the draft of an editor to the other format (XHR)."""
         field = req.args.get('convert_field')
@@ -591,6 +610,7 @@ class TicketModule(Component):
                     digest = self._editor_text_digest(original)
                 payload['baseline'] = '%s:%s' % (
                     self._editor_text_digest(baseline), digest)
+            req.session.set('ticket_text_format', text_format, 'wiki')
         except ConversionError as e:
             payload = {'ok': False, 'format': text_format,
                        'errors': e.messages}
@@ -1047,6 +1067,8 @@ class TicketModule(Component):
         return {'ticket': ticket, 'to_utimestamp': to_utimestamp,
                 'context': web_context(req, ticket.resource, absurls=absurls),
                 'preserve_newlines': self.must_preserve_newlines,
+                'initial_ticket_text': functools.partial(
+                    self._initial_text_input, req),
                 'markdown_available': markdown_available(),
                 'ticket_format_help': [] if absurls
                                       else self._get_format_help(req),
