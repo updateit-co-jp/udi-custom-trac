@@ -121,6 +121,7 @@
         depth: depth,
         loading: _("Loading %(entry)s...", {entry: a.text()})
       }));
+      enableExpandDir(tr, loading_row, qargs);
       tr.after(loading_row);
 
       // XHR for getting the rows corresponding to the folder entries
@@ -133,32 +134,38 @@
           // Safari 3.1.1 has some trouble reconstructing HTML snippets
           // bigger than 50k - splitting in rows before building DOM nodes
           var rows = data.replace(/^<!DOCTYPE[^>]+>/, "").split("</tr>");
+          rows = $.grep(rows, function(row) { return /\S/.test(row); });
           if (rows.length) {
-            // insert entry rows
-            $(rows).each(function() {
-              row = $(this+"</tr>");
-              row.children("td."+td_class).css("padding-left", depth);
-              // make all entry rows collapsible but only subdir rows expandable
+            var visible = tr.is(":visible") && expander.hasClass("expanded");
+            $.each(rows, function(_, markup) {
+              var row = $(markup + "</tr>");
+              row.children("td." + td_class).css("padding-left", depth);
+              if (!visible)
+                row.hide();
               loading_row.before(row);
-              enableExpandDir(tr, row, qargs, autoexpand);
+              enableExpandDir(tr, row, qargs, visible ? autoexpand : null);
             });
-            // remove "Loading ..." row
             loading_row.remove();
           } else {
             loading_row.find("span.loading")
               .text("")
               .append("<i>" + _("(empty)") + "</i>")
               .removeClass("loading");
-            enableExpandDir(tr, loading_row, qargs); // make it collapsible
           }
         },
         error: function(req, err, exc) {
+          if (tr.hasClass("collapsed")) {
+            // The next expansion should retry instead of reopening an error
+            // that arrived after the user folded the directory.
+            loading_row.remove();
+            tr.removeClass("collapsed");
+            return;
+          }
           loading_row.find("span.loading")
             .text("")
             .append("<i>" + _("(error)") + "</i>")
             .removeClass("loading");
           loading_row.addClass("error");
-          enableExpandDir(tr, loading_row, qargs); // make it collapsible
         }
       });
     }
