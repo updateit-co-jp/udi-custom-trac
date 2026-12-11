@@ -132,6 +132,14 @@ class TracMCPTestCase(unittest.TestCase):
             'HTTP_ORIGIN': 'https://cross-origin.example.invalid'})[0])
         self.assertEqual(200, self._send(request, headers={
             'HTTP_ORIGIN': 'https://trac.example.invalid'})[0])
+        self.env.config.set('trac', 'base_url',
+                            'https://trac.example.invalid:443/projects/a')
+        self.assertEqual(200, self._send(request, headers={
+            'HTTP_ORIGIN': 'https://trac.example.invalid'})[0])
+        self.assertEqual(403, self._send(request, headers={
+            'HTTP_ORIGIN': 'https://trac.example.invalid:8443'})[0])
+        self.env.config.set('trac', 'base_url',
+                            'https://trac.example.invalid/projects/a')
         self.env.config.set('trac', 'debug_sql', 'true')
         self.assertEqual(503, self._send(request)[0])
 

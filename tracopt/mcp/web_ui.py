@@ -91,6 +91,21 @@ class TracMCPModule(Component):
         req.end_headers()
         raise RequestDone
 
+    @staticmethod
+    def _origins(base):
+        # Browsers omit a scheme's default port from Origin, so accept
+        # base_url written with or without it.
+        default = {'http': 80, 'https': 443}.get(base.scheme)
+        host = base.netloc.rpartition('@')[2]
+        if base.port is not None and base.port == default:
+            host = host.rpartition(':')[0]
+        elif base.port is None and default:
+            host = None
+        origins = {base.scheme + '://' + base.netloc}
+        if host:
+            origins.add(base.scheme + '://' + host)
+        return origins
+
     def _check_transport(self, req):
         try:
             base = urlsplit(self.env.base_url)
@@ -101,7 +116,7 @@ class TracMCPModule(Component):
         if not valid_base:
             self._send(req, _rpc_error(-32000, 'MCP public URL is not configured.'), 503)
         origin = req.get_header('Origin')
-        if origin is not None and origin != base.scheme + '://' + base.netloc:
+        if origin is not None and origin not in self._origins(base):
             self._send(req, _rpc_error(-32000, 'Origin not allowed.'), 403)
 
         # For HTTP-based deployments, the WSGI server must set wsgi.url_scheme
