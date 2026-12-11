@@ -98,11 +98,30 @@ class TestTicketAddAttachment(FunctionalTestCaseSetup):
         reads 'Attach file' when no files have been attached, and 'Attach
         another file' when there are existing attachments.
         Feature added in https://trac.edgewall.org/ticket/10281"""
+        from selenium.webdriver.common.by import By
+
         id = self._tester.create_ticket()
         tc.find("Attach file")
-        filename = self._tester.attach_file_to_ticket(id)
-
-        self._tester.go_to_ticket(id)
+        tc.toggle_foldable('#attachments .foldable')
+        driver = b.driver
+        draft = 'Unsaved comment while attaching'
+        comment = driver.find_element(By.ID, 'comment')
+        driver.execute_script('arguments[0].value = arguments[1]',
+                              comment, draft)
+        url = driver.current_url
+        driver.find_element(By.ID, 'attachfilebutton').click()
+        form = driver.find_element(By.ID, 'attachfile-inline')
+        self.assertTrue(form.is_displayed())
+        filename = 'inline-upload.txt'
+        tc.formfile('attachfile-inline', 'attachment', filename,
+                    fp=BytesIO(b'inline upload'))
+        form.find_element(By.CSS_SELECTOR, 'input[type=submit]').click()
+        tc.wait_for(lambda: not form.is_displayed(), timeout=10)
+        tc.wait_for(
+            lambda: filename in driver.find_element(By.ID, 'attachments').text,
+            timeout=10)
+        self.assertEqual(url, driver.current_url)
+        self.assertEqual(draft, comment.get_property('value'))
         tc.find("Attach another file")
         tc.find(r'Attachments[ \n]+<span class="trac-count">\(1\)</span>')
         tc.find(re.escape(filename))
