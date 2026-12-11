@@ -27,6 +27,7 @@ ENCODINGS = {
     'iso8859-1': 'ISO-8859-1',
 }
 _japanese = re.compile(r'[\u3041-\u30fa\u3400-\u9fff]')
+_text_controls = re.compile(r'[\x00-\x08\x0b\x0e-\x1f\x7f-\x9f\ufffe\uffff]')
 _iso2022 = re.compile(rb'\x1b\$(?:[@B]|\([CD])')
 _charset_param = re.compile(r';\s*charset\s*=\s*(?:"([^"]*)"|([^;\s]+))',
                             re.IGNORECASE)
@@ -51,6 +52,38 @@ def with_charset(mimetype, encoding):
     """Replace only the charset parameter, keeping the renderer's MIME type."""
     return _charset_param.sub('', mimetype or 'text/plain') + \
            '; charset=' + encoding
+
+
+def decode_bomless_utf16(data, mimetype, default, choice):
+    """Recover probable UTF-16 text that the usual NUL check rejects.
+
+    This is only for a known text MIME type. Require a one-sided NUL pattern
+    in the first 1000 bytes (ASCII within UTF-16), then a strict decode with
+    no binary control characters throughout. Do not guess for other files.
+    """
+    sample = data[:1000]
+    even_nuls = sample[::2].count(0)
+    odd_nuls = sample[1::2].count(0)
+    if (even_nuls and odd_nuls or max(even_nuls, odd_nuls) < 2 or
+            max(even_nuls, odd_nuls) * 8 < len(sample)):
+        return None
+
+    encoding = 'utf-16-be' if even_nuls else 'utf-16-le'
+    try:
+        text = data.decode(encoding)
+    except UnicodeDecodeError:
+        return None
+    if _text_controls.search(text):
+        return None
+
+    if choice == 'auto':
+        return DecodedText(text, encoding, 'detected')
+    decoded = decode_viewer_text(data, mimetype, default, None, choice)
+    # A wrong manual choice can decode without an error but contain NULs.
+    # Keep the selector usable and do not put those controls in the HTML.
+    text, count = _text_controls.subn('\ufffd', decoded.text)
+    return DecodedText(text, decoded.encoding,
+                       'replacement' if count else decoded.source)
 
 
 def decode_viewer_text(data, mimetype, default, bom, choice='auto'):
