@@ -20,6 +20,7 @@ from trac.perm import DefaultPermissionStore, IPermissionPolicy, PermissionCache
 from trac.test import EnvironmentStub, MockRequest, makeSuite
 from trac.web.api import HTTPBadRequest, RequestDone
 from trac.web.chrome import Chrome
+from trac.wiki.api import WikiSystem
 from trac.wiki.model import WikiPage
 from trac.wiki.web_ui import DefaultWikiPolicy, WikiModule
 
@@ -145,6 +146,22 @@ class WikiModuleTestCase(unittest.TestCase):
             WikiModule(self.env).process_request(req)
         self.assertEqual("400 Bad Request (Invalid value for request argument "
                          "<em>old_version</em>.)", str(cm.exception))
+
+    def test_templates_are_listed_only_when_a_page_can_be_created(self):
+        self._insert_templates()
+        module = WikiModule(self.env)
+        wiki = WikiSystem(self.env)
+        with patch.object(wiki, 'get_pages', wraps=wiki.get_pages) as get_pages:
+            req = MockRequest(self.env, args={'page': 'TheTemplate'})
+            template, _ = module.process_request(req)
+            self.assertEqual('wiki_view.html', template)
+            get_pages.assert_not_called()
+
+            req = MockRequest(self.env, args={'page': 'MissingPage'})
+            template, data = module.process_request(req)
+            self.assertEqual('wiki_view.html', template)
+            self.assertEqual(['TheTemplate'], data['templates'])
+            get_pages.assert_called_once_with('PageTemplates/')
 
     def test_wiki_template_relative_path(self):
         self._insert_templates()
