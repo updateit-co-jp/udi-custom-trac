@@ -1,6 +1,6 @@
-================================
-Trac |version| API Documentation
-================================
+=====================================
+trac moon |version| API Documentation
+=====================================
 
 :Release: |release|
 :Date: |today|

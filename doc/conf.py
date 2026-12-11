@@ -39,7 +39,7 @@ except ImportError:
 pkg_info = get_pkginfo(sys.modules['trac'])
 
 # General substitutions.
-project = 'Trac'
+project = 'trac moon'
 copyright = '%s, Edgewall Software' % datetime.now().year
 url = pkg_info['home_page']
 
@@ -165,9 +165,8 @@ html_theme_options = {
 # "<project> v<release> documentation".
 #html_title = None
 
-# The name of an image file (within the static path) to place at the top of
-# the sidebar.
-html_logo = 'images/trac_logo.png'
+# Use the bundled trac moon logo in the sidebar.
+html_logo = '../trac/htdocs/tracmoon_logo.svg'
 
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,

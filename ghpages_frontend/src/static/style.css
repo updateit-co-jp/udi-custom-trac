@@ -20,6 +20,7 @@
   --color-code-line: #272b34;
   --color-header-bg: rgba(247, 247, 245, 0.86);
   --color-brand-ink: #f7f7f5;
+  --color-brand-moon: #d9a12b;
   --color-note-bg: #f1f2fb;
   --color-warn-bg: #fdf4e3;
   --color-warn-line: #d9961e;
@@ -307,6 +308,10 @@ tt.docutils.literal {
 
 .brand:hover {
   color: var(--color-text);
+}
+
+.brand-moon {
+  color: var(--color-brand-moon);
 }
 
 .brand-mark {
