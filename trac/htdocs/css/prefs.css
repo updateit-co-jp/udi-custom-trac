@@ -59,28 +59,3 @@
 table.subscription-rules { border-collapse: collapse }
 table.subscription-rules .ui-sortable .rule-label { cursor: move }
 table.subscription-rules .ui-sortable-helper { opacity: 0.2; alpha(opacity=20) }
-
-/* Dark mode, see the palette defined in trac.css */
-@media screen {
- :where(:root[data-trac-theme="dark"]) #content.prefs #tabs li {
-  background: var(--tm-surface);
-  border-color: var(--tm-border) var(--tm-border-strong) var(--tm-border) var(--tm-border);
-  color: var(--tm-fg-muted);
- }
- :where(:root[data-trac-theme="dark"]) #content.prefs #tabs :link, :where(:root[data-trac-theme="dark"]) #content.prefs #tabs :visited { color: var(--tm-fg-muted) }
- :where(:root[data-trac-theme="dark"]) #content.prefs #tabs :link:hover, :where(:root[data-trac-theme="dark"]) #content.prefs #tabs :visited:hover {
-  color: var(--tm-cream);
- }
- :where(:root[data-trac-theme="dark"]) #content.prefs #tabs li.active {
-  background: var(--tm-surface-alt);
-  border-bottom-color: var(--tm-surface-alt);
- }
- :where(:root[data-trac-theme="dark"]) #content.prefs #tabcontent {
-  background: none;
-  border-top-color: var(--tm-border);
- }
- :where(:root[data-trac-theme="dark"]) #content.prefs div.prefs_child h2 {
-  border-bottom-color: var(--tm-border);
-  box-shadow: .1em .4em .7em 0 var(--tm-shadow);
- }
-}

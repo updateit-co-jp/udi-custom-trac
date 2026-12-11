@@ -122,32 +122,3 @@ table.trac-pluglist td { padding-left: 1em; }
  padding: 0;
  white-space: nowrap;
 }
-
-/* Dark mode, see the palette defined in trac.css */
-@media screen {
- :where(:root[data-trac-theme="dark"]) #tabs {
-  background: var(--tm-surface);
-  border-color: var(--tm-border);
-  box-shadow: .1em .3em .5em 0 var(--tm-shadow);
- }
- :where(:root[data-trac-theme="dark"]) #tabs li { color: var(--tm-fg-faint) }
- :where(:root[data-trac-theme="dark"]) #tabs li li { color: var(--tm-fg) }
- :where(:root[data-trac-theme="dark"]) #tabs li li.active {
-  background: linear-gradient(to top, #1d2644 0%, #26315a 30%, #2f3c6b 100%);
-  border-color: var(--tm-border-strong);
-  box-shadow: .1em .3em .5em var(--tm-shadow);
- }
- :where(:root[data-trac-theme="dark"]) #tabcontent > h2 { color: var(--tm-fg) }
- :where(:root[data-trac-theme="dark"]) .plugin {
-  background: var(--tm-surface);
-  border-color: var(--tm-border);
-  box-shadow: .1em .1em 1em 0 rgba(0, 0, 0, .25) inset;
- }
- :where(:root[data-trac-theme="dark"]) .plugin > .foldable { color: var(--tm-heading) }
- :where(:root[data-trac-theme="dark"]) .plugin .summary, :where(:root[data-trac-theme="dark"]) .plugin .info { color: var(--tm-fg-muted) }
- :where(:root[data-trac-theme="dark"]) .plugin .listing td.trac-module { background: var(--tm-surface-alt) }
- :where(:root[data-trac-theme="dark"]) .plugin .listing td { background: var(--tm-surface) }
- :where(:root[data-trac-theme="dark"]) .trac-toggler { color: var(--tm-fg) }
- :where(:root[data-trac-theme="dark"]) .trac-module .trac-heading, :where(:root[data-trac-theme="dark"]) .trac-summary { color: var(--tm-fg-muted) }
- :where(:root[data-trac-theme="dark"]) .trac-module .trac-heading.foldable :visited { color: var(--tm-fg-muted) }
-}

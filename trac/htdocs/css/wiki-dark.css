@@ -1,0 +1,60 @@
+/* Dark color scheme for wiki.css. */
+h1.section, h2.section, h3.section, h4.section, h5.section, h6.section {
+ color: var(--tm-heading);
+}
+h2.section {
+ background: linear-gradient(to top,
+  rgba(0, 0, 0, 0) 0,
+  rgba(255, 255, 255, .03) .4em,
+  rgba(255, 255, 255, .05) .79em,
+  var(--tm-gold) .8em,
+  var(--tm-gold) .9em,
+  rgba(0, 0, 0, 0) .9em,
+  rgba(0, 0, 0, 0) 100%
+ );
+}
+h3.section {
+ background: linear-gradient(to top,
+  rgba(0, 0, 0, 0) 0,
+  rgba(255, 255, 255, .03) .4em,
+  rgba(255, 255, 255, .05) .8em,
+  var(--tm-gold) .8em,
+  var(--tm-gold) .85em,
+  rgba(0, 0, 0, 0) .9em,
+  rgba(0, 0, 0, 0) 100%
+ );
+}
+h2.section:target {
+ background: linear-gradient(to top,
+  rgba(0, 0, 0, 0) 0,
+  rgba(255, 255, 255, .03) .4em,
+  rgba(255, 255, 255, .05) .79em,
+  var(--tm-gold) .8em,
+  var(--tm-gold) .9em,
+  var(--tm-highlight) .9em,
+  var(--tm-highlight) 100%
+ );
+}
+h3.section:target {
+ background: linear-gradient(to top,
+  rgba(0, 0, 0, 0) 0,
+  rgba(255, 255, 255, .03) .4em,
+  rgba(255, 255, 255, .05) .8em,
+  var(--tm-gold) .8em,
+  var(--tm-gold) .85em,
+  var(--tm-highlight) .9em,
+  var(--tm-highlight) 100%
+ );
+}
+#content.narrow .trac-wiki-center { background: var(--tm-bg) }
+#pagepath .first:link, #pagepath .first:visited { color: var(--tm-fg-muted) }
+#pagepath .sep { color: var(--tm-fg-muted) }
+#overview .multi { color: var(--tm-fg-faint) }
+.wiki-toc {
+ border-color: #6a5a22;
+ box-shadow: .1em .3em .5em 0 var(--tm-shadow);
+ background: #1d2140;
+}
+.wiki-toc .active { background: var(--tm-highlight) }
+div.trac-modifiedby { color: var(--tm-fg-muted) }
+div.tracini td.nodefault { color: var(--tm-fg-muted) }

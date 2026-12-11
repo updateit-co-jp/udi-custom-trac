@@ -13,12 +13,37 @@
   var icon;
   var lightIcon;
   var storage;
+  var darkSheet = "link[data-trac-dark-stylesheet]";
+
+  function syncSheet(link) {
+    var media = mode === "system" ? "screen and (prefers-color-scheme: dark)" :
+                mode === "dark" ? "screen" : "not all";
+    if (link.media !== media)
+      link.media = media;
+  }
+
+  // The script runs before the head links are parsed. Also cover styles
+  // loaded later by Wiki macros and AJAX previews.
+  if (window.MutationObserver) {
+    new MutationObserver(function (records) {
+      records.forEach(function (record) {
+        record.addedNodes.forEach(function (node) {
+          if (node.nodeType !== 1)
+            return;
+          if (node.matches(darkSheet))
+            syncSheet(node);
+          node.querySelectorAll(darkSheet).forEach(syncSheet);
+        });
+      });
+    }).observe(document.head, {childList: true});
+  }
 
   function normalize(value) {
     return modes.indexOf(value) === -1 ? "system" : value;
   }
 
   function applyTheme() {
+    document.querySelectorAll(darkSheet).forEach(syncSheet);
     var theme = mode === "system" ?
                 (system && system.matches ? "dark" : "light") : mode;
     if (icon) {

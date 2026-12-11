@@ -1,0 +1,50 @@
+/* Dark color scheme for report.css. */
+.report div.reports h2 {
+ border-bottom-color: var(--tm-gold);
+ box-shadow: .2em .3em .5em 0 var(--tm-shadow);
+}
+.report div.reports h3 :link, .report div.reports h3 :visited { color: var(--tm-fg) }
+.report div.reports h3 em { color: var(--tm-heading) }
+#prefs fieldset { border-color: var(--tm-border-strong) }
+h1 .numrows, h2 .numrows { color: var(--tm-fg-faint) }
+h2.report-result {
+ background: var(--tm-surface-alt);
+ border-bottom-color: var(--tm-border);
+ box-shadow: 1px 1px .5em 0 var(--tm-shadow);
+}
+.tickets tr.trac-columns th { background: var(--tm-surface-alt) }
+.tickets tr.trac-columns th {
+ border-color: var(--tm-border);
+ border-bottom-color: var(--tm-border-strong);
+}
+.tickets tbody tr { border-bottom-color: var(--tm-border) }
+.tickets tbody tr:hover { background: var(--tm-surface-hover); color: var(--tm-fg) }
+.tickets tr.color1-odd  { background: #3a1e29; border-color: #6e2f3d; color: #ff9aa8 }
+.tickets tr.color1-even { background: #331a24; border-color: #62293a; color: #ff9aa8 }
+.tickets tr.color2-odd  { background: #3a3119; border-color: #6a5a1f; color: #e6c65c }
+.tickets tr.color2-even { background: #332b16; border-color: #5c4e1b; color: #e6c65c }
+.tickets tr.color3-odd  { background: #1c2340; border-color: #2d3860; color: #c8cfe4 }
+.tickets tr.color3-even { background: #171e37; border-color: #2d3860; color: #c8cfe4 }
+.tickets tr.color4-odd  { background: #153038; border-color: #20535e; color: #72d6df }
+.tickets tr.color4-even { background: #122a31; border-color: #1c4953; color: #72d6df }
+.tickets tr.color5-odd  { background: #1b2a4e; border-color: #2f4a85; color: #94b4f2 }
+.tickets tr.color5-even { background: #172545; border-color: #2a4378; color: #94b4f2 }
+.tickets tr.color6-odd  { background: #1a1f33; border-color: #2d3860; color: #8d96b0 }
+.tickets tr.color6-even { background: #151a2c; border-color: #2d3860; color: #8d96b0 }
+.tickets tr.color6-odd a, .color6-even a { color: #d98a95 }
+.tickets tbody tr.fullrow td, .tickets tbody td.fullrow { color: var(--tm-fg) }
+.tickets .fullrow .meta { color: var(--tm-fg-faint) }
+table.tickets caption.trac-group { border-color: var(--tm-border) }
+table.tickets tbody tr.removed td { color: var(--tm-fg-faint) }
+table.tickets tbody tr.prio1 { background: #3a1e29; border-color: #6e2f3d }
+table.tickets tbody tr.even.prio1 { background: #331a24; border-color: #62293a }
+table.tickets tbody tr.prio2 { background: #3a3119; border-color: #6a5a1f }
+table.tickets tbody tr.even.prio2 { background: #332b16; border-color: #5c4e1b }
+table.tickets tbody tr.prio3 { background: #1c2340; border-color: #2d3860 }
+table.tickets tbody tr.even.prio3 { background: #171e37; border-color: #2d3860 }
+table.tickets tbody tr.prio4 { background: #153038; border-color: #20535e }
+table.tickets tbody tr.even.prio4 { background: #122a31; border-color: #1c4953 }
+table.tickets tbody tr.prio5 { background: #1b2a4e; border-color: #2f4a85 }
+table.tickets tbody tr.even.prio5 { background: #172545 }
+table.tickets tbody tr.prio6 { background: #1a1f33; border-color: #2d3860 }
+table.tickets tbody tr.even.prio6 { background: #151a2c }

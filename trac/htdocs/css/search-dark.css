@@ -1,0 +1,8 @@
+/* Dark color scheme for search.css. */
+#content.search .filters,
+#content.search .excerpt-option { color: var(--tm-fg) }
+#content.search .excerpt-option { color: var(--tm-fg-muted) }
+#content.search .result-heading > a { color: var(--tm-link) }
+#content.search .result-excerpt { color: var(--tm-fg-muted) }
+#content.search .result-meta .trac-author,
+#content.search .result-meta .date { color: var(--tm-ok) }

@@ -59,14 +59,3 @@
 
 #content.search .quickjump-result { margin: .4em 0 }
 #content.search #quickjump { font-style: italic; font-weight: bold }
-
-/* Dark mode, see the palette defined in trac.css */
-@media screen {
- :where(:root[data-trac-theme="dark"]) #content.search .filters,
- :where(:root[data-trac-theme="dark"]) #content.search .excerpt-option { color: var(--tm-fg) }
- :where(:root[data-trac-theme="dark"]) #content.search .excerpt-option { color: var(--tm-fg-muted) }
- :where(:root[data-trac-theme="dark"]) #content.search .result-heading > a { color: var(--tm-link) }
- :where(:root[data-trac-theme="dark"]) #content.search .result-excerpt { color: var(--tm-fg-muted) }
- :where(:root[data-trac-theme="dark"]) #content.search .result-meta .trac-author,
- :where(:root[data-trac-theme="dark"]) #content.search .result-meta .date { color: var(--tm-ok) }
-}
