@@ -123,17 +123,25 @@ class BatchModifyModule(Component):
     def _get_action_controls(self, req, ticket_data):
         tickets = [Ticket(self.env, t['id']) for t in ticket_data]
         action_weights = {}
-        action_tickets = {}
-        for t in tickets:
-            for ctrl in TicketSystem(self.env).action_controllers:
-                for weight, action in ctrl.get_ticket_actions(req, t) or []:
+        action_examples = {}
+        action_controllers = {}
+        controllers = TicketSystem(self.env).action_controllers
+        for ticket in tickets:
+            for controller in controllers:
+                seen = set()
+                for weight, action in controller.get_ticket_actions(req, ticket) or []:
                     if action in action_weights:
                         action_weights[action] = max(action_weights[action],
                                                      weight)
-                        action_tickets[action].append(t)
                     else:
                         action_weights[action] = weight
-                        action_tickets[action] = [t]
+                        action_examples[action] = ticket
+                        action_controllers[action] = []
+                    # Widgets have always been rendered for the first ticket
+                    # that offers this action, in controller order.
+                    if action_examples[action] is ticket and action not in seen:
+                        action_controllers[action].append(controller)
+                        seen.add(action)
 
         sorted_actions = [a for a, w
                             in sorted(iter(action_weights.items()),
@@ -145,9 +153,8 @@ class BatchModifyModule(Component):
             first_label = None
             hints = []
             widgets = []
-            ticket = action_tickets[action][0]
-            for controller in self._get_action_controllers(req, ticket,
-                                                           action):
+            ticket = action_examples[action]
+            for controller in action_controllers[action]:
                 label, widget, hint = controller.render_ticket_action_control(
                     req, ticket, action)
                 if not first_label:

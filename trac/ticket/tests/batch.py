@@ -754,13 +754,19 @@ class BatchModifyTestCase(unittest.TestCase):
             """TicketActionController that directly provides an action."""
             implements(api.ITicketActionController)
 
+            def __init__(self):
+                self.lookups = []
+                self.renders = []
+
             def get_ticket_actions(self, req, ticket):
-                return [(0, 'test')]
+                self.lookups.append(ticket.id)
+                return [(0, 'test'), (-1, 'test')]
 
             def get_all_status(self):
                 return []
 
             def render_ticket_action_control(self, req, ticket, action):
+                self.renders.append(ticket.id)
                 return "test", '', "This is a null action."
 
             def get_ticket_changes(self, req, ticket, action):
@@ -785,6 +791,9 @@ class BatchModifyTestCase(unittest.TestCase):
         self.assertEqual(['leave', 'test', 'resolve', 'reassign',
                           'acknowledge', 'accept'],
                          [a[0] for a in data_out['action_controls']])
+        operation = TestOperation(self.env)
+        self.assertEqual([1, 2], operation.lookups)
+        self.assertEqual([1], operation.renders)
 
     def test_post_process_request_error_handling(self):
         """Exception not raised in post_process_request error handling.
