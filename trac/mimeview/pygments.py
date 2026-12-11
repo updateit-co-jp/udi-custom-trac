@@ -65,10 +65,12 @@ def _get_dark_style_defs(arg):
         style_cls = get_style_by_name(DARK_STYLE)
     except ClassNotFound:
         return ''
-    formatter = HtmlFormatter(style=style_cls)
-    if not hasattr(formatter, 'get_token_style_defs'):
-        return ''
-    lines = formatter.get_token_style_defs(arg)
+    formatter = HtmlFormatter(style=style_cls, nobackground=True)
+    if hasattr(formatter, 'get_token_style_defs'):
+        lines = formatter.get_token_style_defs(arg)
+    else:
+        # Older supported releases only expose the combined stylesheet API.
+        lines = formatter.get_style_defs(arg).splitlines()
     return '\n'.join([
         '@media screen and (prefers-color-scheme: dark) {',
         '%s { background: var(--tm-surface, #171e37);'

@@ -255,8 +255,11 @@ pre.diff .add { background: #dfd; }
  }
  .diff table.trac-diff td { background: var(--tm-bg) }
  .diff table.trac-diff tbody tr:hover td { background: var(--tm-surface-hover) }
+ .diff table.trac-diff tbody.mod tr:hover td { background: #4a3d17 }
+ .diff table.trac-diff tbody.add tr:hover td { background: #24523c }
  .diff table.trac-diff tbody.rem tr:hover td { background: #4a2a38 }
- .diff table.trac-diff tbody.mod tr:hover td ins { background: #6b5a1c }
+ .diff table.trac-diff tbody.mod tr:hover td del { background: #8b3b4b }
+ .diff table.trac-diff tbody.mod tr:hover td ins { background: #2c6c50 }
  .diff table.trac-diff tbody.skipped td, .diff table.trac-diff thead td {
   background: var(--tm-surface);
   border-color: var(--tm-border);

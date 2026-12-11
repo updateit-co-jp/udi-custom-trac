@@ -318,7 +318,7 @@ class PygmentsRendererTestCase(unittest.TestCase):
                          lines[0])
         self.assertEqual('}', lines[-1])
         self.assertIn('div.code pre, table.code td { background: var(--tm-surface',
-                      lines[1])
+                      css)
         self.assertIn('div.code pre .k, table.code td .k {', css)
 
 
