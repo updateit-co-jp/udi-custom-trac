@@ -7,7 +7,7 @@ GitHub Pages に公開する trac moon のダウンロード・インストー�
 
 - `scripts/build.mjs` — ビルドスクリプト（nunjucks でテンプレートを描画）
 - `scripts/render_rst.py` — docutils で reStructuredText を HTML に変換
-- `src/docs/` — 日本語のインストール、HTTPS 公開、本家 Trac 1.6.x からの移行、フォーク版のアップグレード手順
+- `src/docs/` — 日本語のインストール、HTTPS 公開、本家 Trac 1.6.x からの移行、フォーク版のアップグレード手順、任意機能（MCP・未ログイン検索）の運用ガイド
 - `src/templates/` — ページのテンプレート（`base.njk`、`page.njk`、`index.njk`）
 - `src/static/` — CSS などの静的ファイル（そのまま `dist/` にコピー）
 - `../trac/htdocs/tracmoon_*.svg` — アプリと共用するロゴとファビコン

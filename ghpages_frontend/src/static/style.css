@@ -374,8 +374,8 @@ tt.docutils.literal {
   display: none;
 }
 
-/* Below 900px the menu collapses behind the toggle button. */
-@media (max-width: 899px) {
+/* Keep the full guide menu from overflowing at tablet widths. */
+@media (max-width: 1023px) {
   .menu-toggle {
     display: inline-flex;
   }

@@ -6,6 +6,10 @@ Ubuntu の仮想マシンで、配布 wheel から Trac を新規導入する手
 本家 Trac 1.6.x の環境を引き継ぐ場合は `本家の Trac 1.6.x から引っ越してくる <migration-1.6.html>`__、
 フォーク版を更新する場合は `アップグレード手順 <upgrade.html>`__ を参照してください。
 
+この標準構成では検索はログインした利用者に限り、MCP は既定の無効のままにします。
+必要な場合は、導入後に `MCP の運用ガイド <mcp.html>`__ または
+`未ログイン検索の運用ガイド <public-search.html>`__ を参照してください。
+
 動作環境と準備
 ----------------------------
 
@@ -82,6 +86,11 @@ Trac プロジェクトを作成する
 
    uv run --no-project trac-admin "$PWD/project" initenv "開発プロジェクト" "sqlite:db/trac.db"
    uv run --no-project trac-admin "$PWD/project" permission add admin TRAC_ADMIN
+   uv run --no-project trac-admin "$PWD/project" permission add authenticated SEARCH_VIEW
+   uv run --no-project trac-admin "$PWD/project" permission remove anonymous SEARCH_VIEW
+
+新規プロジェクトの初期権限では未ログインでも検索できます。この例では、ログイン済みユーザーの検索を
+維持したうえで、未ログインに付く検索権限だけを外しています。Wiki・チケット等の閲覧権限とは別です。
 
 既定の表示言語を日本語にする場合は、``project/conf/trac.ini`` の ``[trac]`` に ``default_language = ja`` を設定します。
 
