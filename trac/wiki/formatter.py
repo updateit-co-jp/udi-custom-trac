@@ -171,7 +171,10 @@ class WikiProcessor(object):
             safe_schemes=formatter.wiki.safe_schemes,
             safe_origins=formatter.wiki.safe_origins)
 
-        self.processor = builtin_processors.get(name)
+        if name.startswith('pygments/'):
+            self.processor = self._pygments_processor
+        else:
+            self.processor = builtin_processors.get(name)
         if not self.processor:
             # Find a matching wiki macro
             for macro_provider in WikiSystem(self.env).macro_providers:
@@ -231,6 +234,16 @@ class WikiProcessor(object):
             return self._mimeview_processor(text)
         else:
             return tag.pre(text, class_="wiki")
+
+    def _pygments_processor(self, text):
+        renderer = get_pygments_renderer(self.env)
+        language = self.name.removeprefix('pygments/')
+        if renderer:
+            result = renderer.render_source(self.formatter.context,
+                                            language, text)
+            if result is not None:
+                return result
+        return tag.pre(text, class_='wiki')
 
     def _html_processor(self, text):
         if WikiSystem(self.env).render_unsafe_content:

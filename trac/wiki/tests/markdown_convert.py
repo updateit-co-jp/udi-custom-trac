@@ -102,6 +102,58 @@ class MarkdownConvertTestCase(unittest.TestCase):
             self.assertEqual(md, self.to_md(wiki))
             self.assertEqual(self.render(inline), self.render(wiki))
 
+    def test_plain_fence_when_language_has_no_highlighter(self):
+        body = "通常起動：\n  処理を開始\n\n災害復旧：\n  復旧する\n"
+        expected = "{{{\n" + body + "}}}\n"
+        for label in ('text', 'unknown-lexer', 'comment', 'trac-option value',
+                      'python lineno'):
+            with self.subTest(label=label):
+                md = "```" + label + "\n" + body + "```\n"
+                wiki = self.to_wiki(md)
+                self.assertEqual(expected, wiki)
+                self.assertEqual('<pre class="wiki">' + body + '</pre>',
+                                 self.render(wiki))
+                self.assertEqual("```\n" + body + "```\n", self.to_md(wiki))
+
+    def test_source_lexers_are_used_without_calling_wiki_processors(self):
+        for label, source, escaped in (('Go', 'package main', 'package'),
+                                       ('rust', 'fn main() {}', 'fn'),
+                                       ('ts', 'const n: number = 1;', 'const'),
+                                       ('html', '<strong>literal</strong>',
+                                        '&lt;')):
+            with self.subTest(label=label):
+                md = "```" + label + "\n" + source + "\n```\n"
+                expected = "{{{#!pygments/" + label.lower() + "\n" + \
+                           source + "\n}}}\n"
+                wiki = self.to_wiki(md)
+                self.assertEqual(expected, wiki)
+                html = self.render(wiki)
+                self.assertIn('class="wiki-code"', html)
+                self.assertIn('<span class=', html)
+                self.assertIn(escaped, html)
+                self.assertNotIn('<strong>', html)
+                self.assertEqual(md.replace('```Go', '```go'), self.to_md(wiki))
+
+    def test_plain_multiline_fence_keeps_first_line_as_text(self):
+        body = "#!comment\nKeep this line and the rest.\n"
+        for label in ('', 'unknown-lexer'):
+            md = "```" + label + "\n" + body + "```\n"
+            wiki = self.to_wiki(md)
+            self.assertEqual("{{{#!default\n" + body + "}}}\n", wiki)
+            self.assertEqual('<pre class="wiki">' + body + '</pre>',
+                             self.render(wiki))
+            self.assertEqual("```\n" + body + "```\n", self.to_md(wiki))
+
+    def test_unavailable_highlighter_leaves_code_visible(self):
+        from trac.mimeview.pygments import PygmentsRenderer
+
+        self.env.disable_component(PygmentsRenderer)
+        body = 'package main\n'
+        self.assertEqual("{{{\n" + body + "}}}\n",
+                         self.to_wiki("```go\n" + body + "```\n"))
+        self.assertEqual("<pre class=\"wiki\">" + body + "</pre>",
+                         self.render("{{{#!pygments/go\n" + body + "}}}\n"))
+
     def test_quoted_code_block_with_language(self):
         wiki = "> {{{#!python\n>   print(1)\n> }}}\n"
         md = "> ```python\n>   print(1)\n> ```\n"
@@ -284,9 +336,6 @@ class MarkdownConvertTestCase(unittest.TestCase):
 
     def test_markdown_unsupported(self):
         for md, expected in (
-                ("```html\nx\n```", "language"),
-                ("```python lineno\nx\n```", "language"),
-                ("```\n#!python\nx\n```", "changing"),
                 ("| a | b |\n|:--|--:|\n| 1 | 2 |", "alignment"),
                 ("![a](https://e.com/a.png =10x10)", "sizes"),
                 ("![a](a.png){width=10}", "attributes"),

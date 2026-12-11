@@ -484,10 +484,10 @@ class TestTicketMarkdownComment(MarkdownEditorTestCase):
         self.assertEqual(2, len(self.find_all('#ticketchange li')))
 
         # saving something that has no Trac Wiki equivalent is refused
-        unsupported = "text\n\n```html\nx\n```\n"
+        unsupported = "text\n\n```\n```\n"
         self.type_text(area, unsupported)
         tc.submit('preview')
-        self.assertIn('Unsupported code block language',
+        self.assertIn('Empty code blocks',
                       self.find('#trac-preview-warning').text)
         self.assertEqual('markdown', self.format_of(field))
         self.assertEqual(unsupported,
@@ -497,7 +497,7 @@ class TestTicketMarkdownComment(MarkdownEditorTestCase):
         self.assertIn('*Example*',
                       self.toolbar_button(area, 'em').get_attribute('title'))
         tc.submit('submit')
-        self.assertIn('Unsupported code block language',
+        self.assertIn('Empty code blocks',
                       self.find('#trac-preview-warning').text)
         self.assertFalse(self.find_all('#changelog .comment'))
 
@@ -666,10 +666,10 @@ class TestTicketMarkdownEditComment(MarkdownEditorTestCase):
         self.wait(lambda d: self.find_all(
             '#trac-comment-editor + .comment h2 em'))
         # unsupported text is refused and kept
-        unsupported = "```html\nx\n```"
+        unsupported = "```\n```"
         self.type_text(area, unsupported)
         tc.submit('edit_comment')
-        self.assertIn('Unsupported code block language',
+        self.assertIn('Empty code blocks',
                       self.find('#trac-preview-warning').text)
         self.assertEqual('markdown', self.format_of(field))
         self.assertEqual(unsupported,
@@ -740,9 +740,9 @@ class TestTicketMarkdownRevertDescription(MarkdownEditorTestCase):
         area = '#field-description'
         self.choose(field, 'markdown')
         self.wait_for_format(field, 'markdown')
-        unsupported = "```html\nx\n```"
+        unsupported = "```\n```"
         self.type_text(area, unsupported)
-        self.wait(lambda d: 'Unsupported code block language' in
+        self.wait(lambda d: 'Empty code blocks' in
                   self.find('#trac-preview-warning').text)
         self.assertFalse(self.find_all('#ticket .description .searchable'))
         self.assertEqual(unsupported,

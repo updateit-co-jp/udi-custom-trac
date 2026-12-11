@@ -19,6 +19,7 @@ import pygments
 from pygments.formatters.html import HtmlFormatter
 from pygments.lexers import get_all_lexers, get_lexer_by_name
 from pygments.styles import get_all_styles, get_style_by_name
+from pygments.util import ClassNotFound
 
 from trac.api import ISystemInfoProvider
 from trac.core import *
@@ -27,7 +28,7 @@ from trac.mimeview.api import IHTMLPreviewRenderer, Mimeview
 from trac.prefs import IPreferencePanelProvider
 from trac.util import get_pkginfo, lazy, resource_filename
 from trac.util.datefmt import http_date, localtz
-from trac.util.html import Markup
+from trac.util.html import Markup, tag
 from trac.util.translation import _
 from trac.web.api import IRequestHandler, HTTPNotFound
 from trac.web.chrome import (
@@ -146,6 +147,32 @@ class PygmentsRenderer(Component):
         except (KeyError, ValueError):
             raise Exception("No Pygments lexer found for mime-type '%s'."
                             % mimetype)
+
+    # Explicit lexers used by the Wiki source processor. Never interpret
+    # a language label as a MIME handler, lexer option, or Wiki macro.
+    @lazy
+    def _source_lexer_aliases(self):
+        return frozenset(alias for _, aliases, _, _ in
+                         get_all_lexers(plugins=False) for alias in aliases
+                         if re.fullmatch(r'[a-z0-9][a-z0-9_+-]*', alias)
+                         and alias not in ('text', 'txt', 'plain', 'plaintext'))
+
+    def has_source_lexer(self, language):
+        return language in self._source_lexer_aliases
+
+    def render_source(self, context, language, content):
+        if not self.has_source_lexer(language):
+            return None
+        try:
+            source = self._generate(language, content)
+        except ClassNotFound:
+            return None
+        req = context.req
+        if req:
+            style = req.session.get('pygments_style', self.default_style)
+            add_stylesheet(req, '/pygments/%s.css' % style)
+        return tag.div(class_='wiki-code')(
+            tag.div(class_='code')(tag.pre(source)))
 
     # IPreferencePanelProvider methods
 

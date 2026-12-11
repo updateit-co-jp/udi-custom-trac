@@ -78,7 +78,17 @@ from trac.util.translation import _, tag_
 
 
 __all__ = ['Mimeview', 'RenderingContext', 'get_mimetype',
-           'is_binary', 'detect_unicode', 'content_to_unicode', 'ct_mimetype']
+           'is_binary', 'detect_unicode', 'content_to_unicode', 'ct_mimetype',
+           'get_pygments_renderer']
+
+
+def get_pygments_renderer(env):
+    """Return the configured syntax highlighter, if available."""
+    try:
+        from trac.mimeview.pygments import PygmentsRenderer
+    except ImportError:
+        return None
+    return env[PygmentsRenderer]
 
 
 class RenderingContext(object):

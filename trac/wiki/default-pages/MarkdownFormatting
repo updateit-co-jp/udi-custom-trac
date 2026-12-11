@@ -91,11 +91,17 @@ If the current draft can't be converted when you switch formats, Trac shows a wa
 
 Headings, paragraphs, emphasis, line breaks, links, images, lists, simple tables and code can be converted from HTML to Trac Wiki. For example, `<strong>Done</strong>` becomes `**Done**`. Other tags usually keep their visible text. Styling attributes and the contents of elements such as `script`, `style` and `iframe` are discarded. Use the preview to check how the converted text will look.
 
+=== Code blocks
+
+Fenced code blocks can optionally name a language, for example `go`, `rust`, `typescript` or `html`. When the built-in Pygments lexer for that language is available, Trac highlights the code without treating it as Wiki markup or HTML. Additional languages use the Trac Wiki syntax `{{{#!pygments/go}}}`. The installed Pygments version determines the available languages.
+
+A missing language, `text`, or an unknown language becomes a plain preformatted Wiki block. The text, indentation and blank lines are preserved. When the block is converted back to Markdown, it has no language label. Markdown fence options such as `lineno` or `marks` are not applied and cause the block to be treated as plain text.
+
 The following can't be converted from Markdown:
 
  * unused reference link definitions;
  * links with a title, images that are links, images with a size or attributes, and image sources other than a web URL or an attachment name;
- * code blocks in an unsupported language, or with options such as `lineno` or `marks`. The supported language names are `bash`, `c`, `cpp`, `css`, `diff`, `java`, `js`, `json`, `python`, `ruby`, `sh`, `sql`, `xml`, and `yaml`;
+ * empty code blocks;
  * table cells that are aligned, tables whose rows have different numbers of cells;
  * list items with more than one paragraph or with other blocks than nested lists;
  * text that can't be written in Trac Wiki without being read differently, for example a line starting with `1\.` or `=`.
