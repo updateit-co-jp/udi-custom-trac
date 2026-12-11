@@ -99,7 +99,7 @@
         suffix = (selection.endsWith("\n") ? "" : "\n") + fence + "\n\n";
       }
       var before = textarea.value.substring(0, start);
-      if (type !== "emphasis" && type !== "link" && !before.trim() &&
+      if ((type === "block" || type === "code") && !before.trim() &&
           (!before || before.endsWith("\n"))) {
         prefix = prefix.replace(/^\n+/, "");
       }
@@ -125,7 +125,7 @@
     addButton("heading", _("Heading: == Example"), function() {
       encloseSelection("\n== ", "", "Heading");
     }, _("Heading: ## Example"), function() {
-      insertMarkdown("\n\n## ", "\n\n");
+      insertMarkdown("\n\n## ", "\n\n", "block");
     });
     addButton("link", _("Link: [http://www.example.com/ Example]"), function() {
       encloseSelection("[", "]");
@@ -140,7 +140,7 @@
     addButton("hr", _("Horizontal rule: ----"), function() {
       encloseSelection("\n----\n", "");
     }, _("Horizontal rule: ---"), function() {
-      insertMarkdown("\n\n---\n\n", "");
+      insertMarkdown("\n\n---\n\n", "", "block");
     });
     addButton("np", _("New paragraph"), function() {
       encloseSelection("\n\n", "");
