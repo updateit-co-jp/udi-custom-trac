@@ -11,6 +11,7 @@
 import re
 import unittest
 
+from trac.mimeview.api import get_pygments_renderer
 from trac.test import EnvironmentStub, MockRequest
 from trac.ticket.test import insert_ticket
 from trac.web.chrome import web_context
@@ -44,6 +45,10 @@ class MarkdownConvertTestCase(unittest.TestCase):
             convert(text)
         if expected:
             self.assertIn(expected, ' '.join(cm.exception.messages))
+
+    def require_pygments(self):
+        if get_pygments_renderer(self.env) is None:
+            self.skipTest('Pygments syntax highlighting is not available')
 
     # Supported syntax
 
@@ -93,6 +98,7 @@ class MarkdownConvertTestCase(unittest.TestCase):
         self.assertEqual("````\n```\n````\n", self.to_md("{{{\n```\n}}}"))
 
     def test_code_block_with_language(self):
+        self.require_pygments()
         code = "print(1)\n"
         md = "```python\n" + code + "```\n"
         inline = "{{{#!python\n" + code + "}}}\n"
@@ -116,6 +122,7 @@ class MarkdownConvertTestCase(unittest.TestCase):
                 self.assertEqual("```\n" + body + "```\n", self.to_md(wiki))
 
     def test_source_lexers_are_used_without_calling_wiki_processors(self):
+        self.require_pygments()
         for label, source, escaped in (('Go', 'package main', 'package'),
                                        ('rust', 'fn main() {}', 'fn'),
                                        ('ts', 'const n: number = 1;', 'const'),
@@ -145,9 +152,9 @@ class MarkdownConvertTestCase(unittest.TestCase):
             self.assertEqual("```\n" + body + "```\n", self.to_md(wiki))
 
     def test_unavailable_highlighter_leaves_code_visible(self):
-        from trac.mimeview.pygments import PygmentsRenderer
-
-        self.env.disable_component(PygmentsRenderer)
+        renderer = get_pygments_renderer(self.env)
+        if renderer is not None:
+            self.env.disable_component(renderer)
         body = 'package main\n'
         self.assertEqual("{{{\n" + body + "}}}\n",
                          self.to_wiki("```go\n" + body + "```\n"))
@@ -155,12 +162,14 @@ class MarkdownConvertTestCase(unittest.TestCase):
                          self.render("{{{#!pygments/go\n" + body + "}}}\n"))
 
     def test_quoted_code_block_with_language(self):
+        self.require_pygments()
         wiki = "> {{{#!python\n>   print(1)\n> }}}\n"
         md = "> ```python\n>   print(1)\n> ```\n"
         self.assertEqual(md, self.to_md(wiki))
         self.assertEqual(wiki, self.to_wiki(md))
 
     def test_code_block_with_directive_as_body(self):
+        self.require_pygments()
         md = "```sh\n#!/bin/sh\necho hi\n```\n"
         wiki = "{{{#!sh\n#!/bin/sh\necho hi\n}}}\n"
         self.assertEqual(wiki, self.to_wiki(md))

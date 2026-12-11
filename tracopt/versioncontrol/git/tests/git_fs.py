@@ -19,6 +19,7 @@ from datetime import datetime, timedelta
 from subprocess import DEVNULL, PIPE, Popen
 
 from trac.core import TracError
+from trac.perm import PermissionSystem
 from trac.test import EnvironmentStub, MockRequest, locate, makeSuite, \
                       mkdtemp, rmtree
 from trac.util import create_file
@@ -764,9 +765,13 @@ from :17
         repos = self._repomgr.get_repository('gitrepos')
         repos.sync()
         mod = BrowserModule(self.env)
+        permissions = PermissionSystem(self.env)
+        permissions.grant_permission('zip-user', 'BROWSER_VIEW')
+        permissions.grant_permission('zip-user', 'FILE_VIEW')
+        req = MockRequest(self.env, authname='zip-user')
 
         root_node = repos.get_node('')
-        nodes = list(mod._iter_nodes(root_node))
+        nodes = list(mod._iter_nodes(root_node, req.perm))
         self.assertEqual(['79dff4ccf842f8e2d2da2ee3e7a2149df63b099b'] * 7,
                          [node.rev for node in nodes])
         self.assertEqual([
@@ -781,7 +786,7 @@ from :17
 
         root_node = repos.get_node('',
                                    '86387120095e9e43573bce61b9da70a8c5d1c1b9')
-        nodes = list(mod._iter_nodes(root_node))
+        nodes = list(mod._iter_nodes(root_node, req.perm))
         self.assertEqual(['86387120095e9e43573bce61b9da70a8c5d1c1b9'] * 7,
                          [node.rev for node in nodes])
         self.assertEqual([
@@ -796,7 +801,7 @@ from :17
 
         root_commit = 'c5b01c74e125aa034a1d4ae31dc16f1897a73779'
         root_node = repos.get_node('', root_commit)
-        nodes = list(mod._iter_nodes(root_node))
+        nodes = list(mod._iter_nodes(root_node, req.perm))
         self.assertEqual([root_commit] * 7, [node.rev for node in nodes])
         self.assertEqual([
             (root_commit, ''),

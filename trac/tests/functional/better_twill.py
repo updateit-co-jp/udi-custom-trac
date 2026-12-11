@@ -42,6 +42,8 @@ except ImportError:
 
 
 _tidy_options = {
+    # PyTidyLib defaults to HTML 4.01 Strict, but Trac renders HTML5.
+    'doctype': 'html5',
     'escape-scripts': 0,
     'drop-empty-elements': 0,
 }

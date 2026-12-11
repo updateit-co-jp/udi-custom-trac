@@ -123,11 +123,20 @@ class TestTicketAddAttachment(FunctionalTestCaseSetup):
             timeout=10)
         self.assertEqual(url, driver.current_url)
         self.assertEqual(draft, comment.get_property('value'))
-        tc.find("Attach another file")
-        tc.find(r'Attachments[ \n]+<span class="trac-count">\(1\)</span>')
-        tc.find(re.escape(filename))
-        tc.find(r'Download all attachments as:\s+<a rel="nofollow" '
-                'href="/zip-attachment/ticket/%s/">.zip</a>' % id)
+        # The upload refreshes an HTML fragment, not the original page
+        # returned by the server. Assert against the current DOM.
+        self.assertEqual("Attach another file",
+                         driver.find_element(By.ID, 'attachfilebutton')
+                               .get_property('value'))
+        attachments = driver.find_element(By.ID, 'attachments')
+        self.assertEqual('(1)', attachments.find_element(
+            By.CSS_SELECTOR, 'h3 .trac-count').text)
+        self.assertEqual(filename, attachments.find_element(
+            By.CSS_SELECTOR, '.trac-attachment-name').text)
+        archive = attachments.find_element(
+            By.CSS_SELECTOR, 'a[href*="/zip-attachment/ticket/"]')
+        self.assertEqual('%s/zip-attachment/ticket/%s/' % (self._tester.url, id),
+                         archive.get_attribute('href'))
 
 
 class TestTicketPreview(FunctionalTestCaseSetup):
