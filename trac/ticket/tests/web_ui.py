@@ -1579,12 +1579,13 @@ class MarkdownInputTestCase(unittest.TestCase):
                          data['text_inputs']['description'])
 
     def test_create_unsupported_markdown_is_rejected(self):
-        text = "text\n\n<div>x</div>\n"
+        text = "text\n\n```html\nx\n```\n"
         req, data = self._create(field_description=text,
                                  field_description_format='markdown')
         self.assertEqual(0, self._count())
-        self.assertEqual(["Description: Raw HTML is not supported."],
-                         [str(w) for w in req.chrome['warnings']])
+        self.assertEqual(
+            ["Description: Unsupported code block language: html"],
+            [str(w) for w in req.chrome['warnings']])
         self.assertEqual({'format': 'markdown', 'text': text,
                           'conversion_failed': True},
                          data['text_inputs']['description'])
@@ -1639,6 +1640,18 @@ class MarkdownInputTestCase(unittest.TestCase):
                          Ticket(self.env, 1).get_change(1)['fields']
                          ['comment']['new'])
 
+    def test_preview_and_save_long_markdown_comment_with_html(self):
+        ticket = self._ticket()
+        line = 'word ' * 1500 + 'end'
+        text = '<div><strong>Title</strong></div>\n\n' + line
+        req, data = self._update(comment=text, comment_format='markdown',
+                                 submit=None, preview='1')
+        expected = '**Title**\n\n' + line + '\n'
+        self.assertEqual(expected, data['change_preview']['comment'])
+        self._update(comment=text, comment_format='markdown')
+        self.assertEqual(expected, self.module._comment_text(
+            ticket.get_change(1)))
+
     def test_add_comment_in_wiki_with_links_without_label(self):
         self._ticket()
         text = "see [comment:1:ticket:1] and [ticket:1] and [http://e.com/]"
@@ -1671,11 +1684,11 @@ class MarkdownInputTestCase(unittest.TestCase):
 
     def test_add_comment_with_unsupported_markdown_is_rejected(self):
         self._ticket()
-        text = "<b>html</b>"
+        text = "```html\nx\n```"
         req, data = self._update(comment=text, comment_format='markdown')
         self.assertIsNotNone(data)
         self.assertIsNone(Ticket(self.env, 1).get_change(1))
-        self.assertEqual(['Comment: Raw HTML is not supported.'],
+        self.assertEqual(['Comment: Unsupported code block language: html'],
                          [str(w) for w in req.chrome['warnings']])
         self.assertEqual({'format': 'markdown', 'text': text},
                          data['text_inputs']['comment'])
@@ -1719,13 +1732,13 @@ class MarkdownInputTestCase(unittest.TestCase):
         ticket = self._ticket()
         ticket.save_changes('user1', "''old''")
         req, data = self._post('/ticket/1', edit_comment='1', cnum_edit='1',
-                               edited_comment="a\n\n<div>x</div>",
+                               edited_comment="a\n\n```html\nx\n```",
                                edited_comment_format='markdown',
                                view_time=self._view_time())
         self.assertEqual("''old''", Ticket(self.env, 1).get_change(1)
                                     ['fields']['comment']['new'])
         self.assertEqual(1, len(req.chrome['warnings']))
-        self.assertEqual({'format': 'markdown', 'text': "a\n\n<div>x</div>"},
+        self.assertEqual({'format': 'markdown', 'text': "a\n\n```html\nx\n```"},
                          data['text_inputs']['edited_comment'])
         self.assertEqual('', data['edited_comment'])
 
@@ -1734,12 +1747,12 @@ class MarkdownInputTestCase(unittest.TestCase):
         ticket.save_changes('user1', 'saved comment')
         args = {'preview_comment': '1', 'cnum_edit': '1',
                 'edited_comment_format': 'markdown',
-                'edited_comment': '<div>x</div>'}
+                'edited_comment': '```html\nx\n```'}
         req, data = self._post('/ticket/1', **args)
-        self.assertEqual({'format': 'markdown', 'text': '<div>x</div>'},
+        self.assertEqual({'format': 'markdown', 'text': '```html\nx\n```'},
                          data['text_inputs']['edited_comment'])
         self.assertEqual('', data['edited_comment'])
-        self.assertIn('Raw HTML', str(req.chrome['warnings'][0]))
+        self.assertIn('Unsupported code block language', str(req.chrome['warnings'][0]))
 
         req = MockRequest(self.env, method='POST', path_info='/ticket/1',
                           authname='user1', args=args)
@@ -1748,7 +1761,7 @@ class MarkdownInputTestCase(unittest.TestCase):
         with self.assertRaises(RequestDone):
             self.module.process_request(req)
         response = req.response_sent.getvalue()
-        self.assertIn(b'Raw HTML', response)
+        self.assertIn(b'Unsupported code block language', response)
         self.assertNotIn(b'saved comment', response)
 
     def test_xhr_comment_preview_rejects_invalid_arguments(self):
@@ -2013,12 +2026,12 @@ class MarkdownInputTestCase(unittest.TestCase):
     def test_invalid_markdown_description_preserves_ticket_and_draft(self):
         old = 'saved description'
         self._ticket(description=old)
-        req, data = self._update(field_description='<div>x</div>',
+        req, data = self._update(field_description='```html\nx\n```',
                                  field_description_format='markdown')
         self.assertEqual(old, data['ticket']['description'])
         self.assertEqual(old, Ticket(self.env, 1)['description'])
         self.assertNotIn('description', data['change_preview']['fields'])
-        self.assertEqual({'format': 'markdown', 'text': '<div>x</div>',
+        self.assertEqual({'format': 'markdown', 'text': '```html\nx\n```',
                           'conversion_failed': True},
                          data['text_inputs']['description'])
 
@@ -2062,6 +2075,25 @@ class MarkdownInputTestCase(unittest.TestCase):
         self.assertEqual({'ok': True, 'format': 'wiki',
                           'text': "= T =\n\n''y''\n"}, reply)
 
+    def test_last_format_opens_convertible_existing_text_in_markdown(self):
+        original = "'''bold''' and ''italic''"
+        ticket = self._ticket(description=original)
+        req = MockRequest(self.env, authname='user1', args={'id': '1'})
+        req.session['ticket_text_format'] = 'markdown'
+        _, data = self.module.process_request(req)
+        editor = data['initial_ticket_text']
+        input_ = editor(original, saved=True)
+        self.assertEqual('markdown', input_['format'])
+        self.assertEqual("**bold** and *italic*\n", input_['text'])
+        self.assertEqual('markdown', editor('')['format'])
+        legacy = '> ' * 21 + 'quote'
+        self.assertEqual({'format': 'wiki', 'text': legacy}, editor(legacy))
+        self._update(field_description=input_['text'],
+                     field_description_format='markdown',
+                     markdown_baseline_field_description=input_['baseline'],
+                     comment='next')
+        self.assertNotIn('description', ticket.get_change(1)['fields'])
+
     def test_convert_of_unchanged_text_gives_the_saved_text(self):
         old = "= T =\n\n{{{\n#!python\nprint(1)\n}}}"
         self._ticket(description=old)
@@ -2082,7 +2114,7 @@ class MarkdownInputTestCase(unittest.TestCase):
 
     def test_conversion_limit_does_not_apply_to_wiki_save(self):
         ticket = self._ticket()
-        text = "word " * 300 + "end"
+        text = "word " * 2000 + "end"
         reply = self._convert(convert_format='markdown',
                               convert_field='comment', convert_text=text)
         self.assertFalse(reply['ok'])
@@ -2100,8 +2132,8 @@ class MarkdownInputTestCase(unittest.TestCase):
         self.assertFalse(reply['ok'])
         self.assertEqual(['The text has too many nested blocks.'],
                          reply['errors'])
-        reply = self._convert(convert_format='wiki', convert_text="<i>x</i>")
-        self.assertEqual(['Raw HTML is not supported.'], reply['errors'])
+        reply = self._convert(convert_format='wiki', convert_text="```html\nx\n```")
+        self.assertEqual(['Unsupported code block language: html'], reply['errors'])
 
     def test_convert_in_new_ticket(self):
         reply = self._convert(tid=None, convert_format='wiki',

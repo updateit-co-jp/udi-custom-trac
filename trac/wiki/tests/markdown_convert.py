@@ -242,12 +242,48 @@ class MarkdownConvertTestCase(unittest.TestCase):
     def test_crlf(self):
         self.assertEqual("a\nb\n\nc\n", self.to_wiki("a\r\nb\r\n\r\nc"))
 
+    def test_html_inline_formatting_and_text(self):
+        self.assertEqual(
+            "A **bold** and ''italic'' with ~~old~~, `x` and plain.\n",
+            self.to_wiki("A **bold** and <em>italic</em> with <del>old</del>, "
+                         "<code>x</code> and <span class='note'>plain</span>."))
+
+    def test_html_blocks(self):
+        text = ("<div><h2>Heading</h2><p>One<br>Two</p>"
+                "<ol start='3'><li>First<li>Second<ul><li>Nested</ul></ol>"
+                "<table><tr><th>Head</th></tr><tr><td>Cell</td></tr></table>"
+                "<pre><code>&lt;x&gt;\n  indented</code></pre></div>")
+        self.assertEqual(
+            "== Heading ==\n\nOne\\\\\nTwo\n\n"
+            " 3. First\n 1. Second\n   * Nested\n\n"
+            "||= Head =||\n|| Cell ||\n\n{{{\n<x>\n  indented\n}}}\n",
+            self.to_wiki(text))
+
+    def test_html_too_deeply_nested_is_reported(self):
+        self.assertUnsupported(self.to_wiki, '<div>' * 25 + 'x',
+                               'too many nested tags')
+
+    def test_html_links_images_and_discarded_tags(self):
+        text = ("<div><script>discarded text</script>"
+                "<a href='https://example.org/'>guide</a> "
+                "<a>label</a> "
+                "<img src='photo.png' alt='Photo' title='Title'>"
+                "<style>discarded styles</style></div>")
+        self.assertEqual(
+            "[https://example.org/ guide] label "
+            "[[Image(photo.png, nolink, alt=Photo, title=Title)]]\n",
+            self.to_wiki(text))
+
+    def test_markdown_copied_with_html_remains_literal_in_code(self):
+        text = "`<b>inline</b>`\n\n```\n<div>block</div>\n```"
+        self.assertEqual(
+            "`<b>inline</b>`\n\n{{{\n<div>block</div>\n}}}\n",
+            self.to_wiki(text))
+
     # Unsupported syntax
 
     def test_markdown_unsupported(self):
         for md, expected in (
-                ("<div>x</div>", "HTML"),
-                ("a <b>x</b>", "HTML"),
                 ("```html\nx\n```", "language"),
                 ("```python lineno\nx\n```", "language"),
                 ("```\n#!python\nx\n```", "changing"),
@@ -388,12 +424,18 @@ class MarkdownConvertTestCase(unittest.TestCase):
 
     def test_conversion_limits(self):
         for convert in (self.to_md, self.to_wiki):
-            self.assertUnsupported(convert, 'word\n' * 14000, 'too long')
-            self.assertUnsupported(convert, 'word ' * 300, 'long lines')
-            self.assertUnsupported(convert, ('word ' * 100 + '\n') * 10,
+            self.assertUnsupported(convert, 'word\n' * 55000, 'too long')
+            self.assertUnsupported(convert, 'word ' * 2000, 'long lines')
+            self.assertUnsupported(convert, ('word ' * 400 + '\n') * 20,
                                    'long lines')
         self.assertUnsupported(self.to_md, '> ' * 21 + 'quote',
                                'nested blocks')
+
+    def test_markdown_long_input(self):
+        long_line = 'word ' * 1600 + 'end'
+        self.assertEqual(long_line + '\n', self.to_wiki(long_line))
+        long_document = 'paragraph\n\n' * 6000 + 'end'
+        self.assertEqual(long_document + '\n', self.to_wiki(long_document))
 
     # Rendering by the Trac formatter
 
@@ -501,6 +543,11 @@ class MarkdownConvertTestCase(unittest.TestCase):
     def test_reference_definition_is_not_silently_discarded(self):
         self.assertUnsupported(self.to_wiki, '[ref]: https://e.com/',
                                'Reference link definitions')
+
+    def test_used_reference_definition_becomes_a_wiki_link(self):
+        self.assertEqual(
+            '[https://e.com/ Guide]\n',
+            self.to_wiki('[Guide][ref]\n\n[ref]: https://e.com/'))
 
     def test_roundtrip_stable(self):
         for md in ("# A\n\ntext with [l](ticket:1) and ![i](p.png) "

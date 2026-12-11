@@ -2,9 +2,9 @@
 
 [wiki:MarkdownFormatting/ja 日本語] · [wiki:WikiFormatting Trac Wiki formatting]
 
-The ticket description, a new comment and the editor of an existing comment each have a //Trac Wiki// and a //Markdown// button above the text area. A text area always opens in Trac Wiki. The ticket summary is a single line of plain text and has no such button.
+The ticket description, a new comment and the editor of an existing comment each have a //Trac Wiki// and a //Markdown// button above the text area. Trac remembers the last selected format. Existing text opens in Trac Wiki if it cannot be converted to Markdown. The ticket summary is a single line of plain text.
 
-Markdown is only a way of typing: the text is converted to Trac Wiki on the server, and the Trac Wiki text is what is previewed, saved, shown in the ticket and sent in notifications. Nothing in the database changes, and Markdown is never turned into HTML directly, so a ticket looks the same whichever way it was written.
+Trac converts Markdown to Trac Wiki for preview and saving. The ticket and notifications use the saved Trac Wiki text.
 
  * Clicking a button sends the current draft to the server, which converts it. Only if that succeeds, the format and the text of the text area are switched; otherwise the draft stays as it was and the reason is shown next to the text area.
  * The Wiki toolbar is shown while Trac Wiki is selected.
@@ -27,7 +27,7 @@ Both formats are converted into each other for the following. The Markdown is [h
  * '''Numbered list''': Markdown {{{1. item}}}; Trac Wiki {{{1. item}}}
  * '''Inline code''': Markdown {{{`code`}}}; Trac Wiki the same, or the code between three opening and three closing braces
  * '''Code block''': Markdown uses a fence of three backticks before and after the code. Trac Wiki uses lines of three opening and three closing braces. Include at least one line of code. For a language such as Python, put `python` after the opening backticks or `#!python` after the opening braces in Trac Wiki.
- * '''Link''': Markdown {{{[label](https://example.com/)}}}; Trac Wiki {{{[https://example.com/ label]}}}. Use inline links in Markdown. Reference link definitions are unsupported.
+ * '''Link''': Markdown {{{[label](https://example.com/)}}}; Trac Wiki {{{[https://example.com/ label]}}}. A reference link with a used definition becomes a regular Trac Wiki link.
  * '''Trac link''': Markdown {{{[label](ticket:12)}}} or {{{[label](comment:3)}}}; Trac Wiki {{{[ticket:12 label]}}} or {{{[comment:3 label]}}}
  * '''Horizontal rule''': Markdown {{{---}}}; Trac Wiki {{{----}}}
  * '''Line break''': Markdown {{{\}}} at the end of a line; Trac Wiki {{{\\}}} or {{{[[BR]]}}}
@@ -87,13 +87,17 @@ Edit the text inside the fence in Trac Wiki. Switching back to Trac Wiki, or sav
 
 If the current draft can't be converted when you switch formats, Trac shows a warning and keeps the draft and its format. Markdown input needs a successful conversion to Trac Wiki before saving.
 
+=== Pasted HTML
+
+Headings, paragraphs, emphasis, line breaks, links, images, lists, simple tables and code can be converted from HTML to Trac Wiki. For example, `<strong>Done</strong>` becomes `**Done**`. Other tags usually keep their visible text. Styling attributes and the contents of elements such as `script`, `style` and `iframe` are discarded. Use the preview to check how the converted text will look.
+
 The following can't be converted from Markdown:
 
- * raw HTML and reference link definitions;
+ * unused reference link definitions;
  * links with a title, images that are links, images with a size or attributes, and image sources other than a web URL or an attachment name;
  * code blocks in an unsupported language, or with options such as `lineno` or `marks`. The supported language names are `bash`, `c`, `cpp`, `css`, `diff`, `java`, `js`, `json`, `python`, `ruby`, `sh`, `sql`, `xml`, and `yaml`;
  * table cells that are aligned, tables whose rows have different numbers of cells;
  * list items with more than one paragraph or with other blocks than nested lists;
  * text that can't be written in Trac Wiki without being read differently, for example a line starting with `1\.` or `=`.
 
-Conversion also limits the size and line lengths of the text, so a very large draft may need to stay in Trac Wiki.
+Conversion accepts up to 262,144 characters. Several long lines share a processing limit. A single line of around 8,300 characters can fit when the rest of the draft contains short lines.
