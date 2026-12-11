@@ -481,6 +481,34 @@ class AttachmentModuleTestCase(unittest.TestCase):
     def tearDown(self):
         self.env.reset_db_and_disk()
 
+    def test_view_text_encoding_and_cache_variant(self):
+        raw = '日本語の添付ファイル'.encode('cp932')
+        path = '/attachment/parent_realm/parent_id/notes.txt'
+        attachment = Attachment(self.env, 'parent_realm', 'parent_id')
+        attachment.insert('notes.txt', io.BytesIO(raw), len(raw))
+        module = AttachmentModule(self.env)
+        auto = MockRequest(self.env, path_info=path)
+        self.assertTrue(module.match_request(auto))
+        template, data = module.process_request(auto)[:2]
+        self.assertEqual('attachment.html', template)
+        preview = data['preview']
+        self.assertEqual('Windows-31J (CP932)', preview['encoding'])
+        self.assertIn('日本語の添付ファイル', str(preview['rendered']))
+        auto.send_response(200)
+        auto.end_headers()
+        etag = auto.headers_sent['ETag']
+
+        manual = MockRequest(self.env, path_info=path,
+                             args={'encoding': 'utf-8'})
+        manual.environ['HTTP_IF_NONE_MATCH'] = etag
+        self.assertTrue(module.match_request(manual))
+        preview = module.process_request(manual)[1]['preview']
+        self.assertEqual('UTF-8', preview['encoding'])
+        self.assertEqual('replacement', preview['encoding_source'])
+        manual.send_response(200)
+        manual.end_headers()
+        self.assertNotEqual(etag, manual.headers_sent['ETag'])
+
     def test_invalid_post_request_raises_exception(self):
 
         path_info = '/attachment/parent_realm/parent_id/attachment_id'

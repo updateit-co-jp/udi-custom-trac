@@ -123,16 +123,25 @@
 
   # set o = diff.options
   # set optionset = o.ignoreblanklines or o.ignorecase or o.ignorewhitespace
-  # if not req.is_xhr and (has_diffs or optionset):
+  # if not req.is_xhr and (has_diffs or optionset or encoding_options):
   <form id="prefs" action="${req.request_path}">
     <div>
-      # if not changeset:
+      # if changeset:
+      <input type="hidden" name="new" value="${new_rev}" />
+      <input type="hidden" name="new_path"
+             value="${'/' + pathjoin(reponame, new_path)}" />
+      # else:
       <input type="hidden" name="old_path"
              value="${'/' + pathjoin(reponame, old_path)}" />
       <input type="hidden" name="new_path"
              value="${'/' + pathjoin(reponame, new_path)}" />
       <input type="hidden" name="old" value="${old_rev}" />
       <input type="hidden" name="new" value="${new_rev}" />
+      # endif
+      # if encoding_options:
+      <div class="field">
+        # include 'preview_encoding.html'
+      </div>
       # endif
       # include 'diff_options.html'
     </div>

@@ -67,6 +67,8 @@ from collections import namedtuple
 from trac.config import IntOption, ListOption, Option
 from trac.core import Component, ExtensionPoint, Interface, TracError, \
                       implements
+from trac.mimeview.encoding import ENCODINGS, decode_viewer_text, \
+                                   encoding_choice, with_charset
 from trac.resource import Resource
 from trac.util import Ranges, content_disposition
 from trac.util.html import Fragment, Markup, tag
@@ -1010,11 +1012,18 @@ class Mimeview(Component):
                                  "option.", mapping, option)
         return types
 
+    def decode_preview(self, content, mimetype, choice):
+        return decode_viewer_text(content, mimetype, self.default_charset,
+                                  detect_unicode(content), choice)
+
     def preview_data(self, context, content, length, mimetype, filename,
-                     url=None, annotations=None, force_source=False):
+                     url=None, annotations=None, force_source=False,
+                     encoding_query=None):
         """Prepares a rendered preview of the given `content`.
 
         Note: `content` will usually be an object with a `read` method.
+        Pass `encoding_query` with the query parameter names to preserve
+        (possibly empty) to enable the viewer's encoding selection.
         """
         data = {'raw_href': url, 'size': length,
                 'max_file_size': self.max_preview_size,
@@ -1024,9 +1033,37 @@ class Mimeview(Component):
         if length >= self.max_preview_size:
             data['max_file_size_reached'] = True
         else:
+            if (encoding_query is not None and context.req and
+                    not self.is_binary(mimetype, filename) and
+                    not ct_mimetype(mimetype).startswith(('image/', 'audio/',
+                                                           'video/'))):
+                raw = content.read(self.max_preview_size) if \
+                    hasattr(content, 'read') else content
+                if isinstance(raw, bytes):
+                    mimetype = mimetype or self.get_mimetype(filename, raw)
+                    content = io.BytesIO(raw)
+                if (isinstance(raw, bytes) and raw and not
+                        self.is_binary(mimetype, filename, raw)):
+                    req = context.req
+                    choice = encoding_choice(req.args.get('encoding'))
+                    decoded = self.decode_preview(raw, mimetype, choice)
+                    data.update(encoding=decoded.label,
+                                encoding_source=decoded.source,
+                                encoding_choice=choice,
+                                encoding_options=ENCODINGS,
+                                encoding_query=[(key, req.args[key]) for key
+                                                in encoding_query
+                                                if key in req.args])
+                    mimetype = with_charset(mimetype, decoded.encoding)
+                    # Keep renderer input and MIME selection as before except
+                    # when an explicit choice required replacement characters.
+                    if decoded.source == 'replacement':
+                        content = decoded.text
             result = self.render(context, mimetype, content, filename, url,
                                  annotations, force_source=force_source)
             data['rendered'] = result
+            if not result:
+                data.pop('encoding', None)
         return data
 
     def send_converted(self, req, in_type, content, selector, filename='file'):

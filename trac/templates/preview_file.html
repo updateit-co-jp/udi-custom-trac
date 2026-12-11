@@ -15,6 +15,23 @@ Arguments:
  - `preview` a preview usually obtained from calling Mimeview.preview_data()
 
 #}
+# if preview.encoding:
+<form method="get" action="${req.request_path}" class="trac-preview-encoding">
+  # for name, value in preview.encoding_query:
+  <input type="hidden" name="${name}" value="${value}" />
+  # endfor
+  # with encoding_choice = preview.encoding_choice, encoding_options = preview.encoding_options
+  #   include 'preview_encoding.html'
+  # endwith
+  <input type="submit" value="${_('Apply')}" />
+  <span>${_("Displayed as %(encoding)s", encoding=preview.encoding)}</span>
+  # if preview.encoding_source == 'fallback':
+  <span>${_("Encoding could not be determined. Try selecting it manually.")}</span>
+  # elif preview.encoding_source == 'replacement':
+  <span>${_("Some bytes could not be decoded with this encoding.")}</span>
+  # endif
+</form>
+# endif
 ${preview.rendered}
 
 # if preview.size == 0:

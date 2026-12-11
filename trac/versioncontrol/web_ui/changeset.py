@@ -27,6 +27,7 @@ import re
 from trac.config import BoolOption, IntOption, Option
 from trac.core import *
 from trac.mimeview.api import Mimeview
+from trac.mimeview.encoding import ENCODINGS, encoding_choice
 from trac.perm import IPermissionRequestor
 from trac.resource import ResourceNotFound
 from trac.search import ISearchSource, search_to_sql, shorten_result
@@ -264,6 +265,8 @@ class ChangesetModule(Component):
 
         style, options, diff_data = get_diff_options(req)
         diff_opts = diff_data['options']
+        choice = encoding_choice(req.args.get('encoding'))
+        charset_arg = choice if choice != 'auto' else None
 
         # -- setup the `chgset` and `restricted` flags, see docstring above.
         chgset = not old and old_path is None
@@ -279,15 +282,18 @@ class ChangesetModule(Component):
             if chgset:
                 if restricted:
                     req.redirect(req.href.changeset(new, reponame, new_path,
-                                                    contextall=contextall))
+                                                    contextall=contextall,
+                                                    encoding=charset_arg))
                 else:
                     req.redirect(req.href.changeset(new, reponame,
-                                                    contextall=contextall))
+                                                    contextall=contextall,
+                                                    encoding=charset_arg))
             else:
                 req.redirect(req.href.changeset(new, reponame,
                                                 new_path, old=old,
                                                 old_path=full_old_path,
-                                                contextall=contextall))
+                                                contextall=contextall,
+                                                encoding=charset_arg))
 
         # -- preparing the data
         if chgset:
@@ -309,6 +315,7 @@ class ChangesetModule(Component):
                     'new_path': new_path, 'new_rev': new}
         data.update({'repos': repos, 'reponame': repos.reponame or None,
                      'diff': diff_data,
+                     'encoding_choice': choice,
                      'wiki_format_messages': self.wiki_format_messages})
 
         if chgset:
@@ -320,7 +327,7 @@ class ChangesetModule(Component):
                 style, ''.join(options), repos.name,
                 diff_opts['contextlines'], diff_opts['contextall'],
                 repos.rev_older_than(new, repos.youngest_rev),
-                chgset.message, req.is_xhr,
+                chgset.message, req.is_xhr, choice,
                 pretty_timedelta(chgset.date, None, 3600)])
 
         format = req.args.get('format')
@@ -484,7 +491,8 @@ class ChangesetModule(Component):
         def node_info(node, annotated):
             href = req.href.browser(
                 reponame, node.created_path, rev=node.created_rev,
-                annotate='blame' if annotated else None)
+                annotate='blame' if annotated else None,
+                encoding=charset_arg)
             title = _("Show revision %(rev)s of this file in browser",
                       rev=display_rev(node.rev))
             return {'path': node.path, 'rev': node.rev,
@@ -496,6 +504,9 @@ class ChangesetModule(Component):
         #           with _that_ node specific history...
 
         options = data['diff']['options']
+        choice = data['encoding_choice']
+        charset_arg = choice if choice != 'auto' else None
+        mimeview = Mimeview(self.env)
 
         def _prop_changes(old_node, new_node):
             old_props = old_node.get_properties()
@@ -536,41 +547,39 @@ class ChangesetModule(Component):
         def _content_changes(old_node, new_node):
             """Returns the list of differences.
 
-            The list is empty when no differences between comparable files
-            are detected, but the return value is None for non-comparable
-            files.
+            Return diff blocks and the encoding of each side, or a pair
+            of None values for non-comparable files.
             """
-            mview = Mimeview(self.env)
-            if mview.is_binary(old_node.content_type, old_node.path):
-                return None
-            if mview.is_binary(new_node.content_type, new_node.path):
-                return None
-            old_content = _read_content(old_node)
-            if mview.is_binary(content=old_content):
-                return None
-            new_content = _read_content(new_node)
-            if mview.is_binary(content=new_content):
-                return None
+            if (mimeview.is_binary(old_node.content_type, old_node.path) or
+                    mimeview.is_binary(new_node.content_type, new_node.path)):
+                return None, None
+            old_raw = _read_content(old_node)
+            if mimeview.is_binary(content=old_raw):
+                return None, None
+            new_raw = _read_content(new_node)
+            if mimeview.is_binary(content=new_raw):
+                return None, None
 
-            old_content = mview.to_unicode(old_content, old_node.content_type)
-            new_content = mview.to_unicode(new_content, new_node.content_type)
+            old = mimeview.decode_preview(old_raw, old_node.content_type,
+                                          choice)
+            del old_raw
+            new = mimeview.decode_preview(new_raw, new_node.content_type,
+                                          choice)
+            del new_raw
+            encodings = ((old.label, old.source), (new.label, new.source))
+            if old.text == new.text:
+                return [], encodings
 
-            if old_content != new_content:
-                context = options.get('contextlines', 3)
-                if context < 0 or options.get('contextall'):
-                    context = None
-                tabwidth = self.config.getint('mimeviewer', 'tab_width', 8)
-                ignore_blank_lines = options.get('ignoreblanklines')
-                ignore_case = options.get('ignorecase')
-                ignore_space = options.get('ignorewhitespace')
-                return diff_blocks(old_content.splitlines(),
-                                   new_content.splitlines(),
-                                   context, tabwidth,
-                                   ignore_blank_lines=ignore_blank_lines,
-                                   ignore_case=ignore_case,
-                                   ignore_space_changes=ignore_space)
-            else:
-                return []
+            context = options.get('contextlines', 3)
+            if context < 0 or options.get('contextall'):
+                context = None
+            tabwidth = self.config.getint('mimeviewer', 'tab_width', 8)
+            return diff_blocks(
+                old.text.splitlines(), new.text.splitlines(), context,
+                tabwidth, ignore_blank_lines=options.get('ignoreblanklines'),
+                ignore_case=options.get('ignorecase'),
+                ignore_space_changes=options.get('ignorewhitespace')
+            ), encodings
 
         diff_changes = list(get_changes())
         # XHR is used for blame support: display the changeset view without
@@ -595,13 +604,14 @@ class ChangesetModule(Component):
                           diff_bytes <= self.max_diff_bytes or
                           diff_files == 1)
 
-        has_diffs = False
+        has_diffs = has_text_diffs = False
         filestats = self._prepare_filestats()
         changes = []
         files = []
         for old_node, new_node, kind, change in diff_changes:
             props = []
             diffs = []
+            encodings = None
             show_old = old_node and old_node.is_viewable(req.perm)
             show_new = new_node and new_node.is_viewable(req.perm)
             show_entry = change != Changeset.EDIT
@@ -613,7 +623,9 @@ class ChangesetModule(Component):
                 if props:
                     show_entry = True
                 if kind == Node.FILE and show_diff:
-                    diffs = _content_changes(old_node, new_node)
+                    diffs, encodings = _content_changes(old_node, new_node)
+                    if encodings:
+                        has_text_diffs = True
                     if diffs != []:
                         if diffs:
                             has_diffs = True
@@ -624,14 +636,16 @@ class ChangesetModule(Component):
                         'old': old_node and node_info(old_node, annotated),
                         'new': new_node and node_info(new_node, annotated),
                         'props': props,
-                        'diffs': diffs}
+                        'diffs': diffs,
+                        'encodings': encodings}
                 files.append(new_node.path if new_node else
                              old_node.path if old_node else '')
                 filestats[change] += 1
                 if change in Changeset.DIFF_CHANGES:
                     if chgset:
                         href = req.href.changeset(new_node.rev, reponame,
-                                                  new_node.path)
+                                                  new_node.path,
+                                                  encoding=charset_arg)
                         title = _('Show the changeset %(id)s restricted to '
                                   '%(path)s', id=display_rev(new_node.rev),
                                   path=new_node.path)
@@ -641,7 +655,8 @@ class ChangesetModule(Component):
                             new_node.created_path,
                             old=old_node.created_rev,
                             old_path=pathjoin(repos.reponame,
-                                              old_node.created_path))
+                                              old_node.created_path),
+                            encoding=charset_arg)
                         title = _('Show the %(range)s differences restricted '
                                   'to %(path)s', range='[%s:%s]' % (
                                       display_rev(old_node.rev),
@@ -657,6 +672,7 @@ class ChangesetModule(Component):
 
         data.update({
             'has_diffs': has_diffs,
+            'encoding_options': ENCODINGS if has_text_diffs else None,
             'show_diffs': show_diffs,
             'diff_files': diff_files,
             'diff_bytes': diff_bytes,

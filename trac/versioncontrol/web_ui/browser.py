@@ -480,12 +480,14 @@ class BrowserModule(Component):
                                                         node.created_path)))
             if node.isfile:
                 annotate = data['file']['annotate']
+                encoding = req.args.get('encoding')
                 if annotate:
                     add_ctxtnav(req, _('Normal'),
                                 title=_('View file without annotations'),
                                 href=req.href.browser(reponame,
                                                       node.created_path,
-                                                      rev=rev))
+                                                      rev=rev,
+                                                      encoding=encoding))
                 if annotate != 'blame':
                     add_ctxtnav(req, _('Blame'),
                                 title=_('Annotate each line with the last '
@@ -494,7 +496,8 @@ class BrowserModule(Component):
                                 href=req.href.browser(reponame,
                                                       node.created_path,
                                                       rev=rev,
-                                                      annotate='blame'))
+                                                      annotate='blame',
+                                                      encoding=encoding))
             add_ctxtnav(req, _('Revision Log'),
                         href=req.href.log(reponame, path, rev=rev))
             path_url = repos.get_path_url(path, rev)
@@ -740,7 +743,10 @@ class BrowserModule(Component):
                                                  mime_type, node.created_path,
                                                  raw_href,
                                                  annotations=annotations,
-                                                 force_source=bool(annotate))
+                                                 force_source=bool(annotate),
+                                                 encoding_query=('rev',
+                                                     'annotate', 'marks',
+                                                     'order', 'desc'))
         return {
             'changeset': changeset,
             'size': node.content_length,

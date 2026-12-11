@@ -8252,3 +8252,29 @@ msgid ""
 "The saved text changed after you switched to Markdown. Reload to edit the"
 " latest text."
 msgstr "Markdown に切り替えた後で保存済みの本文が変更されました。最新の本文を編集するには再読み込みしてください。"
+
+msgid "Text encoding:"
+msgstr "文字コード:"
+
+msgid "Automatic"
+msgstr "自動判定"
+
+msgid "System default"
+msgstr "システム設定"
+
+msgid "Apply"
+msgstr "適用"
+
+#, python-format
+msgid "Displayed as %(encoding)s"
+msgstr "現在の表示: %(encoding)s"
+
+msgid "Encoding could not be determined. Try selecting it manually."
+msgstr "文字コードを判定できませんでした。手動で選択してください。"
+
+msgid "Some bytes could not be decoded with this encoding."
+msgstr "この文字コードで読み取れないバイトが含まれています。"
+
+#, python-format
+msgid "Text encoding: before %(old)s, after %(new)s"
+msgstr "文字コード: 変更前 %(old)s、変更後 %(new)s"
