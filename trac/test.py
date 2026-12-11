@@ -588,6 +588,7 @@ def test_suite():
     import trac.versioncontrol.web_ui.tests
     import trac.web.tests
     import trac.wiki.tests
+    import tracopt.mcp.tests
     import tracopt.perm.tests
     import tracopt.ticket.tests
     import tracopt.versioncontrol.git.tests
@@ -612,6 +613,7 @@ def test_suite():
     suite.addTest(trac.versioncontrol.web_ui.tests.test_suite())
     suite.addTest(trac.web.tests.test_suite())
     suite.addTest(trac.wiki.tests.test_suite())
+    suite.addTest(tracopt.mcp.tests.test_suite())
     suite.addTest(tracopt.perm.tests.test_suite())
     suite.addTest(tracopt.ticket.tests.test_suite())
     suite.addTest(tracopt.versioncontrol.git.tests.test_suite())
