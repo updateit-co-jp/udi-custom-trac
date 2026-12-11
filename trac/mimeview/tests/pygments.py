@@ -308,6 +308,19 @@ class PygmentsRendererTestCase(unittest.TestCase):
         self.assertIn('<div class="code"><pre><span class="kt">int</span>',
                       rendered)
 
+    def test_dark_style_defs(self):
+        """The style sheet carries a dark color scheme counterpart."""
+        from trac.mimeview.pygments import _get_dark_style_defs
+        selectors = ['div.code pre', 'table.code td']
+        css = _get_dark_style_defs(selectors)
+        lines = css.splitlines()
+        self.assertEqual('@media screen and (prefers-color-scheme: dark) {',
+                         lines[0])
+        self.assertEqual('}', lines[-1])
+        self.assertIn('div.code pre, table.code td { background: var(--tm-surface',
+                      lines[1])
+        self.assertIn('div.code pre .k, table.code td .k {', css)
+
 
 def test_suite():
     suite = unittest.TestSuite()

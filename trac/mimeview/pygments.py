@@ -51,6 +51,32 @@ else:
         return formatter.get_style_defs(arg)
 
 
+# Pygments style used for the token colors when the browser prefers a dark
+# color scheme. Only the token colors are taken from it; the background
+# comes from the dark palette of trac.css.
+DARK_STYLE = 'monokai'
+
+
+def _get_dark_style_defs(arg):
+    """Return the CSS of the dark-mode counterpart of a Pygments style,
+    or an empty string when it isn't available.
+    """
+    try:
+        style_cls = get_style_by_name(DARK_STYLE)
+    except ClassNotFound:
+        return ''
+    formatter = HtmlFormatter(style=style_cls)
+    if not hasattr(formatter, 'get_token_style_defs'):
+        return ''
+    lines = formatter.get_token_style_defs(arg)
+    return '\n'.join([
+        '@media screen and (prefers-color-scheme: dark) {',
+        '%s { background: var(--tm-surface, #171e37);'
+        ' color: var(--tm-fg, #e4e8f3) }' % ', '.join(arg),
+        *lines,
+        '}'])
+
+
 class PygmentsRenderer(Component):
     """HTML renderer for syntax highlighting based on Pygments."""
 
@@ -229,16 +255,25 @@ class PygmentsRenderer(Component):
         except ValueError as e:
             raise HTTPNotFound(e) from e
 
-        parts = style_cls.__module__.split('.')
-        filename = resource_filename('.'.join(parts[:-1]), parts[-1] + '.py')
-        mtime = datetime.fromtimestamp(os.path.getmtime(filename), localtz)
+        # The response also depends on the dark style and on this module
+        filenames = [__file__]
+        for cls in filter(None, (style_cls, self._dark_style_cls)):
+            parts = cls.__module__.split('.')
+            filenames.append(resource_filename('.'.join(parts[:-1]),
+                                               parts[-1] + '.py'))
+        mtime = datetime.fromtimestamp(max(map(os.path.getmtime, filenames)),
+                                       localtz)
         last_modified = http_date(mtime)
         if last_modified == req.get_header('If-Modified-Since'):
             req.send_response(304)
             req.end_headers()
             return
 
-        content = _get_style_defs(style_cls, ['div.code pre', 'table.code td'])
+        selectors = ['div.code pre', 'table.code td']
+        content = _get_style_defs(style_cls, selectors)
+        dark_defs = _get_dark_style_defs(selectors)
+        if dark_defs:
+            content = '%s\n%s' % (content, dark_defs)
         content = content.encode('utf-8')
 
         req.send_response(200)
@@ -256,6 +291,13 @@ class PygmentsRenderer(Component):
         return [resource_filename('trac.mimeview', 'templates')]
 
     # Internal methods
+
+    @lazy
+    def _dark_style_cls(self):
+        try:
+            return get_style_by_name(DARK_STYLE)
+        except ClassNotFound:
+            return None
 
     @lazy
     def _lexer_alias_name_map(self):

@@ -36,7 +36,6 @@ h6 { font-size: .95em }
 hr { border: none;  border-top: 1px solid #ccb; margin: 2em 0 }
 address { font-style: normal }
 img { border: none }
-.trac-moon-logo { color-scheme: light }
 
 .underline { text-decoration: underline }
 ol.loweralpha { list-style-type: lower-alpha }
@@ -1065,4 +1064,356 @@ div.system-message .trac-close-msg:hover {
   text-shadow: none;
   box-shadow: none;
  }
+}
+
+/*
+ * Dark mode (follows the operating system / browser preference).
+ *
+ * The palette is derived from the trac moon logo: a navy ticket (#1f2d52 /
+ * #34457a), a gold moon (#d9a12b) and cream ink (#f4e3b5).  The variables
+ * below are shared by the other stylesheets, which all load after trac.css.
+ */
+@media screen and (prefers-color-scheme: dark) {
+:root {
+ color-scheme: dark;
+ --tm-bg: #10162a;
+ --tm-surface: #171e37;
+ --tm-surface-alt: #1d2644;
+ --tm-surface-hover: #26315a;
+ --tm-surface-select: #2f3c6b;
+ --tm-input: #0d1224;
+ --tm-border: #2d3860;
+ --tm-border-strong: #45527f;
+ --tm-fg: #e4e8f3;
+ --tm-fg-muted: #aab2cb;
+ --tm-fg-faint: #7f89a8;
+ --tm-link: #e6b84f;
+ --tm-link-hover: #f4e3b5;
+ --tm-gold: #d9a12b;
+ --tm-cream: #f4e3b5;
+ --tm-highlight: #4a3f1a;
+ --tm-heading: #f0cf86;
+ --tm-shadow: rgba(0, 0, 0, .35);
+ --tm-danger: #ff8a95;
+ --tm-ok: #7fd9a4;
+}
+
+body { background: var(--tm-bg); color: var(--tm-fg) }
+hr { border-top-color: var(--tm-border) }
+
+:link, :visited {
+ color: var(--tm-link);
+ border-bottom-color: var(--tm-border-strong);
+}
+:link:hover, :visited:hover {
+ background-color: rgba(244, 227, 181, .1);
+ color: var(--tm-link-hover);
+ box-shadow: 0 0 0 .15em rgba(244, 227, 181, .1);
+}
+.anchor:link, .anchor:visited { color: var(--tm-border-strong) }
+h1:target, h2:target, h3:target, h4:target, h5:target, h6:target,
+span:target {
+ background: var(--tm-highlight);
+ box-shadow: 0 0 .4em .1em var(--tm-shadow);
+}
+.tracini tr[id]:hover .tracini-option:before { color: var(--tm-border-strong) }
+.tracini table.wiki tbody tr:target { background: var(--tm-highlight) }
+
+/* Forms */
+select {
+ background: linear-gradient(to top, #1d2644 0%, #26315a 30%, #2f3c6b 100%);
+ color: var(--tm-fg);
+}
+select[disabled] { background: var(--tm-surface); color: var(--tm-fg-faint) }
+input[type=button], input[type=submit], input[type=reset], .trac-button {
+ background: var(--tm-surface-alt);
+ color: var(--tm-fg);
+ border-color: var(--tm-border-strong);
+ box-shadow: .1em .1em .1em 0 var(--tm-shadow);
+ text-shadow: none;
+}
+input[type=button]:hover, input[type=submit]:hover, input[type=reset]:hover,
+.trac-button:hover {
+ background: var(--tm-surface-hover);
+ box-shadow: .1em .1em .2em 0 rgba(0, 0, 0, .6);
+ text-shadow: none;
+}
+input[type=button][disabled], input[type=submit][disabled],
+input[type=reset][disabled], .trac-button[disabled] {
+ background: var(--tm-surface);
+ color: var(--tm-fg-faint);
+}
+input[type=text], input.textwidget, textarea {
+ background: var(--tm-input);
+ color: var(--tm-fg);
+ border-color: var(--tm-border-strong);
+ box-shadow: .1em .1em .4em 0 rgba(0, 0, 0, .35) inset;
+}
+input[type=text]:focus, input.textwidget:focus, textarea:focus {
+ border-color: var(--tm-gold);
+}
+::placeholder { color: var(--tm-fg-faint) }
+option { border-bottom-color: var(--tm-border) }
+fieldset {
+ background: var(--tm-surface);
+ border-color: var(--tm-border);
+ box-shadow: .1em .1em 1em 0 rgba(0, 0, 0, .25) inset;
+}
+p.hint, span.hint, span.trac-datetimehint,
+label.trac-textarea-hint, p.help { color: var(--tm-fg-muted) }
+legend { color: var(--tm-fg-muted) }
+label.disabled, .disabled span.hint, .disabled p.help, .disabled legend,
+.disabled input, .disabled select, .readonly span.hint, .readonly p.help {
+ color: var(--tm-fg-faint);
+}
+.inlinebuttons input,
+.inlinebuttons .trac-button,
+.inlinebuttons a {
+ border-color: var(--tm-border-strong);
+ color: var(--tm-fg-muted);
+}
+.inlinebuttons input[type=button]:hover,
+.inlinebuttons input[type=submit]:hover,
+.inlinebuttons .trac-button:hover,
+.inlinebuttons a:hover {
+ background: var(--tm-surface-hover);
+ color: var(--tm-fg);
+ box-shadow: .1em .1em .4em 0 var(--tm-shadow);
+}
+input[type=button].trac-delete,
+input[type=submit].trac-delete,
+.trac-button.trac-delete { color: var(--tm-danger) }
+input[type=button].trac-delete:hover,
+input[type=submit].trac-delete:hover,
+.trac-button.trac-delete:hover { color: #ffb3bb }
+
+/* Header and navigation */
+#header :link, #header :visited, #header :link:hover, #header :visited:hover {
+ color: var(--tm-fg-muted);
+}
+#header h1 :link:hover, #header h1 :visited:hover { color: var(--tm-fg) }
+.nav li { border-right-color: var(--tm-border) }
+#metanav form.trac-logout button {
+ color: var(--tm-link);
+ border-bottom-color: var(--tm-border-strong);
+}
+#metanav form.trac-logout button:hover {
+ background-color: rgba(244, 227, 181, .1);
+ color: var(--tm-link-hover);
+ box-shadow: 0 0 0 .15em rgba(244, 227, 181, .1);
+}
+#mainnav {
+ box-shadow: 0 .3em 1em rgba(0, 0, 0, .35);
+ border-color: var(--tm-border);
+}
+#mainnav li {
+ background: linear-gradient(to bottom, #1d2644 0%, #1a2240 25%, #171e37 49%,
+                             #151b32 51%, #1a2240 85%, #1d2644 100%);
+ border-color: var(--tm-border);
+}
+#mainnav :link, #mainnav :visited { color: var(--tm-fg-muted) }
+#mainnav :link:hover, #mainnav :visited:hover {
+ background: linear-gradient(to bottom, #3a4a80 0%, #2f3c6b 25%, #26315a 49%,
+                             #26315a 51%, #2f3c6b 85%, #3a4a80 100%);
+ color: var(--tm-cream);
+}
+#mainnav .active { border-color: var(--tm-gold) }
+#mainnav .active :link, #mainnav .active :visited {
+ background: linear-gradient(to bottom, #3d4f8a 0%, #34457a 25%, #2a3968 49%,
+                             #1f2d52 51%, #2a3968 75%, #34457a 100%);
+ color: var(--tm-cream);
+}
+#ctxtnav li ul {
+ background: var(--tm-surface-alt);
+ color: var(--tm-border-strong);
+}
+#ctxtnav li li :link:hover, #ctxtnav li li :visited:hover {
+ background: var(--tm-surface-select);
+ color: var(--tm-cream);
+}
+#altlinks li { border-right-color: var(--tm-border) }
+#altlinks li :link, #altlinks li :visited { color: var(--tm-fg-muted) }
+#footer { color: var(--tm-fg-faint) }
+
+div.trac-content {
+ border-color: var(--tm-border);
+ box-shadow: .3em .3em .4em var(--tm-shadow);
+}
+div.trac-content.borderless { box-shadow: none }
+div.trac-draft {
+ background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .025) 0 .5em,
+                                       transparent .5em 1em) var(--tm-surface);
+}
+
+.trac-author-user { color: var(--tm-fg-muted) }
+.trac-help { color: var(--tm-fg-faint) }
+.foldable :link, .foldable :visited {
+ border-color: var(--tm-border);
+ box-shadow: .1em .15em .3em 0 var(--tm-shadow);
+ color: var(--tm-fg);
+ text-shadow: none;
+}
+/* The stock arrows are dark gray and nearly vanish on a dark background */
+.foldable :link, .foldable :visited {
+ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11'%3E%3Cpath d='M1.5 3.5h8l-4 5z' fill='%23aab2cb'/%3E%3C/svg%3E");
+}
+.collapsed > .foldable :link, .collapsed > .foldable :visited {
+ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11'%3E%3Cpath d='M3.5 1.5v8l5-4z' fill='%23aab2cb'/%3E%3C/svg%3E");
+}
+fieldset > legend.foldable :link, fieldset > legend.foldable :visited {
+ color: var(--tm-fg-muted);
+ text-shadow: none;
+}
+.collapsed legend.foldable { background: var(--tm-bg) }
+h2 .trac-count, h3 .trac-count { color: var(--tm-fg-faint) }
+
+#prefs {
+ background: var(--tm-surface);
+ border-color: var(--tm-border);
+ box-shadow: .1em .3em .5em 0 var(--tm-shadow);
+}
+#prefs fieldset legend { color: var(--tm-fg) }
+#info {
+ background: var(--tm-surface);
+ border-color: var(--tm-border);
+}
+
+/* Wiki content */
+a.missing:link, a.missing:visited, a.missing, span.missing,
+a.forbidden, span.forbidden { color: var(--tm-fg-faint) }
+a.missing:hover { color: var(--tm-fg) }
+.important {
+ background: #3a2230;
+ border-color: #b8434f;
+ color: #ffc9cf;
+}
+pre.wiki, pre.literal-block {
+ background: var(--tm-surface);
+ border-color: var(--tm-border);
+ box-shadow: .3em .3em .75em .1em var(--tm-shadow);
+}
+code, tt {
+ color: var(--tm-heading);
+ border-color: var(--tm-border);
+ background: var(--tm-surface-alt);
+}
+h1 code, h2 code, h3 code, h4 code, h5 code, h6 code { color: var(--tm-heading) }
+blockquote.citation { border-color: #d0707b }
+.citation blockquote.citation { border-color: #5fc27e }
+.citation .citation blockquote.citation { border-color: #7b92e8 }
+.citation .citation .citation blockquote.citation { border-color: #e08a8a }
+table.wiki {
+ border-color: var(--tm-border-strong);
+ box-shadow: .3em .3em .75em .1em var(--tm-shadow);
+}
+table.wiki td { border-color: var(--tm-border) }
+table.wiki th {
+ border-color: var(--tm-border-strong);
+ background-color: var(--tm-surface-alt);
+}
+table.wiki tbody tr.even { background-color: var(--tm-surface) }
+table.wiki tbody tr.odd { background-color: var(--tm-surface-alt) }
+.wikitoolbar { border-color: var(--tm-border) }
+.wikitoolbar :link, .wikitoolbar :visited {
+ border-color: var(--tm-border);
+ filter: invert(1) hue-rotate(180deg) brightness(.9);
+}
+.wikitoolbar :link:hover, .wikitoolbar :visited:hover {
+ border-color: var(--tm-gold);
+}
+div.trac-grip {
+ background-color: var(--tm-surface-alt);
+ border-color: var(--tm-border);
+}
+#attachments p { color: var(--tm-fg-muted) }
+
+/* Listings */
+table.listing {
+ border-bottom-color: var(--tm-border);
+ box-shadow: .3em .3em .4em 0 var(--tm-shadow);
+}
+table.listing thead tr { background: var(--tm-surface-alt) }
+table.listing thead th {
+ border-color: var(--tm-border);
+ border-bottom-color: var(--tm-border-strong);
+}
+table.listing tbody td, table.listing tbody th { border-color: var(--tm-border) }
+table.listing tbody tr { border-top-color: var(--tm-border) }
+table.listing tbody tr.even { background-color: var(--tm-surface) }
+table.listing tbody tr.odd { background-color: var(--tm-surface-alt) }
+table.listing tbody tr:hover td { background: var(--tm-surface-hover) !important }
+table.listing tbody tr.focus { background: var(--tm-surface-select) !important }
+
+/* Auto-completion */
+.suggestions {
+ background: var(--tm-surface);
+ border-color: var(--tm-border-strong);
+ color: var(--tm-fg);
+}
+.suggestions li { background: var(--tm-surface) }
+.suggestions li.selected { background: var(--tm-surface-select) }
+
+/* Messages */
+#content.error .message, div.system-message {
+ background: #3a1d28;
+ border-color: #b8434f;
+ color: #ffc9cf;
+}
+span.system-message { background: #3a1d28 }
+div.system-message { box-shadow: .3em .3em .4em 0 var(--tm-shadow) }
+#warning.system-message, .warning.system-message {
+ background: #38301a;
+ border-color: #8a7530;
+ color: var(--tm-cream);
+}
+#notice.system-message, .notice.system-message {
+ background: #173329;
+ border-color: #2f7a58;
+ color: #c3efd5;
+}
+div.system-message .trac-close-msg {
+ border-color: var(--tm-border-strong);
+ color: var(--tm-fg-muted);
+}
+div.system-message .trac-close-msg:hover {
+ background: var(--tm-surface-hover);
+ color: var(--tm-fg);
+ text-shadow: none;
+ box-shadow: .1em .1em .6em 0 var(--tm-shadow);
+}
+#content.error #traceback span.file,
+#content.error #traceback table.code tr.current td { color: var(--tm-fg-muted) }
+#content.error #traceback table.code tr.current td { background: var(--tm-surface-hover) }
+
+#content .paging .current {
+ border-color: var(--tm-gold);
+ background: var(--tm-gold);
+ color: var(--tm-bg);
+}
+#content .paging :link, #content .paging :visited {
+ border-color: var(--tm-border-strong);
+ color: var(--tm-fg-muted);
+}
+#content .paging :link:hover, #content .paging :visited:hover {
+ background: var(--tm-surface-select);
+ color: var(--tm-cream);
+ border-color: var(--tm-gold);
+}
+#content .paging .previous a:hover,
+#content .paging .next a:hover { color: var(--tm-fg) }
+#content h2 .numresults { color: var(--tm-fg-muted) }
+#content.about p.copyright { color: var(--tm-fg-faint) }
+#environmentinfo table th, #environmentinfo table td { border-color: var(--tm-border) }
+#environmentinfo table th { background: var(--tm-surface-alt) }
+#environmentinfo table td.file { color: var(--tm-fg-muted) }
+#environmentinfo table tr.disabled th,
+#environmentinfo table tr.disabled td { color: var(--tm-fg-faint) }
+#environmentinfo #config tr.modified { background: var(--tm-highlight) }
+.trac-placeholder { background: var(--tm-surface-hover) }
+
+.searchword0 { background: #6b5a14; color: #fff6cf }
+.searchword1 { background: #1f5a3a; color: #d9f7e5 }
+.searchword2 { background: #1d5663; color: #d4f4fa }
+.searchword3 { background: #3a4a8f; color: #e1e6ff }
+.searchword4 { background: #6b2f6b; color: #ffe1ff }
 }

@@ -1,5 +1,11 @@
 (function($){
 
+  // The graph is drawn on a canvas, which does not follow the page's CSS.
+  var darkMode = !!(window.matchMedia &&
+                    window.matchMedia('(prefers-color-scheme: dark)').matches);
+  var inkColor = darkMode ? '#e4e8f3' : 'Black';
+  var haloColor = darkMode ? '#10162a' : 'White';
+
   function computeBoundsAndJustify(ctx, nodes, width, height) {
     var borderx = 20, bordery = 20, r = 7, h = 13;
     ctx.font = '13px Arial';
@@ -42,6 +48,8 @@
     ctx.font = '13px Arial';
     ctx.textBaseline = 'middle';
     var x = node.bx, y = node.by, r = node.br, w = node.bw, h = node.bh;
+    ctx.fillStyle = inkColor;
+    ctx.strokeStyle = inkColor;
     ctx.fillText(node.label, x + r, y + h / 2);
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -159,8 +167,8 @@
     // Halo effect
     ctx.save();
     ctx.shadowBlur = 5;
-    ctx.shadowColor = 'White';
-    ctx.fillStyle = 'White';
+    ctx.shadowColor = haloColor;
+    ctx.fillStyle = haloColor;
     for (var i = 0; i < 5; i++)
       ctx.fillText(edge.label, -measured.width / 2, l.margin);
     ctx.restore();
@@ -188,7 +196,9 @@
     return hexColor(r, g, b);
   }
 
-  var colors = ['Black', 'Blue', 'Red', 'Green', 'Fuchsia'];
+  var colors = darkMode ?
+    [inkColor, '#7ea6ff', '#ff7b86', '#6fd39a', '#f08cf0'] :
+    ['Black', 'Blue', 'Red', 'Green', 'Fuchsia'];
 
   function getActionColor(i) {
     if (i < colors.length)
