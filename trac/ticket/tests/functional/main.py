@@ -264,6 +264,8 @@ class TestTicketMarkdownNewTicket(MarkdownEditorTestCase):
             ('hr', '    ', 4, 4, '    \n\n---\n\n', 11),
             ('hr', 'beforeafter', 6, 6, 'before\n\n---\n\nafter', 13),
             ('np', 'beforeafter', 6, 6, 'before\n\nafter', 8),
+            ('np', 'text', 0, 0, '\n\ntext', 2),
+            ('np', '\ntext', 1, 1, '\n\n\ntext', 3),
             ('br', 'beforeafter', 6, 6, 'before\\\nafter', 8),
             ('img', 'alt', 0, 3, '![alt]()', 7),
         ]
