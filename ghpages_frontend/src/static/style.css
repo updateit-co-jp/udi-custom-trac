@@ -1269,11 +1269,15 @@ main:has(.doc-layout) {
   align-items: start;
 }
 
+.masthead-title {
+  margin: 0;
+}
+
 .masthead-logo {
   display: block;
-  width: min(236px, 70%);
+  width: min(320px, 100%);
   height: auto;
-  margin: 0 0 18px;
+  margin: 0 0 24px;
   padding: 10px 14px;
   background: #fff;
   border-radius: 10px;
