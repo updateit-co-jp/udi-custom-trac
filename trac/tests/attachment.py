@@ -27,8 +27,10 @@ from trac.admin.test import TracAdminTestCaseBase
 from trac.attachment import Attachment, AttachmentModule, \
                             IAttachmentChangeListener, LegacyAttachmentPolicy
 from trac.core import Component, ComponentMeta, implements, TracError
+from trac.mimeview.api import Mimeview
 from trac.perm import IPermissionPolicy, PermissionCache, PermissionError
-from trac.resource import IResourceManager, Resource, resource_exists
+from trac.resource import (IResourceManager, Resource, ResourceNotFound,
+                           resource_exists)
 from trac.test import EnvironmentStub, Mock, MockRequest, makeSuite, mkdtemp
 from trac.util.datefmt import format_datetime, to_utimestamp, utc
 from trac.web.api import HTTPBadRequest, RequestDone
@@ -584,6 +586,29 @@ class AttachmentModuleTestCase(unittest.TestCase):
         self.assertEqual(3, zinfo.file_size)
         self.assertEqual((2016, 12, 14, 23, 56, 30), zinfo.date_time)
         self.assertEqual(b'', zinfo.comment)
+
+    def test_single_attachment_zip_opens_the_file_once(self):
+        attachment = Attachment(self.env, 'parent_realm', 'parent_id')
+        attachment.insert('sample.txt', io.BytesIO(b'payload'), 7)
+        module = AttachmentModule(self.env)
+        path = '/attachment/parent_realm/parent_id/sample.txt'
+        req = MockRequest(self.env, args={'format': 'zip'}, path_info=path)
+        self.assertTrue(module.match_request(req))
+        with unittest.mock.patch.object(Attachment, 'open', autospec=True,
+                                        side_effect=Attachment.open) as file_open, \
+                unittest.mock.patch.object(Mimeview, 'get_mimetype') as mime:
+            self.assertRaises(RequestDone, module.process_request, req)
+            self.assertEqual(1, file_open.call_count)
+            mime.assert_not_called()
+        with zipfile.ZipFile(req.response_sent) as archive:
+            self.assertEqual(['sample.txt'], archive.namelist())
+            self.assertEqual(b'payload', archive.read('sample.txt'))
+
+        os.unlink(attachment.path)
+        req = MockRequest(self.env, args={'format': 'zip'}, path_info=path)
+        self.assertTrue(module.match_request(req))
+        self.assertRaises(ResourceNotFound, module.process_request, req)
+        self.assertEqual([], req.status_sent)
 
     def test_preview_valid_xhtml(self):
         chrome = Chrome(self.env)
