@@ -992,12 +992,15 @@ class Chrome(Component):
         logo = {}
         logo_src = self.logo_src
         if logo_src:
-            # Use SVG in the header when the default site image is missing,
+            # Use SVG in the header for the bundled banner or when the default
+            # site image is missing,
             # and keep the existing RSS image URL.
             header_src = header_dark_src = None
             alt = self.logo_alt
-            if logo_src == 'site/your_project_logo.png' and not os.path.isfile(
-                    os.path.join(self.env.htdocs_dir, 'your_project_logo.png')):
+            if logo_src in ('trac_banner.png', 'common/trac_banner.png') or \
+                    logo_src == 'site/your_project_logo.png' and \
+                    not os.path.isfile(os.path.join(self.env.htdocs_dir,
+                                                    'your_project_logo.png')):
                 header_src = href.chrome('common', 'tracmoon_logo.svg')
                 header_dark_src = href.chrome('common',
                                               'tracmoon_logo_dark.svg')
@@ -1023,6 +1026,9 @@ class Chrome(Component):
                 'width': width, 'height': height
             }
             if header_src:
+                # The SVG has no intrinsic size, keep its aspect ratio (224:48)
+                if width is None and height is None:
+                    logo['width'], logo['height'] = 224, 48
                 logo['header_src'] = header_src
                 logo['header_dark_src'] = header_dark_src
         else:

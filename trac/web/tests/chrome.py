@@ -302,6 +302,19 @@ class ChromeTestCase(unittest.TestCase):
         self.assertNotIn('src', req.chrome['logo'])
         self.assertNotIn('src_abs', req.chrome['logo'])
 
+        # The bundled banner is drawn from the SVG pair with its aspect ratio
+        for src in ('trac_banner.png', 'common/trac_banner.png'):
+            req = MockRequest(self.env)
+            self.env.config.set('header_logo', 'src', src)
+            logo = req.chrome['logo']
+            self.assertEqual('/trac.cgi/chrome/common/tracmoon_logo.svg',
+                             logo['header_src'])
+            self.assertEqual('/trac.cgi/chrome/common/tracmoon_logo_dark.svg',
+                             logo['header_dark_src'])
+            self.assertEqual((224, 48), (logo['width'], logo['height']))
+            self.assertEqual('/trac.cgi/chrome/common/trac_banner.png',
+                             logo['src'])
+
         # Test with a relative path to the logo image
         req = MockRequest(self.env)
         self.env.config.set('header_logo', 'src', 'foo.png')
