@@ -465,10 +465,12 @@ class TestTicketAttachmentRefreshUsesFragment(MarkdownEditorTestCase):
           };
         """, draft)
         self.find('#attachfilebutton').click()
-        tc.formfile('attachfile-inline', 'attachment', 'new.txt', fp=BytesIO(b'file'))
+        tc.formfile('attachfile-inline', 'attachment', 'new.txt',
+                    fp=BytesIO(b'file'))
         self.find('#attachfile-inline input[type=submit]').click()
         self.wait(lambda d: self.find_all('#attachments .trac-attachment-name'))
-        result = self.wait(lambda d: d.execute_script('return window.attachmentRefresh'))
+        result = self.wait(lambda d: d.execute_script(
+            'return window.attachmentRefresh'))
         self.assertIn('action=attachment-list', result[0])
         self.assertIn('new.txt', result[1])
         self.assertNotIn('Existing ticket history', result[1])
