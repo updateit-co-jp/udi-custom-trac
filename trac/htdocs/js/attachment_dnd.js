@@ -22,6 +22,8 @@ jQuery(function($) {
   // section only shows the status, the hint and the refreshed list.
   var zone = document.getElementById('content') || document.body;
 
+  var comment = document.getElementById('comment');
+  var pendingInsertions = 0;
   var queue = [];
   var uploading = false;
   var succeeded = 0;
@@ -57,7 +59,7 @@ jQuery(function($) {
 
   // `fields` are additional form fields (description, author, replace)
   // sent with every file of this batch.
-  function enqueue(files, fields, fromPanel) {
+  function enqueue(files, fields, fromPanel, editor) {
     clearTimeout(noticeTimer);
     if (fromPanel)
       panelUsed = true;
@@ -75,13 +77,51 @@ jQuery(function($) {
           panelFailed = true;
         return;
       }
-      queue.push({file: file, fields: fields || {}, fromPanel: !!fromPanel});
+      if (editor)
+        pendingInsertions++;
+      queue.push({file: file, fields: fields || {},
+                  fromPanel: !!fromPanel, editor: editor});
     });
     $.each(tooLarge, function(i, name) {
       failures.push(_("File exceeds the maximum attachment size") +
                     ': ' + name);
     });
     uploadNext();
+  }
+
+  function insertUploadedFile(editor, result) {
+    function insert() {
+      var ext = result.filename.split('.').pop().toLowerCase();
+      result.image = cfg.image_extensions.indexOf(ext) !== -1 &&
+                     result.filename.indexOf('.') !== -1;
+      $(editor).triggerHandler('trac:attachment-uploaded', [result]);
+      pendingInsertions--;
+    }
+
+    if (!editor.readOnly) {
+      insert();
+    } else {
+      // A format switch temporarily makes the editor read-only. Insert in
+      // the new format after it finishes, not into the draft being replaced.
+      var observer = new MutationObserver(function() {
+        if (!editor.readOnly) {
+          observer.disconnect();
+          insert();
+        }
+      });
+      observer.observe(editor, {attributes: true, attributeFilter: ['readonly']});
+    }
+  }
+
+  if (comment && comment.form) {
+    comment.form.addEventListener('submit', function(event) {
+      if (pendingInsertions) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        $(this).removeClass('trac-submit-is-disabled').off('submit.prevent-submit');
+        showNotice(_("Wait until the files have been attached."), false);
+      }
+    }, true);
   }
 
   function uploadNext() {
@@ -118,6 +158,7 @@ jQuery(function($) {
       if (event.lengthComputable)
         progress.val(Math.round(event.loaded * 100 / event.total));
     };
+    var attached = false;
     xhr.onload = function() {
       var result = null;
       try {
@@ -127,6 +168,10 @@ jQuery(function($) {
       }
       if (xhr.status === 200 && result && result.ok) {
         succeeded++;
+        if (entry.editor && result.href && result.raw_href) {
+          attached = true;
+          insertUploadedFile(entry.editor, result);
+        }
         if (entry.fromPanel)
           panelDone.push(file);
       } else {
@@ -143,6 +188,8 @@ jQuery(function($) {
       failures.push(file.name + ': ' + _("Network error"));
     };
     xhr.onloadend = function() {
+      if (entry.editor && !attached)
+        pendingInsertions--;
       uploading = false;
       uploadNext();
     };
@@ -363,6 +410,9 @@ jQuery(function($) {
       $(input).trigger('change');
       return;
     }
-    enqueue(files);
+    if (event.target === comment && !comment.disabled && !comment.readOnly)
+      enqueue(files, null, false, comment);
+    else
+      enqueue(files);
   });
 });

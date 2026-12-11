@@ -466,3 +466,11 @@ fieldset.radio label { padding-right: 1em }
 .trac-format-switch .trac-format-status { margin-inline-start: .6em }
 .trac-format-switch .trac-format-cancel { margin-inline-start: .3em }
 .trac-format-switch .trac-format-error { margin: .3em 0 }
+
+#field-description.trac-editor-file-drop {
+  outline: 2px dashed currentColor;
+  outline-offset: 2px;
+}
+.trac-draft-attachments .attachment-dnd-status {
+  white-space: pre-line;
+}

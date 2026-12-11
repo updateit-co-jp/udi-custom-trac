@@ -274,7 +274,7 @@ class Ticket(object):
             if name[9:] not in values:
                 self[name[9:]] = '0'
 
-    def insert(self, when=None):
+    def insert(self, when=None, *, notify=True):
         """Add ticket to database.
         """
         assert not self.exists, 'Cannot insert an existing ticket'
@@ -319,10 +319,14 @@ class Ticket(object):
         self.id = int(tkt_id)
         self._old = {}
 
+        if notify:
+            self.notify_created()
+        return self.id
+
+    def notify_created(self):
+        """Notify ticket listeners once the new ticket is committed."""
         for listener in TicketSystem(self.env).change_listeners:
             listener.ticket_created(self)
-
-        return self.id
 
     def get_comment_number(self, cdate):
         """Return a comment number by its date."""

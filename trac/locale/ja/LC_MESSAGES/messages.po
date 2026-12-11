@@ -8278,3 +8278,21 @@ msgstr "この文字コードで読み取れないバイトが含まれていま
 #, python-format
 msgid "Text encoding: before %(old)s, after %(new)s"
 msgstr "文字コード: 変更前 %(old)s、変更後 %(new)s"
+
+#, python-format
+msgid "Too many files selected for this ticket (maximum %(count)s)."
+msgstr "このチケットに添付できるファイルは %(count)s 件までです。"
+
+msgid "One or more attachments are invalid."
+msgstr "添付できないファイルがあります。"
+
+#, python-format
+msgid "Ticket #%(id)s was created with its attachments."
+msgstr "添付ファイルとともにチケット #%(id)s を作成しました。"
+
+#, python-format
+msgid "The ticket was created, but a creation listener failed: %(error)s"
+msgstr "チケットは作成されましたが、作成時の処理に失敗しました: %(error)s"
+
+msgid "Could not save the attached files. The ticket was not created."
+msgstr "添付ファイルを保存できなかったため、チケットは作成されませんでした。"
