@@ -442,6 +442,42 @@ class TestTicketMarkdownComment(MarkdownEditorTestCase):
         self.assertEqual('wiki', self.format_of(field))
 
 
+class TestTicketAttachmentRefreshUsesFragment(MarkdownEditorTestCase):
+    def runTest(self):
+        """Refresh attachments without requesting the complete ticket."""
+        tid = self._tester.create_ticket()
+        self._tester.add_comment(tid, 'Existing ticket history')
+        self._tester.go_to_ticket(tid)
+        self.expand_modify_ticket()
+        self.find('#trac-up-attachments').click()
+        draft = self.find('#comment')
+        self.driver.execute_script("""
+          arguments[0].value = 'Unsaved comment';
+          var fetch = window.fetch;
+          window.attachmentRefresh = null;
+          window.fetch = function(url, options) {
+            return fetch(url, options).then(function(response) {
+              response.clone().text().then(function(html) {
+                window.attachmentRefresh = [String(url), html];
+              });
+              return response;
+            });
+          };
+        """, draft)
+        self.find('#attachfilebutton').click()
+        tc.formfile('attachfile-inline', 'attachment', 'new.txt', fp=BytesIO(b'file'))
+        self.find('#attachfile-inline input[type=submit]').click()
+        self.wait(lambda d: self.find_all('#attachments .trac-attachment-name'))
+        result = self.wait(lambda d: d.execute_script('return window.attachmentRefresh'))
+        self.assertIn('action=attachment-list', result[0])
+        self.assertIn('new.txt', result[1])
+        self.assertNotIn('Existing ticket history', result[1])
+        self.assertNotIn('id="changelog"', result[1])
+        self.assertEqual('Unsaved comment', draft.get_property('value'))
+        self.assertEqual('Attach another file',
+                         self.find('#attachfilebutton').get_property('value'))
+
+
 class TestTicketMarkdownAttachment(MarkdownEditorTestCase):
     def runTest(self):
         """Insert ticket attachments using the row menu and image picker."""
@@ -2413,6 +2449,7 @@ def functionalSuite(suite=None):
     suite.addTest(TestTicketMarkdownNewTicket())
     suite.addTest(TestTicketMarkdownComment())
     suite.addTest(TestTicketMarkdownAttachment())
+    suite.addTest(TestTicketAttachmentRefreshUsesFragment())
     suite.addTest(TestTicketMarkdownEditComment())
     suite.addTest(TestTicketMarkdownDescription())
     suite.addTest(TestTicketMarkdownRevertDescription())

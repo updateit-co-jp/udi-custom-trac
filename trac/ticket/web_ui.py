@@ -775,6 +775,14 @@ class TicketModule(Component):
 
         if req.method == 'POST' and 'convert_field' in req.args:
             return self._send_converted_text(req, ticket)
+        if req.method == 'GET' and action == 'attachment-list' and \
+                version is None:
+            context = web_context(req, ticket.resource)
+            return 'ticket_attachment_list.html', {
+                'ticket': ticket,
+                'context': context,
+                'attachments': AttachmentModule(self.env).attachment_data(context),
+            }
 
         data = self._prepare_data(req, ticket)
         text_inputs = {}
@@ -996,6 +1004,7 @@ class TicketModule(Component):
             add_script(req, 'common/js/attachment_dnd.js')
             add_script_data(req, {'attachment_dnd': {
                 'href': get_resource_url(self.env, new_att, req.href),
+                'refresh_href': req.href.ticket(ticket.id, action='attachment-list'),
                 'max_size': AttachmentModule(self.env).max_size,
                 'token': req.form_token,
             }})
