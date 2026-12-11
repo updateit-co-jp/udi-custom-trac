@@ -76,13 +76,22 @@
         <a id="logo"
            href="${chrome.logo.link or
                  href.wiki('TracIni') + '#header_logo-section'}">
+          # if chrome.logo.header_dark_src:
+          <picture>
+            <source media="(prefers-color-scheme: dark)"
+                    srcset="${chrome.logo.header_dark_src}" />
+          # endif
           <img ${{
                'src': header_logo_src,
                'alt': chrome.logo.alt,
                'class': 'trac-moon-logo' if chrome.logo.header_src else none,
                'height': chrome.logo.height,
                'width': chrome.logo.width,
-               }|htmlattr} /></a>
+               }|htmlattr} />
+          # if chrome.logo.header_dark_src:
+          </picture>
+          # endif
+        </a>
         ## jinjacheck: "attribute alt" OK
         ## jinjacheck: "attribute src" OK
         # else:

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 48" role="img" aria-label="trac moon">
+  <style>
+    .ticket{fill:#34457A}.moon{fill:#D9A12B}.ink{fill:#F4E3B5}.perf{stroke:#F4E3B5}.word{fill:#E9ECF5}
+  </style>
+  <g transform="translate(32 24) scale(0.5)">
+    <path class="ticket" d="M -52 -38 H 52 Q 60 -38 60 -30 V -8 A 8 8 0 0 0 60 8 V 30 Q 60 38 52 38 H -52 Q -60 38 -60 30 V 8 A 8 8 0 0 0 -60 -8 V -30 Q -60 -38 -52 -38 Z"/>
+    <path class="moon" transform="translate(-30 0) scale(0.55)" d="M -1.99 -39.95 A 40 40 0 1 0 32.89 22.77 A 36 36 0 0 1 -1.99 -39.95 Z"/>
+    <line class="perf" x1="0" y1="-30" x2="0" y2="30" stroke-width="2.5" stroke-dasharray="4 4" stroke-linecap="round"/>
+    <rect class="ink" x="14" y="-18" width="32" height="5" rx="2.5"/>
+    <rect class="ink" x="14" y="-4" width="24" height="5" rx="2.5" opacity=".7"/>
+    <rect class="moon" x="14" y="10" width="16" height="5" rx="2.5"/>
+  </g>
+  <text x="76" y="33" font-family="Inter, 'Noto Sans JP', system-ui, sans-serif" font-size="28" font-weight="500" letter-spacing="-0.5"><tspan class="word">trac </tspan><tspan class="moon">moon</tspan></text>
+</svg>
