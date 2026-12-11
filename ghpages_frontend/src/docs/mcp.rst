@@ -29,6 +29,29 @@ Trac の閲覧権限はそのまま適用され、検索の対象はチケット
    HTTPS にしただけでも、Apache のリバースプロキシを追加しただけでも、``/mcp`` の認証条件は満たしません。
    既に認証済みユーザーを WSGI に渡せる基盤を使うか、管理者が先にその構成を用意してください。
 
+標準の tracd 構成から進む場合
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+同じプロジェクトを Apache + mod_wsgi で配信する方法を、まず検証環境で試します。
+標準インストール例を使った場合は、Trac の OS ユーザーで既存の作業ディレクトリに移動し、
+対象プロジェクトの WSGI スクリプトを生成します。パスは実環境に合わせてください。
+
+.. code-block:: sh
+
+   cd ~/udi-custom-trac
+   uv run --no-project trac-admin "$PWD/project" deploy "$PWD/wsgi-deploy"
+
+生成された ``wsgi-deploy/cgi-bin/trac.wsgi`` を、Apache の ``WSGIScriptAlias`` で
+対象の URL に割り当てます。詳しくは同梱の
+`TracModWSGI のスクリプト生成と URL 割り当て <https://github.com/updateit-co-jp/udi-custom-trac/blob/main/trac/wiki/default-pages/TracModWSGI#L7-L82>`__ を参照してください。
+mod_wsgi は Trac の仮想環境の元になった Python と同じインストールを使う必要があります。
+デーモンモードでの仮想環境の指定方法と実行ユーザーの権限は、
+`mod_wsgi の仮想環境の手順 <https://modwsgi.readthedocs.io/en/master/user-guides/virtual-environments.html>`__ を参照してください。
+
+同じ URL を従来の ``ProxyPass`` と ``WSGIScriptAlias`` の両方には割り当てません。
+切り替え前の設定を控え、検証用の URL で既存のログイン・閲覧権限・添付を確認してから切り替えます。
+検証にはテスト用データを使い、本番の同じデータに両経路から同時に書き込ませないでください。
+
 2. MCP の URL を保護する
 --------------------------------------------
 
@@ -43,11 +66,19 @@ Apache が HTTPS と mod_wsgi の両方を担当し、対象の Trac がすで�
        AuthName "Trac MCP"
        AuthBasicProvider file
        AuthUserFile /etc/trac/htpasswd
+       AuthMerging And
        Require valid-user
    </LocationMatch>
 
-この断片は対象 URL の認証だけを設定します。TLS、WSGI の割り当て、許可する利用者の範囲は実環境に合わせます。
+この断片は、対象 URL に既存の許可条件と本人認証の両方を適用する例です。
+Apache の既定の ``AuthMerging Off`` では、認可条件をこの節に書くと前の節の条件が置き換わる場合があります。
+例の ``AuthMerging And`` は、Apache の設定の適用順で直前に有効な認可条件と組み合わせます。
+既存の IP 制限やグループ制限が実際に適用されるか確認し、複数の制限がある場合は、必要な条件を
+同じ節の ``<RequireAll>`` にまとめるなどして保持してください。
+`Apache の AuthMerging の仕様 <https://httpd.apache.org/docs/2.4/mod/mod_authz_core.html#authmerging>`__ も参照してください。
+
 Apache では ``sudo apache2ctl configtest`` の成功後に ``sudo systemctl reload apache2`` で反映します。
+構文チェックだけで済ませず、許可された本人が接続でき、資格情報があっても既存の許可範囲外では接続できないことを検証します。
 Apache が認証した利用者名は mod_wsgi が ``REMOTE_USER`` として渡すため、資格情報そのものを Trac に渡す必要はありません
 （`mod_wsgi の認証資料 <https://modwsgi.readthedocs.io/en/master/user-guides/access-control-mechanisms.html#http-user-authentication>`__）。
 リバースプロキシを経由する場合は、入口で認証するだけでなく、最終的な WSGI で本人名と HTTPS が認識されることを確認します。
