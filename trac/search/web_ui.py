@@ -22,7 +22,7 @@ from urllib.parse import quote, unquote
 from trac.config import IntOption, ListOption
 from trac.core import *
 from trac.perm import IPermissionRequestor
-from trac.search.api import ISearchSource
+from trac.search.api import AnonymousSearchPolicy, ISearchSource
 from trac.util import resource_filename
 from trac.util.datefmt import format_datetime, user_time
 from trac.util.html import Markup, escape, find_element, tag
@@ -30,7 +30,7 @@ from trac.util.presentation import Paginator
 from trac.util.text import quote_query_string
 from trac.util.translation import _
 from trac.web.auth import SEARCH_EXCERPTS_COOKIE, SEARCH_FILTERS_COOKIE
-from trac.web.api import IRequestHandler
+from trac.web.api import HTTPBadRequest, IRequestHandler
 from trac.web.chrome import (INavigationContributor, ITemplateProvider,
                              accesskey, add_link, add_notice, add_stylesheet,
                              add_warning, web_context)
@@ -98,10 +98,31 @@ class SearchModule(Component):
             return ('opensearch.xml', {},
                     {'content_type': 'application/opensearchdescription+xml'})
 
-        query = req.args.get('q')
+        policy = AnonymousSearchPolicy(self.env)
+        restricted = policy.is_restricted(req)
+        if restricted:
+            query = req.args.getfirst('q')
+            self._check_anonymous_limits(req, policy, query)
+            allowed_filters = policy.allowed_filters()
+            if not allowed_filters:
+                add_warning(req, _("The search is not available without "
+                                   "logging in."))
+        else:
+            query = req.args.get('q')
+            allowed_filters = None
+        sources = self.search_sources
+        if restricted:
+            sources = self._get_public_search_sources(sources, allowed_filters)
         available_filters = []
-        for source in self.search_sources:
-            available_filters.extend(source.get_search_filters(req) or [])
+        filters_by_source = []
+        for source in sources:
+            source_filters = list(source.get_search_filters(req) or ())
+            if restricted:
+                source_filters = [f for f in source_filters
+                                  if f[0] in allowed_filters]
+                names = {f[0] for f in source_filters}
+                filters_by_source.append((source, names))
+            available_filters.extend(source_filters)
         available_filters.sort(key=lambda f: f[1].lower())
 
         preference_id = self._preference_id(req)
@@ -119,7 +140,8 @@ class SearchModule(Component):
             req.redirect(req.href.search(search_args))
 
         filters = self._get_selected_filters(req, available_filters,
-                                             preference_id)
+                                             preference_id,
+                                             use_session=not restricted)
         data = self._prepare_data(req, query, available_filters, filters)
         data.update(
             show_excerpts=self._show_excerpts(req, preference_id),
@@ -131,21 +153,27 @@ class SearchModule(Component):
             preference_lifetime=max(0, self.config.getint(
                 'trac', 'auth_cookie_lifetime', 0)),
         )
-        if query:
+        if query and not (restricted and not allowed_filters):
             noquickjump = req.args.getbool('noquickjump', False)
-            data['quickjump'] = self._check_quickjump(req, noquickjump, query)
+            if not restricted:
+                data['quickjump'] = self._check_quickjump(req, noquickjump,
+                                                          query)
             if query.startswith('!'):
                 query = query[1:]
 
-            terms = self._parse_query(req, query)
+            terms = self._parse_query(req, query, restricted)
             if terms:
-                results = self._do_search(req, terms, filters)
+                if restricted:
+                    sources = [source for source, names in filters_by_source
+                               if names.intersection(filters)]
+                results = self._do_search(req, terms, filters, restricted,
+                                          sources)
                 if results.num_items:
                     data.update(self._prepare_results(
                         req, filters, results,
                         carry_excerpts=not preference_id and
                                        data['show_excerpts']))
-            if noquickjump and filters:
+            if noquickjump and filters and not restricted:
                 saved_filters = ','.join(filters)
                 if preference_id and 'page' not in req.args:
                     self._set_preference_cookie(
@@ -219,7 +247,8 @@ class SearchModule(Component):
         elif lifetime > 0:
             cookie['max-age'] = lifetime
 
-    def _get_selected_filters(self, req, available_filters, preference_id):
+    def _get_selected_filters(self, req, available_filters, preference_id,
+                              use_session=True):
         """Return selected filters or the default filters if none was
         selected.
         """
@@ -232,7 +261,7 @@ class SearchModule(Component):
                     scope, _, saved = preference.value.partition(':')
                     if scope == preference_id:
                         session_filters = unquote(saved)
-            else:
+            elif use_session:
                 session_filters = req.session.get('search.filters')
             if session_filters:
                 available_filters_dict = dict([f[0:2]
@@ -300,24 +329,63 @@ class SearchModule(Component):
                 terms.append(term)
         return terms
 
-    def _parse_query(self, req, query):
+    def _check_anonymous_limits(self, req, policy, query):
+        """Refuse oversized requests of the public anonymous search with
+        HTTP 400 before any search is performed.
+        """
+        if query and len(query) > policy.MAX_QUERY_LENGTH:
+            raise HTTPBadRequest(_(
+                "The search query is too long. It must be at most "
+                "%(num)s characters.", num=policy.MAX_QUERY_LENGTH))
+        if query and len([t for t in self._get_search_terms(query) if t]) \
+                > policy.MAX_TERMS:
+            raise HTTPBadRequest(_(
+                "The search query has too many terms. It must have at most "
+                "%(num)s terms.", num=policy.MAX_TERMS))
+        if req.args.getint('page', 1, min=1) > policy.MAX_PAGE:
+            raise HTTPBadRequest(_(
+                "Only the first %(num)s pages of the results are available.",
+                num=policy.MAX_PAGE))
+
+    def _parse_query(self, req, query, restricted=False):
         """Parse query and refuse those which would result in a huge result set
         """
         terms = self._get_search_terms(query)
-        if terms and (len(terms) > 1 or
-                      len(terms[0]) >= self.min_query_length):
+        if restricted:
+            # Empty quoted terms match everything and are ignored.
+            terms = [t for t in terms if t]
+            if any(len(t) >= self.min_query_length for t in terms):
+                return terms
+        elif terms and (len(terms) > 1 or
+                        len(terms[0]) >= self.min_query_length):
             return terms
 
         add_warning(req, _('Search query too short. '
                            'Query must be at least %(num)s characters long.',
                            num=self.min_query_length))
 
-    def _do_search(self, req, terms, filters):
+    @staticmethod
+    def _get_public_search_sources(sources, allowed_filters):
+        # Resolve the built-in classes here to avoid importing feature modules
+        # while the search package is being initialized. Names on their own
+        # do not identify the provider: a plugin can advertise the same name.
+        from trac.ticket.roadmap import MilestoneModule
+        from trac.ticket.web_ui import TicketModule
+        from trac.versioncontrol.web_ui.changeset import ChangesetModule
+        from trac.wiki.web_ui import WikiModule
+
+        source_types = {'wiki': WikiModule, 'ticket': TicketModule,
+                        'milestone': MilestoneModule,
+                        'changeset': ChangesetModule}
+        allowed_types = {source_types[name] for name in allowed_filters}
+        return [source for source in sources if type(source) in allowed_types]
+
+    def _do_search(self, req, terms, filters, restricted, sources):
         count = 0
 
         def iter_results():
             nonlocal count
-            for source in self.search_sources:
+            for source in sources:
                 for result in source.get_search_results(req, terms, filters) \
                         or ():
                     count += 1
@@ -326,6 +394,8 @@ class SearchModule(Component):
         size = self.RESULTS_PER_PAGE
         page = req.args.getint('page', 1, min=1)
         results = nlargest(page * size, iter_results(), key=lambda r: r[2])
+        if restricted:
+            count = min(count, AnonymousSearchPolicy.MAX_PAGE * size)
         if count and (page - 1) * size >= count:
             add_warning(req, _("Page %(page)s is out of range.", page=page))
             page = 1

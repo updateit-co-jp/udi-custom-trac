@@ -321,20 +321,28 @@ class AttachmentModule(Component):
             return format_to(self.env, None, context.child(attachment.parent),
                              descr)
 
-    def get_search_results(self, req, resource_realm, terms):
+    def get_search_results(self, req, resource_realm, terms, exclude=None):
         """Return a search result generator suitable for ISearchSource.
 
         Search results are attachments on resources of the given
         `resource_realm.realm` whose filename, description or author match
         the given terms.
+
+        `exclude` is an optional `(sql, params)` tuple. The `sql` is a
+        condition on the parent resource's `id` column that the
+        attachment's parent must satisfy, e.g. `id NOT IN (...)`.
         """
         with self.env.db_query as db:
             sql_query, args = search_to_sql(
                     db, ['filename', 'description', 'author'], terms)
-            for id, time, filename, desc, author in db("""
+            query = """
                     SELECT id, time, filename, description, author
-                    FROM attachment WHERE type = %s AND """ + sql_query,
-                    (resource_realm.realm,) + args):
+                    FROM attachment WHERE type = %s AND """ + sql_query
+            args = (resource_realm.realm,) + args
+            if exclude:
+                query += ' AND ' + exclude[0]
+                args += tuple(exclude[1])
+            for id, time, filename, desc, author in db(query, args):
                 attachment = resource_realm(id=id).child(self.realm, filename)
                 if 'ATTACHMENT_VIEW' in req.perm(attachment):
                     yield (get_resource_url(self.env, attachment, req.href),
