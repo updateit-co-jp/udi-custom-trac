@@ -242,6 +242,19 @@ class TestTicketMarkdownNewTicket(MarkdownEditorTestCase):
                 self.assertEqual(cursor,
                                  textarea.get_property('selectionEnd'))
 
+        for style, source, expected, start, end in (
+            ('strong', '', '**Example**', 2, 9),
+            ('em', '', '*Example*', 1, 8),
+            ('strong', '  ', '  **Example**', 4, 11),
+        ):
+            with self.subTest(empty_selection=style, source=source):
+                textarea = self.type_text(area, source)
+                self.select_text(area, 0, len(source))
+                self.toolbar_button(area, style).click()
+                self.assertEqual(expected, textarea.get_property('value'))
+                self.assertEqual(start, textarea.get_property('selectionStart'))
+                self.assertEqual(end, textarea.get_property('selectionEnd'))
+
         textarea = self.type_text(area, '    Heading')
         self.select_text(area, 4, 11)
         self.toolbar_button(area, 'heading').click()
