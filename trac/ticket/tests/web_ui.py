@@ -879,6 +879,28 @@ class TicketModuleTestCase(unittest.TestCase):
                           'milestone3', 'milestone4'],
                          milestone_field['optgroups'][1]['options'])
 
+    def test_attachment_fragment_checks_ticket_view_and_skips_history(self):
+        ticket = insert_ticket(self.env, summary='Attachment fragment')
+        perms = PermissionSystem(self.env)
+        perms.revoke_permission('anonymous', 'TICKET_VIEW')
+        perms.revoke_permission('authenticated', 'TICKET_VIEW')
+        perms.grant_permission('reader', 'TICKET_VIEW')
+        args = {'id': str(ticket.id), 'action': 'attachment-list'}
+
+        req = MockRequest(self.env, method='GET', args=args, authname='other',
+                          path_info='/ticket/%s' % ticket.id)
+        with self.assertRaises(PermissionError):
+            self.ticket_module.process_request(req)
+
+        req = MockRequest(self.env, method='GET', args=args, authname='reader',
+                          path_info='/ticket/%s' % ticket.id)
+        with patch.object(TicketModule, '_insert_ticket_data') as full_view:
+            template, data = self.ticket_module.process_request(req)
+        full_view.assert_not_called()
+        self.assertEqual('ticket_attachment_list.html', template)
+        self.assertEqual(ticket.resource, data['context'].resource)
+        self.assertNotIn('changes', data)
+
     def test_newticket_has_auto_preview(self):
         """New ticket page has autopreview."""
         req = MockRequest(self.env, method='GET', path_info='/newticket')

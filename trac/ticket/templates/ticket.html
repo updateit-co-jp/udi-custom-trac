@@ -324,11 +324,7 @@
       ##  # or for new tickets.
 
       #   if not version and version != 0 and ticket.exists:
-      #     with alist = attachments, foldable = True
-      #       set ticket_actions = True
-      #       set can_insert_attachment = can_append
-      #       include 'list_of_attachments.html'
-      #     endwith
+      #     include 'ticket_attachment_list.html'
       #   endif
 
       <div${{'style': 'display: none' if not changes}|htmlattr}>

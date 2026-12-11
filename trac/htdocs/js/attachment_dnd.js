@@ -10,7 +10,7 @@
  * check only avoids pointless uploads.
  *
  * Expects the global `attachment_dnd` set by the server:
- *   { href: attachment URL of the ticket, max_size: bytes or -1,
+ *   { href: upload URL, refresh_href: attachment-list URL, max_size: bytes or -1,
  *     token: form token }
  */
 jQuery(function($) {
@@ -207,13 +207,13 @@ jQuery(function($) {
   }
 
   // Plain fetch(): $.ajax would send X-Requested-With, for which the
-  // ticket page returns a preview fragment without the attachment list.
+  // ordinary ticket navigation returns a preview fragment for that header.
   function refreshList() {
     if (refreshRequest)
       refreshRequest.abort();
     var controller = new AbortController();
     var request = refreshRequest = controller;
-    fetch(window.location.href, {
+    fetch(cfg.refresh_href || window.location.href, {
       credentials: 'same-origin',
       cache: 'no-store',
       signal: controller.signal
