@@ -67,8 +67,9 @@ from collections import namedtuple
 from trac.config import IntOption, ListOption, Option
 from trac.core import Component, ExtensionPoint, Interface, TracError, \
                       implements
-from trac.mimeview.encoding import ENCODINGS, decode_viewer_text, \
-                                   encoding_choice, with_charset
+from trac.mimeview.encoding import ENCODINGS, decode_bomless_utf16, \
+                                   decode_viewer_text, encoding_choice, \
+                                   with_charset
 from trac.resource import Resource
 from trac.util import Ranges, content_disposition
 from trac.util.html import Fragment, Markup, tag
@@ -1012,7 +1013,16 @@ class Mimeview(Component):
                                  "option.", mapping, option)
         return types
 
-    def decode_preview(self, content, mimetype, choice):
+    def decode_preview(self, content, mimetype, choice, filename=None):
+        """Decode text for the HTML viewer, or return None for binary files."""
+        if is_binary(content):
+            # Infer from the name only: sniffing these bytes would yield
+            # application/octet-stream precisely because they contain NULs.
+            mimetype = mimetype or self.get_mimetype(filename or '')
+            if ct_mimetype(mimetype).startswith('text/'):
+                return decode_bomless_utf16(content, mimetype,
+                                            self.default_charset, choice)
+            return None
         return decode_viewer_text(content, mimetype, self.default_charset,
                                   detect_unicode(content), choice)
 
@@ -1042,11 +1052,11 @@ class Mimeview(Component):
                 if isinstance(raw, bytes):
                     mimetype = mimetype or self.get_mimetype(filename, raw)
                     content = io.BytesIO(raw)
-                if (isinstance(raw, bytes) and raw and not
-                        self.is_binary(mimetype, filename, raw)):
-                    req = context.req
-                    choice = encoding_choice(req.args.get('encoding'))
-                    decoded = self.decode_preview(raw, mimetype, choice)
+                req = context.req
+                choice = encoding_choice(req.args.get('encoding'))
+                decoded = (self.decode_preview(raw, mimetype, choice, filename)
+                           if isinstance(raw, bytes) and raw else None)
+                if decoded is not None:
                     data.update(encoding=decoded.label,
                                 encoding_source=decoded.source,
                                 encoding_choice=choice,
@@ -1055,9 +1065,9 @@ class Mimeview(Component):
                                                 in encoding_query
                                                 if key in req.args])
                     mimetype = with_charset(mimetype, decoded.encoding)
-                    # Keep renderer input and MIME selection as before except
-                    # when an explicit choice required replacement characters.
-                    if decoded.source == 'replacement':
+                    # Give a Unicode string to renderers when the raw bytes
+                    # would otherwise be rejected or require lossy decoding.
+                    if decoded.source == 'replacement' or is_binary(raw):
                         content = decoded.text
             result = self.render(context, mimetype, content, filename, url,
                                  annotations, force_source=force_source)

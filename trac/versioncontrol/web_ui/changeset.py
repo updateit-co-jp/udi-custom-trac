@@ -553,19 +553,16 @@ class ChangesetModule(Component):
             if (mimeview.is_binary(old_node.content_type, old_node.path) or
                     mimeview.is_binary(new_node.content_type, new_node.path)):
                 return None, None
-            old_raw = _read_content(old_node)
-            if mimeview.is_binary(content=old_raw):
+            old = mimeview.decode_preview(_read_content(old_node),
+                                          old_node.content_type, choice,
+                                          old_node.path)
+            if old is None:
                 return None, None
-            new_raw = _read_content(new_node)
-            if mimeview.is_binary(content=new_raw):
+            new = mimeview.decode_preview(_read_content(new_node),
+                                          new_node.content_type, choice,
+                                          new_node.path)
+            if new is None:
                 return None, None
-
-            old = mimeview.decode_preview(old_raw, old_node.content_type,
-                                          choice)
-            del old_raw
-            new = mimeview.decode_preview(new_raw, new_node.content_type,
-                                          choice)
-            del new_raw
             encodings = ((old.label, old.source), (new.label, new.source))
             if old.text == new.text:
                 return [], encodings

@@ -280,6 +280,33 @@ Some text.
         self.assertNotIn('\ufeff', str(preview['rendered']))
         self.assertEqual('UTF-16 LE', preview['encoding'])
 
+    def test_preview_bomless_utf16_can_be_detected_or_selected(self):
+        text = 'header=1\n日本語の行\n'
+        for encoding, label in (('utf-16-le', 'UTF-16 LE'),
+                                ('utf-16-be', 'UTF-16 BE')):
+            for choice in ('auto', encoding):
+                with self.subTest(encoding=encoding, choice=choice):
+                    preview = self._preview(text.encode(encoding), choice)
+                    self.assertEqual(label, preview['encoding'])
+                    self.assertEqual(choice, preview['encoding_choice'])
+                    self.assertIn('日本語の行', str(preview['rendered']))
+
+    def test_preview_bomless_utf16_keeps_the_selector_after_wrong_choice(self):
+        preview = self._preview('header=1\n日本語の行\n'.encode('utf-16-le'),
+                                'utf-8')
+        self.assertEqual('UTF-8', preview['encoding'])
+        self.assertEqual('replacement', preview['encoding_source'])
+        self.assertNotIn('\0', str(preview['rendered']))
+
+    def test_preview_bomless_utf16_does_not_promote_binary(self):
+        for raw, mimetype in ((b'BIN\0ARY\0', 'application/octet-stream'),
+                              (b'header\0body', 'text/plain'),
+                              (b'A\0B\0\x05\0', 'text/plain'),
+                              (b'\0' * 40, 'text/plain')):
+            with self.subTest(raw=raw, mimetype=mimetype):
+                preview = self._preview(raw, 'utf-16-le', mimetype=mimetype)
+                self.assertNotIn('encoding', preview)
+
     def test_preview_manual_override_and_invalid_choice(self):
         raw = 'cafés'.encode('cp1252')
         preview = self._preview(raw, 'cp1252')
