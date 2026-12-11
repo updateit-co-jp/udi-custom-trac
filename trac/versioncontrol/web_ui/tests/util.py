@@ -33,8 +33,14 @@ class UtilTestCase(unittest.TestCase):
                   r'\u00ZZ \ud83d \u000a \u2029 \t' '\n'
                   r'next=\u005cu54c1')
         expected = ('name=前提 😀 ' r'\\u524d \u00ZZ \ud83d \u000a '
-                    r'\u2029 \t' '\n' r'next=\u54c1')
+                    r'\u2029 \t' '\n' r'next=\u005cu54c1')
         self.assertEqual(expected, util.decode_properties_escapes(source))
+
+    def test_decode_properties_escapes_preserves_syntax(self):
+        escaped = r'\u0020\u0021\u0023\u003a\u003d\u005c'
+        self.assertEqual(escaped + '=確認',
+                         util.decode_properties_escapes(
+                             escaped + r'=\u78ba\u8a8d'))
 
     def test_decode_properties_escapes_preserves_format_characters(self):
         escaped = (r'\u200B\u200C\u200D\u200e\u200f\u202A\u202B\u202C'
