@@ -33,11 +33,12 @@ image attributes survive. Everything else is reported through
 the comparison. Previews and saved tickets use the Trac Wiki formatter.
 """
 
-from functools import partial
+from functools import cached_property, partial
 from html.parser import HTMLParser
 import importlib.util
 import re
 
+from trac.mimeview.api import Mimeview, ct_mimetype, get_pygments_renderer
 from trac.util.text import unquote_label
 from trac.util.translation import _
 from trac.wiki.api import WikiSystem
@@ -73,17 +74,50 @@ _ATTACHMENT_RE = re.compile(r'[^\s:/\\,()\[\]\'"<>|!]+$')
 _FENCE_RE = re.compile(r'`+')
 _IMAGE_LIKE_RE = re.compile(r'!\[[^\]]*\]\([^)]*\)')
 
-# Trac Wiki processors have uses beyond syntax highlighting. Keep this list
-# to the common names that identify source code in both formats.
-_CODE_LANGUAGES = frozenset(('bash', 'c', 'cpp', 'css', 'diff', 'java',
+# Keep the established shorthand for known Wiki source processors. All other
+# labels are handled by the scoped Pygments source processor, not by macros.
+_LEGACY_CODE_LANGUAGES = frozenset(('bash', 'c', 'cpp', 'css', 'diff', 'java',
                              'js', 'json', 'python', 'ruby', 'sh', 'sql',
                              'xml', 'yaml'))
+_PYGMENTS_PREFIX = 'pygments/'
 _MAX_CONVERSION_SIZE = 256 * 1024
 _MAX_LINE_WORK = 64 * 1024 * 1024
 _MAX_WIKI_NESTING = 20
 # Info string of a Markdown fenced block which holds Trac Wiki text as it
 # is, for what the supported Markdown can't express.
 _WIKI_FENCE = 'trac-wiki'
+
+
+class _CodeLanguages:
+
+    def __init__(self, env):
+        self.env = env
+
+    @cached_property
+    def renderer(self):
+        return get_pygments_renderer(self.env)
+
+    @cached_property
+    def macro_names(self):
+        return {name for provider in WikiSystem(self.env).macro_providers
+                for name in provider.get_macros() or ()}
+
+    def label(self, language):
+        language = language.lower()
+        if language and self.renderer and \
+                self.renderer.has_source_lexer(language):
+            return language
+        return ''
+
+    def legacy(self, language):
+        return (language in _LEGACY_CODE_LANGUAGES and
+                language not in self.macro_names and self.renderer and
+                self.renderer.get_quality_ratio(ct_mimetype(
+                    Mimeview(self.env).get_mimetype(language))) > 1)
+
+    def processor(self, language):
+        return (language if self.legacy(language)
+                else _PYGMENTS_PREFIX + language)
 
 
 def _unsupported(message):
@@ -486,7 +520,8 @@ class _HTMLFragment(HTMLParser):
 
 class _MarkdownReader(object):
 
-    def __init__(self, preserve):
+    def __init__(self, languages, preserve):
+        self.languages = languages
         self.preserve = preserve
 
     def parse(self, text):
@@ -535,12 +570,10 @@ class _MarkdownReader(object):
                     blocks.append(('raw', text))
                     idx += 1
                     continue
-                if language and language not in _CODE_LANGUAGES:
-                    _unsupported(_("Unsupported code block language: "
-                                   "%(language)s", language=language))
                 if not tok.content:
                     _unsupported(_("Empty code blocks are not supported."))
-                blocks.append(('code', tok.content, language))
+                blocks.append(('code', tok.content,
+                               self.languages.label(language)))
                 idx += 1
             elif ttype == 'table_open':
                 node, idx = self._table(tokens, idx)
@@ -714,7 +747,8 @@ def _match_type(fullmatch, helpers):
 
 class _WikiReader(object):
 
-    def __init__(self, env, preserve):
+    def __init__(self, env, languages, preserve):
+        self.languages = languages
         self.preserve = preserve
         self.wiki = WikiSystem(env)
         self.parser = WikiParser(env)
@@ -912,12 +946,17 @@ class _WikiReader(object):
                 idx += 1
         language = processor.group(2) or ''
         if language:
-            if language not in _CODE_LANGUAGES or \
-                    header[processor.end():].strip():
+            if header[processor.end():].strip():
                 _unsupported(_("This Wiki processor cannot be converted."))
-            # The formatter looks up macros before MIME types.
-            if any(language in (provider.get_macros() or ())
-                   for provider in self.wiki.macro_providers):
+            if language == 'default':
+                language = ''
+            elif language.startswith(_PYGMENTS_PREFIX):
+                language = self.languages.label(
+                    language.removeprefix(_PYGMENTS_PREFIX))
+                if not language:
+                    _unsupported(_("This Wiki processor cannot be converted."))
+            elif not self.languages.legacy(language) or \
+                    not self.languages.label(language):
                 _unsupported(_("This Wiki processor cannot be converted."))
         while idx < len(lines):
             line = lines[idx]
@@ -1313,7 +1352,8 @@ class _MarkdownWriter(object):
 
 class _WikiWriter(object):
 
-    def __init__(self, env, preserve):
+    def __init__(self, env, languages, preserve):
+        self.languages = languages
         self.preserve = preserve
         parser = WikiParser(env)
         self.rules = parser.rules
@@ -1340,7 +1380,14 @@ class _WikiWriter(object):
             return self._list(block, 0)
         if kind == 'code':
             body, language = block[1:]
-            directive = '#!' + language if language else ''
+            if language:
+                directive = '#!' + self.languages.processor(language)
+            elif WikiParser._processor_re.match(body.partition('\n')[0]):
+                # The first line of a plain block is otherwise treated as a
+                # Wiki processor directive, not as literal source text.
+                directive = '#!default'
+            else:
+                directive = ''
             return '{{{%s\n%s}}}' % (directive, body)
         if kind == 'table':
             return self._table(block)
@@ -1498,9 +1545,11 @@ def markdown_to_wiki(env, text, preserve_newlines=False):
     Raises `ConversionError` if the text uses something the Trac Wiki
     can't express or the result can't be read back unchanged.
     """
-    return _convert(text or '', _MarkdownReader(preserve_newlines),
-                    _WikiWriter(env, preserve_newlines),
-                    _WikiReader(env, preserve_newlines), preserve_newlines)
+    languages = _CodeLanguages(env)
+    return _convert(text or '', _MarkdownReader(languages, preserve_newlines),
+                    _WikiWriter(env, languages, preserve_newlines),
+                    _WikiReader(env, languages, preserve_newlines),
+                    preserve_newlines)
 
 
 def wiki_to_markdown(env, text, preserve_newlines=False):
@@ -1510,6 +1559,8 @@ def wiki_to_markdown(env, text, preserve_newlines=False):
     supported syntax) can't express or the result can't be read back
     unchanged.
     """
-    return _convert(text or '', _WikiReader(env, preserve_newlines),
+    languages = _CodeLanguages(env)
+    return _convert(text or '', _WikiReader(env, languages, preserve_newlines),
                     _MarkdownWriter(preserve_newlines),
-                    _MarkdownReader(preserve_newlines), preserve_newlines)
+                    _MarkdownReader(languages, preserve_newlines),
+                    preserve_newlines)
