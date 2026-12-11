@@ -259,6 +259,10 @@ class MarkdownConvertTestCase(unittest.TestCase):
             "||= Head =||\n|| Cell ||\n\n{{{\n<x>\n  indented\n}}}\n",
             self.to_wiki(text))
 
+    def test_html_too_deeply_nested_is_reported(self):
+        self.assertUnsupported(self.to_wiki, '<div>' * 25 + 'x',
+                               'too many nested tags')
+
     def test_html_links_images_and_discarded_tags(self):
         text = ("<div><script>discarded text</script>"
                 "<a href='https://example.org/'>guide</a> "

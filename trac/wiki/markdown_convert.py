@@ -332,7 +332,7 @@ class _HTMLFragment(HTMLParser):
     def handle_starttag(self, name, attrs):
         if name == 'li':
             # The end tag of an HTML list item is optional.
-            for ancestor, _, _ in reversed(self._stack):
+            for ancestor, *_rest in reversed(self._stack):
                 if ancestor in ('ul', 'ol'):
                     break
                 if ancestor == 'li':
