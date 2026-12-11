@@ -17,6 +17,7 @@ import posixpath
 import unittest
 import zipfile
 from datetime import datetime
+from unittest.mock import patch
 
 from trac.core import Component, TracError, implements
 from trac.perm import PermissionError
@@ -509,6 +510,22 @@ anonymous = !BROWSER_VIEW, !FILE_VIEW
         self.assertEqual(b'Contents for trunk/dir2/file.txt',
                          z.read('trunk/dir2/file.txt'))
         self.assertEqual((2017, 3, 31, 12, 34, 56), zi.date_time)
+
+    def test_zip_archive_skips_browser_metadata(self):
+        self.env.config.set('browser', 'downloadable_paths', '*')
+        repos = RepositoryManager(self.env).get_repository('')
+        req = MockRequest(self.env, path_info='/browser', args={'format': 'zip'})
+        with patch.object(repos, 'get_changeset',
+                          wraps=repos.get_changeset) as changeset, \
+                patch.object(BrowserModule, '_render_repository_index',
+                             return_value={}) as browser_index:
+            self.assertRaises(RequestDone, self.process_request, req)
+
+        with zipfile.ZipFile(req.response_sent) as archive:
+            self.assertEqual(['dir1/', 'dir1/file.txt', 'dir2/', 'dir2/file.txt'],
+                             archive.namelist())
+        changeset.assert_not_called()
+        browser_index.assert_not_called()
 
     def test_zip_archive_respects_node_permissions(self):
         self.env.config.set('browser', 'downloadable_paths', '/allow/trunk')

@@ -373,6 +373,15 @@ class BrowserModule(Component):
                 node = get_existing_node(req, repos, path, rev_or_latest)
             except NoSuchChangeset as e:
                 raise ResourceNotFound(e, _('Invalid changeset number')) from e
+            context = context.child(repos.resource.child(self.realm, path,
+                                                   version=rev_or_latest))
+            if node and node.isdir and format == 'zip':
+                if not node.is_viewable(req.perm):
+                    raise PermissionError('BROWSER_VIEW', node.resource,
+                                          self.env)
+                self._render_zip(req, context, repos, node, rev)
+                # not reached
+
             if node:
                 try:
                     # use changeset instance to retrieve branches and tags
@@ -380,8 +389,6 @@ class BrowserModule(Component):
                 except NoSuchChangeset:
                     pass
 
-            context = context.child(repos.resource.child(self.realm, path,
-                                                   version=rev_or_latest))
             display_rev = repos.display_rev
 
         # Prepare template data
@@ -397,9 +404,6 @@ class BrowserModule(Component):
                 raise PermissionError('BROWSER_VIEW' if node.isdir else
                                       'FILE_VIEW', node.resource, self.env)
             if node.isdir:
-                if format in ('zip',): # extension point here...
-                    self._render_zip(req, context, repos, node, rev)
-                    # not reached
                 dir_data = self._render_dir(req, repos, node, rev, order, desc)
             elif node.isfile:
                 file_data = self._render_file(req, context, repos, node, rev)
