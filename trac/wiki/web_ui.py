@@ -683,11 +683,15 @@ class WikiModule(Component):
 
         ws = WikiSystem(self.env)
         context = web_context(req, page.resource)
-        higher, related = [], []
+        higher, related, templates = [], [], []
         if not page.exists:
             if 'WIKI_CREATE' not in req.perm(page.resource):
                 raise ResourceNotFound(_("Page %(name)s not found",
                                          name=page.name))
+            prefix = self.PAGE_TEMPLATES_PREFIX
+            templates = [template[len(prefix):]
+                         for template in ws.get_pages(prefix)
+                         if 'WIKI_VIEW' in req.perm(self.realm, template)]
             formatter = OneLinerFormatter(self.env, context)
             if '/' in page.name:
                 parts = page.name.split('/')
@@ -722,11 +726,6 @@ class WikiModule(Component):
                                 break
                         else:
                             next_version = v
-
-        prefix = self.PAGE_TEMPLATES_PREFIX
-        templates = [template[len(prefix):]
-                     for template in ws.get_pages(prefix)
-                     if 'WIKI_VIEW' in req.perm(self.realm, template)]
 
         # -- prev/up/next links
         if prev_version:
