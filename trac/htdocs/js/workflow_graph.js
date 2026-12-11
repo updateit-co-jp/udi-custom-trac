@@ -205,8 +205,11 @@
     });
   }
 
+  var printing = false;
+
   function drawGraphs() {
-    var darkMode = document.documentElement.getAttribute('data-trac-theme') === 'dark';
+    var darkMode = !printing &&
+                   document.documentElement.getAttribute('data-trac-theme') === 'dark';
     var inkColor = darkMode ? '#e4e8f3' : 'Black';
     var haloColor = darkMode ? '#10162a' : 'White';
     var colors = darkMode ?
@@ -260,6 +263,14 @@
     drawGraphs();
     // CSS follows OS changes automatically, but existing canvas pixels don't.
     document.addEventListener('trac:themechange', drawGraphs);
+    window.addEventListener('beforeprint', function () {
+      printing = true;
+      drawGraphs();
+    });
+    window.addEventListener('afterprint', function () {
+      printing = false;
+      drawGraphs();
+    });
   });
 
 })(jQuery);
