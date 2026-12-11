@@ -315,6 +315,39 @@ class TicketModuleTestCase(unittest.TestCase):
         self.assertEqual(comment, data['comment'])
         self.assertEqual(comment, data['change_preview']['comment'])
 
+    def test_history_and_diff_render_only_displayed_property_changes(self):
+        ticket = self._create_ticket_with_change(
+            {'summary': 'Before', 'description': 'Initial description'},
+            {'summary': 'After', 'description': 'Updated description',
+             'comment': 'Explanation'})
+        module = self.ticket_module
+
+        with patch.object(module, '_render_property_diff',
+                          wraps=module._render_property_diff) as render:
+            req = MockRequest(self.env, args={'id': ticket.id,
+                                              'action': 'history'})
+            template, data = module.process_request(req)
+            self.assertEqual('history_view.html', template)
+            self.assertEqual([1, 0], [row['version'] for row in data['history']])
+            self.assertEqual('Explanation', data['history'][0]['comment'])
+            render.assert_not_called()
+
+            req = MockRequest(self.env, args={'id': ticket.id, 'action': 'diff',
+                                              'version': 1})
+            template, data = module.process_request(req)
+            self.assertEqual('diff_view.html', template)
+            self.assertEqual('Initial description',
+                             data['old_ticket']['description'])
+            self.assertEqual('Updated description',
+                             data['new_ticket']['description'])
+            self.assertEqual(['summary'],
+                             [call.args[2] for call in render.call_args_list])
+
+        req = MockRequest(self.env, args={'id': ticket.id})
+        template, data = module.process_request(req)
+        self.assertEqual('ticket.html', template)
+        self.assertIn('rendered', data['changes'][0]['fields']['summary'])
+
     def test_ticket_property_diff_owner_change(self):
         """Property diff message when ticket owner is changed."""
         t = self._create_ticket_with_change({'owner': 'owner1'},

@@ -1130,7 +1130,7 @@ class TicketModule(Component):
 
     def _get_history(self, req, ticket):
         history = []
-        for change in self.rendered_changelog_entries(req, ticket):
+        for change in self._visible_changelog_entries(req, ticket):
             if change['permanent']:
                 change['version'] = change['cnum']
                 history.append(change)
@@ -2006,14 +2006,18 @@ class TicketModule(Component):
         })
 
     def rendered_changelog_entries(self, req, ticket, when=None):
-        """Iterate on changelog entries, consolidating related changes
-        in a `dict` object.
-        """
+        """Iterate on visible changelog entries with rendered field changes."""
+        for group in self._visible_changelog_entries(req, ticket, when=when):
+            t = ticket.resource(version=group.get('cnum'))
+            self._render_property_changes(req, ticket, group['fields'], t)
+            yield group
+
+    def _visible_changelog_entries(self, req, ticket, when=None):
+        """Iterate on visible changelog entries without formatting fields."""
         attachment_realm = ticket.resource.child('attachment')
         for group in self.grouped_changelog_entries(ticket, when=when):
             t = ticket.resource(version=group.get('cnum'))
             if 'TICKET_VIEW' in req.perm(t):
-                self._render_property_changes(req, ticket, group['fields'], t)
                 if 'attachment' in group['fields']:
                     filename = group['fields']['attachment']['new']
                     attachment = attachment_realm(id=filename)
