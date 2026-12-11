@@ -325,9 +325,9 @@ msgstr " (對合併沒有實際影響)"
 msgid "Property %(prop)s changed"
 msgstr "屬性 %(prop)s 變動"
 
-#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:31
-msgid "About Trac"
-msgstr "關於 Trac"
+#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:32
+msgid "About trac moon"
+msgstr "關於 trac moon"
 
 #: trac/attachment.py:178
 msgid "Bad request"

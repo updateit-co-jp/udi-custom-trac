@@ -36,6 +36,7 @@ h6 { font-size: .95em }
 hr { border: none;  border-top: 1px solid #ccb; margin: 2em 0 }
 address { font-style: normal }
 img { border: none }
+.trac-moon-logo { color-scheme: light }
 
 .underline { text-decoration: underline }
 ol.loweralpha { list-style-type: lower-alpha }

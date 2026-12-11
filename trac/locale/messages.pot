@@ -310,8 +310,8 @@ msgstr ""
 msgid "Property %(prop)s changed"
 msgstr ""
 
-#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:31
-msgid "About Trac"
+#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:32
+msgid "About trac moon"
 msgstr ""
 
 #: trac/attachment.py:178

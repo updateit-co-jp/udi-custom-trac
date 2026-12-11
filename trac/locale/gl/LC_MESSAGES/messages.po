@@ -321,9 +321,9 @@ msgstr "(sen efecto real na combinación)"
 msgid "Property %(prop)s changed"
 msgstr "Cambiou a propiedade %(prop)s"
 
-#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:31
-msgid "About Trac"
-msgstr "Sobre Trac"
+#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:32
+msgid "About trac moon"
+msgstr "Sobre trac moon"
 
 #: trac/attachment.py:178
 msgid "Bad request"

@@ -1,9 +1,11 @@
-udi-custom-trac
-===============
+trac moon
+=========
 
-udi-custom-trac は、本家 Trac を基に update it が保守しているフォーク版です。
+trac moon は、本家 Trac を基に update it が保守しているフォーク版です。
 チケット管理、Wiki、Git / Subversion のリポジトリ連携という Trac の機能はそのままに、
 性能と入力の安全性を中心に手を入れています。
+
+公式サイト: https://updateit-co-jp.github.io/udi-custom-trac/
 
 本家 Trac とは別の配布物です。本家の情報は https://trac.edgewall.org/ を参照してください。
 

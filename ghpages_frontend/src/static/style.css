@@ -1,9 +1,10 @@
-/* udi-custom-trac GitHub Pages — stylesheet.
+/* trac moon GitHub Pages — stylesheet.
    Plain CSS, no build step. Colors are tokens on :root and are redefined for
    dark mode in the three blocks below (OS preference, and explicit overrides
    through data-theme). */
 
 :root {
+  color-scheme: light;
   --color-bg: #f7f7f5;
   --color-surface: #ffffff;
   --color-surface-2: #efefeb;
@@ -37,6 +38,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --color-bg: #0c0d10;
     --color-surface: #14161b;
     --color-surface-2: #1a1d24;
@@ -61,6 +63,7 @@
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --color-bg: #0c0d10;
   --color-surface: #14161b;
   --color-surface-2: #1a1d24;
@@ -1278,9 +1281,6 @@ main:has(.doc-layout) {
   width: min(320px, 100%);
   height: auto;
   margin: 0 0 24px;
-  padding: 10px 14px;
-  background: #fff;
-  border-radius: 10px;
 }
 
 .masthead h1 {

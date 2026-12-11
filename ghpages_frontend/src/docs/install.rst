@@ -141,7 +141,7 @@ OS 管理者が ``/etc/systemd/system/trac.service`` を作成します。
 .. code-block::
 
    [Unit]
-   Description=Trac
+   Description=trac moon
    After=network.target
 
    [Service]

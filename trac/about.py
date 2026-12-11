@@ -30,7 +30,7 @@ from trac.web.chrome import Chrome, INavigationContributor, accesskey
 
 
 class AboutModule(Component):
-    """"About Trac" page provider, showing version information from
+    """"About trac moon" page provider, showing version information from
     third-party packages, as well as configuration information."""
 
     required = True
@@ -44,7 +44,7 @@ class AboutModule(Component):
 
     def get_navigation_items(self, req):
         yield ('metanav', 'about',
-               tag.a(_("About Trac"), href=req.href.about(),
+               tag.a(_("About trac moon"), href=req.href.about(),
                      accesskey=accesskey(req, 9)))
 
     # IPermissionRequestor methods

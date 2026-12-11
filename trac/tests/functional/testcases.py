@@ -39,8 +39,8 @@ class TestAttachmentNonexistentParent(FunctionalTestCaseSetup):
 class TestAboutPage(FunctionalTestCaseSetup):
     def runTest(self):
         """Validate the About page."""
-        tc.follow(r"\bAbout Trac\b")
-        tc.find(r"<h1>About Trac</h1>")
+        tc.follow(r"\bAbout trac moon\b")
+        tc.find(r"<h1>About trac moon</h1>")
         tc.find(r"<h2>System Information</h2>")
         tc.find(r"<h2>Configuration</h2>")
 

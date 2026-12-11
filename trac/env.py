@@ -201,7 +201,7 @@ class Environment(Component, ComponentManager):
                             ' aria-label="GitHub"></a>',
         """Page footer text (right-aligned).""")
 
-    project_icon = Option('project', 'icon', 'common/trac.ico',
+    project_icon = Option('project', 'icon', 'common/tracmoon_favicon.svg',
         """URL of the icon of the project.""")
 
     log_type = ChoiceOption('logging', 'log_type',

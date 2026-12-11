@@ -314,9 +314,9 @@ msgstr " (birleştirmede bir etkisi olmadan)"
 msgid "Property %(prop)s changed"
 msgstr "Özellik %(prop)s değiştirildi"
 
-#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:31
-msgid "About Trac"
-msgstr "Trac Hakkında"
+#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:32
+msgid "About trac moon"
+msgstr "trac moon Hakkında"
 
 #: trac/attachment.py:178
 msgid "Bad request"

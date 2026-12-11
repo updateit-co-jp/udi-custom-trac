@@ -266,8 +266,8 @@ msgid "Property %(prop)s changed"
 msgstr "Propiedad %(prop)s modificada"
 
 #: trac/about.py:47 trac/templates/about.html:10 trac/templates/about.html:29
-msgid "About Trac"
-msgstr "Acerca de Trac"
+msgid "About trac moon"
+msgstr "Acerca de trac moon"
 
 #: trac/attachment.py:165
 #, python-format

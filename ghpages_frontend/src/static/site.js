@@ -1,4 +1,4 @@
-// udi-custom-trac GitHub Pages — progressive enhancements.
+// trac moon GitHub Pages — progressive enhancements.
 // The site works without this script: the menu links stay reachable and the
 // code blocks can still be selected by hand.
 (function () {

@@ -329,9 +329,9 @@ msgstr " (χωρίς πραγματικό αντίκτυπο στη συγχών
 msgid "Property %(prop)s changed"
 msgstr "Η ιδιότητα %(prop)s άλλαξε"
 
-#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:31
-msgid "About Trac"
-msgstr "Περί του Trac"
+#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:32
+msgid "About trac moon"
+msgstr "Περί του trac moon"
 
 #: trac/attachment.py:178
 msgid "Bad request"

@@ -2,7 +2,7 @@
   "name": "udi-custom-trac-pages",
   "version": "0.0.0",
   "private": true,
-  "description": "GitHub Pages site for the update it fork of Trac (static site generator)",
+  "description": "GitHub Pages site for trac moon",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",

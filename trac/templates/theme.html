@@ -79,6 +79,7 @@
           <img ${{
                'src': header_logo_src,
                'alt': chrome.logo.alt,
+               'class': 'trac-moon-logo' if chrome.logo.header_src else none,
                'height': chrome.logo.height,
                'width': chrome.logo.width,
                }|htmlattr} /></a>
@@ -145,7 +146,7 @@
 
     <div id="footer" role="contentinfo"><hr/>
       <p class="left">
-        <a href="${href.about()}"><strong>Trac ${trac.version}</strong></a>
+        <a href="${href.about()}"><strong>trac moon ${trac.version}</strong></a>
         by <a href="https://www.updateit.co.jp" target="_blank"
               rel="noopener noreferrer">update it, Inc.</a>
       </p>

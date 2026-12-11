@@ -5,7 +5,7 @@
 //   1. Converts the repository's reStructuredText documents to HTML bodies
 //      with scripts/render_rst.py (docutils).
 //   2. Renders the pages with nunjucks templates from src/.
-//   3. Copies src/static/ to dist/.
+//   3. Copies src/static/ and the shared trac moon artwork to dist/.
 //
 // The python interpreter can be overridden with the PYTHON environment
 // variable (for example PYTHON=.venv/bin/python).
@@ -68,7 +68,7 @@ const templatePages = [
 ];
 
 const site = {
-  name: 'udi-custom-trac',
+  name: 'trac moon',
   description: 'update it の Trac フォーク版。チケット管理・Wiki・Git / Subversion 連携を、uv と wheel で導入できる形で配布します。',
   repoUrl: 'https://github.com/updateit-co-jp/udi-custom-trac',
   releasesUrl: 'https://github.com/updateit-co-jp/udi-custom-trac/releases',
@@ -128,6 +128,9 @@ function main() {
   }
 
   cpSync(join(srcDir, 'static'), distDir, { recursive: true });
+  const artworkDir = join(repoRoot, 'trac', 'htdocs');
+  cpSync(join(artworkDir, 'tracmoon_logo.svg'), join(distDir, 'tracmoon_logo.svg'));
+  cpSync(join(artworkDir, 'tracmoon_favicon.svg'), join(distDir, 'favicon.svg'));
 
   // Keep GitHub Pages from running Jekyll over the output.
   writeFileSync(join(distDir, '.nojekyll'), '');

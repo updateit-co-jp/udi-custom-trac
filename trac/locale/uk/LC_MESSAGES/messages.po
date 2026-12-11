@@ -328,9 +328,9 @@ msgstr " (без фактичного вплаву об'єднання)"
 msgid "Property %(prop)s changed"
 msgstr "Властивість %(prop)s змінено"
 
-#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:31
-msgid "About Trac"
-msgstr "Про Trac"
+#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:32
+msgid "About trac moon"
+msgstr "Про trac moon"
 
 #: trac/attachment.py:178
 msgid "Bad request"

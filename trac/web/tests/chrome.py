@@ -355,6 +355,9 @@ class ChromeTestCase(unittest.TestCase):
         self.assertEqual('/trac.cgi/wiki/TracGuide', links['help'][0]['href'])
         self.assertEqual('/trac.cgi/chrome/common/css/trac.css',
                          links['stylesheet'][0]['href'])
+        self.assertEqual('/trac.cgi/chrome/common/tracmoon_favicon.svg',
+                         links['icon'][0]['href'])
+        self.assertEqual('image/svg+xml', links['icon'][0]['type'])
 
     def test_icon_links(self):
         # No icon set in config, so no icon links
@@ -532,9 +535,9 @@ class ChromeTestCase2(unittest.TestCase):
     def test_bundled_header_logo_fallback(self):
         req = MockRequest(self.env)
         logo = req.chrome['logo']
-        self.assertEqual('/trac.cgi/chrome/common/UDI-trac_logo.svg',
+        self.assertEqual('/trac.cgi/chrome/common/tracmoon_logo.svg',
                          logo['header_src'])
-        self.assertEqual('UDI-trac', logo['alt'])
+        self.assertEqual('trac moon', logo['alt'])
         self.assertEqual('http://example.org/trac.cgi/chrome/site/'
                          'your_project_logo.png', logo['src_abs'])
 

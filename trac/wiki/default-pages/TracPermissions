@@ -91,7 +91,7 @@ Otherwise, individual privileges can be assigned to users for the different func
 
 || `TIMELINE_VIEW` || View the [TracTimeline timeline] page ||
 || `SEARCH_VIEW` || View and execute [TracSearch search] queries ||
-|| `CONFIG_VIEW` || Enables additional sections on ''About Trac'' that show the current configuration and the list of installed plugins ||
+|| `CONFIG_VIEW` || Enables additional sections on ''About trac moon'' that show the current configuration and the list of installed plugins ||
 || `EMAIL_VIEW` || Shows email addresses even if [TracIni#trac-section trac show_email_addresses] configuration option is false ||
 
 == Attachment Permissions

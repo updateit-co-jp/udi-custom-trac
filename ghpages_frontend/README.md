@@ -1,6 +1,6 @@
 # ghpages_frontend
 
-GitHub Pages に公開するサイト（フォーク版 Trac のダウンロード・インストール案内）のソースです。
+GitHub Pages に公開する trac moon のダウンロード・インストール案内のソースです。
 静的サイトは `scripts/build.mjs` が `dist/` に生成し、`.github/workflows/pages.yml` が GitHub Pages の Actions デプロイで公開します。
 
 ## 構成
@@ -10,6 +10,7 @@ GitHub Pages に公開するサイト（フォーク版 Trac のダウンロー�
 - `src/docs/` — 日本語のインストール、HTTPS 公開、本家 Trac 1.6.x からの移行、フォーク版のアップグレード手順
 - `src/templates/` — ページのテンプレート（`base.njk`、`page.njk`、`index.njk`）
 - `src/static/` — CSS などの静的ファイル（そのまま `dist/` にコピー）
+- `../trac/htdocs/tracmoon_*.svg` — アプリと共用するロゴとファビコン
 - `requirements.txt` — Python 側の依存（docutils）
 - `package.json` / `pnpm-lock.yaml` — Node 側の依存（pnpm 管理、nunjucks）
 

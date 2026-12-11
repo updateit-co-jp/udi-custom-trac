@@ -17,7 +17,7 @@ See [https://en.wikipedia.org/wiki/Access_key#Access_in_different_browsers acces
  * `4` - [TracSearch Search]
  * `6` - [TracGuide Trac Guide / Documentation]
  * `7` - [TracTickets New Ticket]
- * `9` - [/about About Trac]
+ * `9` - [/about About trac moon]
  * `e` - Edit (wiki or report)
  * `r` - Preview (wiki or ticket)
  * `f` - Search

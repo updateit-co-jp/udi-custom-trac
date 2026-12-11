@@ -1,5 +1,5 @@
-Release Notes for udi-custom-trac 1.8
-=====================================
+Release Notes for trac moon 1.8
+===============================
 
 Upgrade notice for tracd Digest authentication
 ----------------------------------------------

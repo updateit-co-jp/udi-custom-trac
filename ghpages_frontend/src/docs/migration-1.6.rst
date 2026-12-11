@@ -17,7 +17,7 @@
 - **旧環境**: Ubuntu 22.04、Trac 1.6、Subversion（apt で導入）。
   Trac は OS の Python に直接導入し、Apache と mod_wsgi で公開しています。
   認証は Apache の htpasswd で、データベースは SQLite、プロジェクトは複数です。
-- **新環境**: Ubuntu 26.04、udi-custom-trac 1.8、Subversion（ソースからビルド）、uv が管理する Python 3.14。
+- **新環境**: Ubuntu 26.04、trac moon 1.8、Subversion（ソースからビルド）、uv が管理する Python 3.14。
   Trac は ``tracd`` を systemd で常駐させ、Apache はリバースプロキシだけを担当します。
 
 旧環境 → 新環境で変わること
@@ -38,7 +38,7 @@
        新ホストに必要なパッケージを入れ直します（手順 0）。
    * - Trac
      - Edgewall の Trac 1.6.x
-     - udi-custom-trac 1.8（このフォーク。wheel で配布）
+     - trac moon 1.8（wheel で配布）
      - Trac のデータ領域（データベース、Wiki）を更新します（手順 4）。
        旧プラグインは、フォーク版では動かないものがあります。
    * - Python
@@ -534,7 +534,7 @@ Trac を停止した状態で、次のように ``t.description`` に置き換�
    # root で
    tee /etc/systemd/system/trac.service >/dev/null <<'UNIT'
    [Unit]
-   Description=Trac (udi-custom-trac) tracd
+   Description=trac moon
    After=network.target
 
    [Service]

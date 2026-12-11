@@ -326,9 +326,9 @@ msgstr " (병합시에 실제적으로 영향이 없이)"
 msgid "Property %(prop)s changed"
 msgstr "%(prop)s 속성이 변경됨"
 
-#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:31
-msgid "About Trac"
-msgstr "Trac에 대해서"
+#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:32
+msgid "About trac moon"
+msgstr "trac moon에 대해서"
 
 #: trac/attachment.py:178
 msgid "Bad request"

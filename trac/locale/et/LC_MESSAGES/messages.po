@@ -316,9 +316,9 @@ msgstr " (ilma tegeliku mõjuta ühendamisele)"
 msgid "Property %(prop)s changed"
 msgstr "Omadus %(prop)s muudetud"
 
-#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:31
-msgid "About Trac"
-msgstr "Trac'ist lähemalt"
+#: trac/about.py:47 trac/templates/about.html:17 trac/templates/about.html:32
+msgid "About trac moon"
+msgstr "Projektist trac moon lähemalt"
 
 #: trac/attachment.py:178
 msgid "Bad request"

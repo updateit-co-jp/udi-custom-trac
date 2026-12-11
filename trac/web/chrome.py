@@ -970,9 +970,9 @@ class Chrome(Component):
             alt = self.logo_alt
             if logo_src == 'site/your_project_logo.png' and not os.path.isfile(
                     os.path.join(self.env.htdocs_dir, 'your_project_logo.png')):
-                header_src = href.chrome('common', 'UDI-trac_logo.svg')
+                header_src = href.chrome('common', 'tracmoon_logo.svg')
                 if alt == type(self).logo_alt.default:
-                    alt = 'UDI-trac'
+                    alt = 'trac moon'
             abs_href = abs_href or href
             if logo_src.startswith(('http://', 'https://', '/')):
                 # Nothing further can be calculated
