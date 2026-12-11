@@ -47,13 +47,12 @@
       if (!updating) {
         var new_values = form.serializeArray();
         if (values_changed(new_values)) {
-          values = new_values;
           updating = true;
           if (busy != undefined)
             $(busy).show();
 
           // Construct request data
-          var data = values.slice(0);
+          var data = new_values.slice(0);
           for (var key in args)
             data.push({name: key, value: args[key]});
 
@@ -61,6 +60,7 @@
             type: form.attr('method'), url: form.attr('action'),
             data: data, traditional: true, dataType: "html",
             success: function(reply) {
+              values = new_values;
               if (queued)
                 timer = setTimeout(request, timeout);
               updating = false;
@@ -70,6 +70,10 @@
               update(data, reply);
             },
             error: function(req, err, exc) {
+              // Keep the last successful values so the failed preview can
+              // be retried, even when the form has not changed again.
+              if (queued)
+                timer = setTimeout(request, timeout);
               updating = false;
               queued = false;
               if (busy != undefined)
