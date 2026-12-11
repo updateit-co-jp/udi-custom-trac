@@ -70,7 +70,11 @@ def _get_dark_style_defs(arg):
         lines = formatter.get_token_style_defs(arg)
     else:
         # Older supported releases only expose the combined stylesheet API.
-        lines = formatter.get_style_defs(arg).splitlines()
+        # Keep only the token rules scoped to the selectors; the combined
+        # stylesheet also has global rules (e.g. line numbers) that would
+        # otherwise leak outside of the code blocks.
+        lines = [line for line in formatter.get_style_defs(arg).splitlines()
+                 if any(line.startswith(a) for a in arg)]
     return '\n'.join([
         '@media screen and (prefers-color-scheme: dark) {',
         '%s { background: var(--tm-surface, #171e37);'
@@ -258,7 +262,8 @@ class PygmentsRenderer(Component):
             raise HTTPNotFound(e) from e
 
         # The response also depends on the dark style and on this module
-        filenames = [__file__]
+        filenames = [resource_filename(__name__.rpartition('.')[0],
+                                       'pygments.py')]
         for cls in filter(None, (style_cls, self._dark_style_cls)):
             parts = cls.__module__.split('.')
             filenames.append(resource_filename('.'.join(parts[:-1]),
