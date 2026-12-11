@@ -60,6 +60,22 @@ const rstPages = [
     nav: 'アップグレード',
     summary: 'バックアップを取ったうえで、フォーク版の新しい wheel に更新する。',
   },
+  {
+    source: 'ghpages_frontend/src/docs/mcp.rst',
+    output: 'mcp.html',
+    title: 'MCP を有効化して運用する',
+    nav: 'MCP',
+    summary: 'HTTPS と既存の本人認証を使い、読み取り専用 MCP を必要な環境だけで有効にする。',
+    optional: true,
+  },
+  {
+    source: 'ghpages_frontend/src/docs/public-search.rst',
+    output: 'public-search.html',
+    title: '未ログイン検索を公開する',
+    nav: '未ログイン検索',
+    summary: '検索を公開する場合に、対象・閲覧権限・運用上の制限を設定する。',
+    optional: true,
+  },
 ];
 
 // Pages written directly as templates.
@@ -73,6 +89,8 @@ const site = {
   repoUrl: 'https://github.com/updateit-co-jp/udi-custom-trac',
   releasesUrl: 'https://github.com/updateit-co-jp/udi-custom-trac/releases',
   guides: rstPages,
+  setupGuides: rstPages.filter((page) => !page.optional),
+  optionalGuides: rstPages.filter((page) => page.optional),
   // Update these together with each release; the top page shows them.
   release: {
     tag: 'v1.8.0-dev-20261209',

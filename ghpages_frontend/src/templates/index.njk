@@ -1,5 +1,21 @@
 {% extends "base.njk" %}
 
+{% macro guideList(guides) %}
+<ul class="guide-list">
+  {% for guide in guides %}
+  <li>
+    <a class="guide-row" href="{{ guide.output }}">
+      <span class="guide-row-main">
+        <span class="guide-row-title">{{ guide.title }}</span>
+        <span class="guide-row-summary">{{ guide.summary }}</span>
+      </span>
+      <span class="card-arrow" aria-hidden="true">›</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
 {% block content %}
 {% set rel = site.release %}
 {% set tagUrl = site.releasesUrl + '/tag/' + rel.tag %}
@@ -109,19 +125,11 @@
 <section class="top-section" id="docs">
   <div class="wrap">
     <h2>ドキュメント</h2>
-    <ul class="guide-list">
-      {% for guide in site.guides %}
-      <li>
-        <a class="guide-row" href="{{ guide.output }}">
-          <span class="guide-row-main">
-            <span class="guide-row-title">{{ guide.title }}</span>
-            <span class="guide-row-summary">{{ guide.summary }}</span>
-          </span>
-          <span class="card-arrow" aria-hidden="true">›</span>
-        </a>
-      </li>
-      {% endfor %}
-    </ul>
+    <h3>導入・移行・更新</h3>
+    {{ guideList(site.setupGuides) }}
+    <h3 id="optional-guides">必要な場合だけ有効にする機能</h3>
+    <p>標準のインストールや移行では有効にしません。導入・移行後に、必要な環境だけで設定します。</p>
+    {{ guideList(site.optionalGuides) }}
   </div>
 </section>
 
