@@ -149,6 +149,7 @@ function main() {
   const artworkDir = join(repoRoot, 'trac', 'htdocs');
   cpSync(join(artworkDir, 'tracmoon_logo.svg'), join(distDir, 'tracmoon_logo.svg'));
   cpSync(join(artworkDir, 'tracmoon_favicon.svg'), join(distDir, 'favicon.svg'));
+  cpSync(join(artworkDir, 'tracmoon_favicon_dark.svg'), join(distDir, 'favicon-dark.svg'));
 
   // Keep GitHub Pages from running Jekyll over the output.
   writeFileSync(join(distDir, '.nojekyll'), '');
