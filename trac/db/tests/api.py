@@ -451,13 +451,14 @@ class DatabaseManagerTestCase(unittest.TestCase):
         """
         new_db_version = default_db_version + 1
         self.dbm.set_database_version(new_db_version)
-        self.assertEqual(new_db_version, self.dbm.get_database_version())
-        self.assertEqual([('INFO', 'Upgraded database_version from 45 to 46')],
-                         self.env.log_messages)
-
-        # Restore the previous version to avoid destroying the database
-        # on teardown
-        self.dbm.set_database_version(default_db_version)
+        try:
+            self.assertEqual(new_db_version, self.dbm.get_database_version())
+            self.assertEqual([('INFO', 'Upgraded database_version from '
+                                      f'{default_db_version} to {new_db_version}')],
+                             self.env.log_messages)
+        finally:
+            # Restore the previous version before the environment teardown.
+            self.dbm.set_database_version(default_db_version)
         self.assertEqual(default_db_version, self.dbm.get_database_version())
 
     def test_set_get_plugin_database_version(self):

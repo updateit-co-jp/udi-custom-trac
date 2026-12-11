@@ -21,6 +21,7 @@ from unittest.mock import patch
 
 from trac.attachment import Attachment
 from trac.core import Component, TracError, implements
+from trac.mimeview.api import get_pygments_renderer
 from trac.perm import PermissionCache, PermissionError, PermissionSystem
 from trac.resource import Resource, ResourceNotFound
 from trac.test import EnvironmentStub, Mock, MockRequest, makeSuite
@@ -2111,7 +2112,8 @@ class MarkdownInputTestCase(unittest.TestCase):
         req, data = self._update(comment=text, comment_format='markdown',
                                  submit=None, preview='1')
         preview = data['change_preview']['comment']
-        self.assertEqual("{{{#!python\nprint(1)\n}}}\n", preview)
+        header = '#!python' if get_pygments_renderer(self.env) else ''
+        self.assertEqual("{{{%s\nprint(1)\n}}}\n" % header, preview)
         self._update(comment=text, comment_format='markdown')
         self.assertEqual(preview,
                          self.module._comment_text(ticket.get_change(1)))
@@ -2120,8 +2122,9 @@ class MarkdownInputTestCase(unittest.TestCase):
         ticket = self._ticket()
         message = "```text\n通常起動：\n  手順\n\n復旧：\n  手順\n```\n\n" \
                   "```go\npackage main\n```\n"
-        expected = "{{{\n通常起動：\n  手順\n\n復旧：\n  手順\n}}}\n\n" \
-                   "{{{#!pygments/go\npackage main\n}}}\n"
+        header = '#!pygments/go' if get_pygments_renderer(self.env) else ''
+        expected = ("{{{\n通常起動：\n  手順\n\n復旧：\n  手順\n}}}\n\n"
+                    "{{{%s\npackage main\n}}}\n" % header)
         reply = self._convert(convert_format='wiki', convert_text=message)
         self.assertEqual(expected, reply['text'])
         req, data = self._update(comment=message, comment_format='markdown',
