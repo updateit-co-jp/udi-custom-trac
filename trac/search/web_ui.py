@@ -239,7 +239,7 @@ class SearchModule(Component):
                                                for f in available_filters])
                 filters = [f for f in session_filters.split(',')
                            if f in available_filters_dict]
-            else:
+            if not filters:
                 filters = [f[0] for f in available_filters
                            if f[0] not in self.default_disabled_filters and
                            (len(f) < 3 or len(f) > 2 and f[2])]

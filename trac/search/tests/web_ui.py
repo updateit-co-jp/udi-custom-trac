@@ -245,6 +245,28 @@ class SearchModuleTestCase(unittest.TestCase):
         self.assertEqual({'ticket'}, {f['name'] for f in data['filters']
                                       if f['active']})
 
+    def test_stale_filter_preferences_fall_back_to_defaults(self):
+        available = [('wiki', 'Wiki'), ('ticket', 'Tickets'),
+                     ('extra', 'Extra', False)]
+        self.env.config.set('search', 'default_disabled_filters', 'ticket')
+        for with_cookie in (False, True):
+            for saved, expected in (('removed', ['wiki']),
+                                    ('removed,ticket', ['ticket'])):
+                with self.subTest(with_cookie=with_cookie, saved=saved):
+                    req = MockRequest(self.env, path_info='/search',
+                                      authname='user')
+                    if with_cookie:
+                        req.incookie['trac_auth'] = 'login'
+                    preference_id = self.search_module._preference_id(req)
+                    if with_cookie:
+                        req.incookie[SEARCH_FILTERS_COOKIE] = (
+                            preference_id + ':' + saved)
+                    else:
+                        req.session['search.filters'] = saved
+                    selected = self.search_module._get_selected_filters(
+                        req, available, preference_id)
+                    self.assertEqual(expected, selected)
+
     def test_camelcase_quickjump(self):
         """CamelCase word does quick-jump."""
         req = MockRequest(self.env, path_info='/search',
