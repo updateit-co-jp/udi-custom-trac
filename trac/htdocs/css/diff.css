@@ -139,7 +139,7 @@
 .diff table.trac-diff td {
  background: #fff;
  font-family: var(--trac-font-mono); /* code_monospace */
- overflow: visible;
+ overflow-wrap: anywhere;
  padding: 1px 2px;
  vertical-align: top;
 }

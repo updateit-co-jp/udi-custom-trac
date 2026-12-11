@@ -44,7 +44,8 @@ from trac.versioncontrol.api import Changeset, NoSuchChangeset, Node, \
 from trac.versioncontrol.diff import diff_blocks, get_diff_options, \
                                      unified_diff
 from trac.versioncontrol.web_ui.browser import BrowserModule
-from trac.versioncontrol.web_ui.util import content_closing, render_zip
+from trac.versioncontrol.web_ui.util import (
+    content_closing, decode_properties_escapes, is_properties_file, render_zip)
 from trac.web import IRequestHandler, RequestDone
 from trac.web.chrome import (Chrome, INavigationContributor, add_ctxtnav,
                              add_link, add_script, add_stylesheet,
@@ -267,6 +268,9 @@ class ChangesetModule(Component):
         diff_opts = diff_data['options']
         choice = encoding_choice(req.args.get('encoding'))
         charset_arg = choice if choice != 'auto' else None
+        properties_unicode = ('converted' if
+                              req.args.get('properties_unicode') == 'converted'
+                              else None)
 
         # -- setup the `chgset` and `restricted` flags, see docstring above.
         chgset = not old and old_path is None
@@ -283,17 +287,20 @@ class ChangesetModule(Component):
                 if restricted:
                     req.redirect(req.href.changeset(new, reponame, new_path,
                                                     contextall=contextall,
-                                                    encoding=charset_arg))
+                                                    encoding=charset_arg,
+                                                    properties_unicode=properties_unicode))
                 else:
                     req.redirect(req.href.changeset(new, reponame,
                                                     contextall=contextall,
-                                                    encoding=charset_arg))
+                                                    encoding=charset_arg,
+                                                    properties_unicode=properties_unicode))
             else:
                 req.redirect(req.href.changeset(new, reponame,
                                                 new_path, old=old,
                                                 old_path=full_old_path,
                                                 contextall=contextall,
-                                                encoding=charset_arg))
+                                                encoding=charset_arg,
+                                                properties_unicode=properties_unicode))
 
         # -- preparing the data
         if chgset:
@@ -316,6 +323,7 @@ class ChangesetModule(Component):
         data.update({'repos': repos, 'reponame': repos.reponame or None,
                      'diff': diff_data,
                      'encoding_choice': choice,
+                     'properties_unicode': properties_unicode,
                      'wiki_format_messages': self.wiki_format_messages})
 
         if chgset:
@@ -327,7 +335,7 @@ class ChangesetModule(Component):
                 style, ''.join(options), repos.name,
                 diff_opts['contextlines'], diff_opts['contextall'],
                 repos.rev_older_than(new, repos.youngest_rev),
-                chgset.message, req.is_xhr, choice,
+                chgset.message, req.is_xhr, choice, properties_unicode or '',
                 pretty_timedelta(chgset.date, None, 3600)])
 
         format = req.args.get('format')
@@ -376,7 +384,9 @@ class ChangesetModule(Component):
                 prevnext_nav(req, _('Previous Changeset'), _('Next Changeset'))
         else:
             rev_href = req.href.changeset(old, full_old_path,
-                                          old=new, old_path=full_new_path)
+                                          old=new, old_path=full_new_path,
+                                          encoding=charset_arg,
+                                          properties_unicode=properties_unicode)
             add_ctxtnav(req, _('Reverse Diff'), href=rev_href)
 
         return 'changeset.html', data
@@ -488,10 +498,14 @@ class ChangesetModule(Component):
         if 'BROWSER_VIEW' not in req.perm:
             return
 
+        properties_unicode = data['properties_unicode']
+
         def node_info(node, annotated):
             href = req.href.browser(
                 reponame, node.created_path, rev=node.created_rev,
                 annotate='blame' if annotated else None,
+                properties_unicode=properties_unicode if
+                    is_properties_file(node.path) else None,
                 encoding=charset_arg)
             title = _("Show revision %(rev)s of this file in browser",
                       rev=display_rev(node.rev))
@@ -544,7 +558,7 @@ class ChangesetModule(Component):
             new_size = new_node.get_content_length()
             return old_size + new_size
 
-        def _content_changes(old_node, new_node):
+        def _content_changes(old_node, new_node, old_properties, new_properties):
             """Returns the list of differences.
 
             Return diff blocks and the encoding of each side, or a pair
@@ -564,7 +578,13 @@ class ChangesetModule(Component):
             if new is None:
                 return None, None
             encodings = ((old.label, old.source), (new.label, new.source))
-            if old.text == new.text:
+            old_text, new_text = old.text, new.text
+            if properties_unicode:
+                if old_properties:
+                    old_text = decode_properties_escapes(old_text)
+                if new_properties:
+                    new_text = decode_properties_escapes(new_text)
+            if old_text == new_text:
                 return [], encodings
 
             context = options.get('contextlines', 3)
@@ -572,7 +592,7 @@ class ChangesetModule(Component):
                 context = None
             tabwidth = self.config.getint('mimeviewer', 'tab_width', 8)
             return diff_blocks(
-                old.text.splitlines(), new.text.splitlines(), context,
+                old_text.splitlines(), new_text.splitlines(), context,
                 tabwidth, ignore_blank_lines=options.get('ignoreblanklines'),
                 ignore_case=options.get('ignorecase'),
                 ignore_space_changes=options.get('ignorewhitespace')
@@ -601,7 +621,7 @@ class ChangesetModule(Component):
                           diff_bytes <= self.max_diff_bytes or
                           diff_files == 1)
 
-        has_diffs = has_text_diffs = False
+        has_diffs = has_text_diffs = has_properties_diffs = False
         filestats = self._prepare_filestats()
         changes = []
         files = []
@@ -620,9 +640,13 @@ class ChangesetModule(Component):
                 if props:
                     show_entry = True
                 if kind == Node.FILE and show_diff:
-                    diffs, encodings = _content_changes(old_node, new_node)
+                    old_properties = is_properties_file(old_node.path)
+                    new_properties = is_properties_file(new_node.path)
+                    diffs, encodings = _content_changes(
+                        old_node, new_node, old_properties, new_properties)
                     if encodings:
                         has_text_diffs = True
+                        has_properties_diffs |= old_properties or new_properties
                     if diffs != []:
                         if diffs:
                             has_diffs = True
@@ -642,7 +666,8 @@ class ChangesetModule(Component):
                     if chgset:
                         href = req.href.changeset(new_node.rev, reponame,
                                                   new_node.path,
-                                                  encoding=charset_arg)
+                                                  encoding=charset_arg,
+                                                  properties_unicode=properties_unicode)
                         title = _('Show the changeset %(id)s restricted to '
                                   '%(path)s', id=display_rev(new_node.rev),
                                   path=new_node.path)
@@ -653,7 +678,8 @@ class ChangesetModule(Component):
                             old=old_node.created_rev,
                             old_path=pathjoin(repos.reponame,
                                               old_node.created_path),
-                            encoding=charset_arg)
+                            encoding=charset_arg,
+                            properties_unicode=properties_unicode)
                         title = _('Show the %(range)s differences restricted '
                                   'to %(path)s', range='[%s:%s]' % (
                                       display_rev(old_node.rev),
@@ -670,6 +696,7 @@ class ChangesetModule(Component):
         data.update({
             'has_diffs': has_diffs,
             'encoding_options': ENCODINGS if has_text_diffs else None,
+            'has_properties_diffs': has_properties_diffs,
             'show_diffs': show_diffs,
             'diff_files': diff_files,
             'diff_bytes': diff_bytes,

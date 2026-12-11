@@ -1038,12 +1038,13 @@ class Mimeview(Component):
 
     def preview_data(self, context, content, length, mimetype, filename,
                      url=None, annotations=None, force_source=False,
-                     encoding_query=None):
+                     encoding_query=None, text_transform=None):
         """Prepares a rendered preview of the given `content`.
 
         Note: `content` will usually be an object with a `read` method.
         Pass `encoding_query` with the query parameter names to preserve
         (possibly empty) to enable the viewer's encoding selection.
+        `text_transform`, if given, transforms the decoded text for display.
         """
         data = {'raw_href': url, 'size': length,
                 'max_file_size': self.max_preview_size,
@@ -1077,7 +1078,9 @@ class Mimeview(Component):
                     mimetype = with_charset(mimetype, decoded.encoding)
                     # Give a Unicode string to renderers when the raw bytes
                     # would otherwise be rejected or require lossy decoding.
-                    if decoded.source == 'replacement' or is_binary(raw):
+                    if text_transform:
+                        content = text_transform(decoded.text)
+                    elif decoded.source == 'replacement' or is_binary(raw):
                         content = decoded.text
             result = self.render(context, mimetype, content, filename, url,
                                  annotations, force_source=force_source)
