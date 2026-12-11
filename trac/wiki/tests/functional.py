@@ -215,6 +215,8 @@ class TestWikiReadonlyAttribute(FunctionalTestCaseSetup):
     """Test the wiki readonly attribute, which is enforce when
     DefaultWikiPolicy is in the list of active permission policies."""
     def runTest(self):
+        # Log out from a known page, not the preceding test's last diff.
+        self._tester.go_to_front()
         self._tester.logout()
         self._tester.login('user')
         page_name = self._tester.create_wiki_page()

@@ -22,6 +22,7 @@ from datetime import timedelta
 from io import BytesIO
 
 from trac.attachment import Attachment
+from trac.mimeview.api import get_pygments_renderer
 from trac.test import locale_en
 from trac.ticket.model import Ticket
 from trac.tests.contentgen import random_sentence, random_unique_camel, \
@@ -780,7 +781,13 @@ class TestTicketMarkdownEditComment(MarkdownEditorTestCase):
         self.choose(field, 'markdown')
         self.wait_for_format(field, 'markdown')
         self.assertTrue(self.toolbar_displayed(area))
-        self.assertEqual("**bold** and *it*\n\n```python\nprint(1)\n```",
+        env = self._testenv.get_trac_environment()
+        if get_pygments_renderer(env):
+            code = "```python\nprint(1)\n```"
+        else:
+            # Without Pygments, preserve the Wiki processor for round-trips.
+            code = "```trac-wiki\n{{{\n#!python\nprint(1)\n}}}\n```"
+        self.assertEqual("**bold** and *it*\n\n" + code,
                          self.find(area).get_property('value').strip())
         self.choose(field, 'wiki')
         self.wait_for_format(field, 'wiki')
