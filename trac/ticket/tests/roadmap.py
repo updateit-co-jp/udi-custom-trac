@@ -12,11 +12,13 @@
 # history and logs, available at https://trac.edgewall.org/log/.
 
 import unittest
+from unittest.mock import patch
 
 from trac.core import ComponentManager
 from trac.perm import PermissionSystem
 from trac.resource import Resource, ResourceNotFound, render_resource_link
 from trac.test import EnvironmentStub, MockRequest, makeSuite
+from trac.ticket import roadmap
 from trac.ticket.roadmap import (
     DefaultTicketGroupStatsProvider, Milestone, MilestoneModule,
     RoadmapModule, TicketGroupStats, get_tickets_for_all_milestones,
@@ -389,8 +391,15 @@ class RoadmapTestCase(unittest.TestCase):
                           args={'format': 'ics'})
 
         self.assertTrue(rm.match_request(req))
-        with self.assertRaises(RequestDone):
+        with patch.object(roadmap, 'get_tickets_for_all_milestones',
+                          wraps=get_tickets_for_all_milestones) as load_tickets, \
+                patch.object(roadmap, 'get_ticket_stats',
+                             wraps=roadmap.get_ticket_stats) as html_stats, \
+                self.assertRaises(RequestDone):
             rm.process_request(req)
+
+        self.assertEqual(1, load_tickets.call_count)
+        html_stats.assert_not_called()
 
         self.assertEqual('200 Ok', req.status_sent[0])
         self.assertRegex(req.response_sent.getvalue(), b"""\
