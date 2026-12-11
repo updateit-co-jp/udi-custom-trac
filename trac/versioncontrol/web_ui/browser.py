@@ -471,9 +471,13 @@ class BrowserModule(Component):
                 if path != '/':
                     add_link(req, 'up', path_links[-2]['href'],
                              _('Parent directory'))
-                add_ctxtnav(req, tag.a(_('Last Change'),
-                            href=req.href.changeset(node.created_rev, reponame,
-                                                    node.created_path)))
+                # In an empty repository the root's revision can have no
+                # changeset. Do not offer a link we already know cannot work.
+                if changeset is not None or node.created_rev != node.rev:
+                    add_ctxtnav(req, tag.a(_('Last Change'),
+                                href=req.href.changeset(node.created_rev,
+                                                        reponame,
+                                                        node.created_path)))
             if node.isfile:
                 annotate = data['file']['annotate']
                 if annotate:

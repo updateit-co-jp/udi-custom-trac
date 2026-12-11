@@ -57,11 +57,7 @@ class TestEmptySvnRepo(FunctionalTestCaseSetup):
         """Check empty repository"""
         browser_url = self._tester.url + '/browser'
         self._tester.go_to_url(browser_url)
-        # This tests the current behavior; I'm not sure it's the best
-        # behavior.
-        tc.follow('Last Change')
-        tc.find('Error: No such changeset')
-        tc.back()
+        tc.notfind(r'<a[^>]*>\s*Last Change\s*</a>')
         tc.follow('Revision Log')
         tc.notfind('Error: Nonexistent path')
 
