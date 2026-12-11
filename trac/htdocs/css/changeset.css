@@ -27,6 +27,6 @@
 .diff ul.props li { margin: 0; padding: 0 }
 
 /* Dark mode, see the palette defined in trac.css */
-@media screen and (prefers-color-scheme: dark) {
- #overview .files li div { border-color: var(--tm-border-strong) }
+@media screen {
+ :where(:root[data-trac-theme="dark"]) #overview .files li div { border-color: var(--tm-border-strong) }
 }

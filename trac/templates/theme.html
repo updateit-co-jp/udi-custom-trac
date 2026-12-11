@@ -12,6 +12,8 @@
 <!DOCTYPE html>
 <html lang="${trac_lang}"> {# jinjacheck: "attribute lang" OK #}
   <head>
+    <script src="${chrome.htdocs_location}js/theme.js"></script>
+    ## jinjacheck: "got (script" OK
     <!-- # block head (placeholder in theme.html) -->
     # block head
     # endblock head
@@ -76,11 +78,6 @@
         <a id="logo"
            href="${chrome.logo.link or
                  href.wiki('TracIni') + '#header_logo-section'}">
-          # if chrome.logo.header_dark_src:
-          <picture>
-            <source media="(prefers-color-scheme: dark)"
-                    srcset="${chrome.logo.header_dark_src}" />
-          # endif
           <img ${{
                'src': header_logo_src,
                'alt': chrome.logo.alt,
@@ -88,9 +85,6 @@
                'height': chrome.logo.height,
                'width': chrome.logo.width,
                }|htmlattr} />
-          # if chrome.logo.header_dark_src:
-          </picture>
-          # endif
         </a>
         ## jinjacheck: "attribute alt" OK
         ## jinjacheck: "attribute src" OK
@@ -159,7 +153,14 @@
         by <a href="https://www.updateit.co.jp" target="_blank"
               rel="noopener noreferrer">update it, Inc.</a>
       </p>
-      <p class="right">${chrome.footer}</p>
+      <p class="right">${chrome.footer}
+        <button type="button" class="trac-button trac-theme-toggle"
+                data-trac-theme-toggle="" hidden>
+          <span data-mode="system">${_("Theme: System")}</span>
+          <span data-mode="light" hidden>${_("Theme: Light")}</span>
+          <span data-mode="dark" hidden>${_("Theme: Dark")}</span>
+        </button>
+      </p>
     </div>
     <!--   # include 'site_footer.html' (theme.html) -->
     # include 'site_footer.html' ignore missing

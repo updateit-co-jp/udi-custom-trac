@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 48" role="img" aria-label="trac moon">
   <style>
     .ticket{fill:#1F2D52}.moon{fill:#D9A12B}.ink{fill:#F4E3B5}.perf{stroke:#F4E3B5}.word{fill:#1F2D52}
+    @media (prefers-color-scheme: dark){.ticket{fill:#34457A}.moon{fill:#B89654}.word{fill:#E9ECF5}}
   </style>
   <g transform="translate(32 24) scale(0.5)">
     <path class="ticket" d="M -52 -38 H 52 Q 60 -38 60 -30 V -8 A 8 8 0 0 0 60 8 V 30 Q 60 38 52 38 H -52 Q -60 38 -60 30 V 8 A 8 8 0 0 0 -60 -8 V -30 Q -60 -38 -52 -38 Z"/>

@@ -51,8 +51,7 @@ else:
         return formatter.get_style_defs(arg)
 
 
-# Pygments style used for the token colors when the browser prefers a dark
-# color scheme. Only the token colors are taken from it; the background
+# Pygments style used for the token colors in the effective dark theme. Only the token colors are taken from it; the background
 # comes from the dark palette of trac.css.
 DARK_STYLE = 'monokai'
 
@@ -75,11 +74,18 @@ def _get_dark_style_defs(arg):
         # otherwise leak outside of the code blocks.
         lines = [line for line in formatter.get_style_defs(arg).splitlines()
                  if any(line.startswith(a) for a in arg)]
+    scope = ':where(:root[data-trac-theme="dark"]) '
+
+    def scoped(selectors):
+        return ', '.join(scope + selector.strip()
+                         for selector in selectors.split(','))
+
     return '\n'.join([
-        '@media screen and (prefers-color-scheme: dark) {',
+        '@media screen {',
         '%s { background: var(--tm-surface, #171e37);'
-        ' color: var(--tm-fg, #e4e8f3) }' % ', '.join(arg),
-        *lines,
+        ' color: var(--tm-fg, #e4e8f3) }' % scoped(', '.join(arg)),
+        *(scoped(selectors) + ' {' + rule for line in lines
+          for selectors, sep, rule in [line.partition(' {')] if sep),
         '}'])
 
 

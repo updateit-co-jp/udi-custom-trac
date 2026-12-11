@@ -851,7 +851,11 @@ class Chrome(Component):
         if chrome['icon']:
             src = chrome['icon']['src']
             mimetype = chrome['icon']['mimetype']
-            add_link(req, 'icon', src, mimetype=mimetype)
+            attrs = {}
+            if self.env.project_icon == type(self.env).project_icon.default:
+                attrs['data-trac-dark-icon'] = req.href.chrome(
+                    'common', 'tracmoon_favicon_dark.svg')
+            add_link(req, 'icon', src, mimetype=mimetype, **attrs)
 
         # Logo image
         chrome['logo'] = self.get_logo_data(req.href, req.abs_href)
@@ -966,13 +970,11 @@ class Chrome(Component):
         if logo_src:
             # Use SVG in the header when the default site image is missing,
             # and keep the existing RSS image URL.
-            header_src = header_dark_src = None
+            header_src = None
             alt = self.logo_alt
             if logo_src == 'site/your_project_logo.png' and not os.path.isfile(
                     os.path.join(self.env.htdocs_dir, 'your_project_logo.png')):
                 header_src = href.chrome('common', 'tracmoon_logo.svg')
-                header_dark_src = href.chrome('common',
-                                              'tracmoon_logo_dark.svg')
                 if alt == type(self).logo_alt.default:
                     alt = 'trac moon'
             abs_href = abs_href or href
@@ -996,7 +998,6 @@ class Chrome(Component):
             }
             if header_src:
                 logo['header_src'] = header_src
-                logo['header_dark_src'] = header_dark_src
         else:
             logo = {'link': self.logo_link, 'alt': self.logo_alt}
         return logo

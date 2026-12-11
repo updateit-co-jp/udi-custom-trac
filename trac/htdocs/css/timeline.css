@@ -138,45 +138,45 @@
 }
 
 /* Dark mode, see the palette defined in trac.css */
-@media screen and (prefers-color-scheme: dark) {
- .timeline h2 {
+@media screen {
+ :where(:root[data-trac-theme="dark"]) .timeline h2 {
   background: var(--tm-surface-alt);
   border-bottom-color: var(--tm-border);
   box-shadow: .2em .3em .5em 0 var(--tm-shadow);
  }
- .timeline dl.unread { border-left-color: #2f8a55 }
- .timeline dt :link, .timeline dt :visited { color: var(--tm-fg) }
- .timeline dt :link:hover, .timeline dt :visited:hover {
+ :where(:root[data-trac-theme="dark"]) .timeline dl.unread { border-left-color: #2f8a55 }
+ :where(:root[data-trac-theme="dark"]) .timeline dt :link, :where(:root[data-trac-theme="dark"]) .timeline dt :visited { color: var(--tm-fg) }
+ :where(:root[data-trac-theme="dark"]) .timeline dt :link:hover, :where(:root[data-trac-theme="dark"]) .timeline dt :visited:hover {
   background-color: var(--tm-surface-hover);
   color: var(--tm-cream);
  }
- .timeline dt em { color: var(--tm-heading) }
- .timeline dt em.trac-parent-resource { color: var(--tm-fg) }
- .timeline dt .time { color: var(--tm-fg-faint) }
- .timeline dt .trac-author { color: var(--tm-fg-muted) }
- .timeline dt.highlight { background-color: var(--tm-highlight) }
- .timeline dd { color: var(--tm-fg-muted) }
- .timeline dd.changeset .changes { color: var(--tm-fg-faint) }
- .timeline dd.changeset .changes li div { border-color: var(--tm-border-strong) }
- .timeline dd.changeset .changes .add    { background: #2f8a55 }
- .timeline dd.changeset .changes .delete { background: #9c3b48 }
- .timeline dd.changeset .changes .edit   { background: #8a6a12 }
- .timeline dd.changeset .changes .copy   { background: #4f5fc4 }
- .timeline dd.changeset .changes .move   { background: #5d6788 }
- .timeline dt.changeset .trac-bookmark {
+ :where(:root[data-trac-theme="dark"]) .timeline dt em { color: var(--tm-heading) }
+ :where(:root[data-trac-theme="dark"]) .timeline dt em.trac-parent-resource { color: var(--tm-fg) }
+ :where(:root[data-trac-theme="dark"]) .timeline dt .time { color: var(--tm-fg-faint) }
+ :where(:root[data-trac-theme="dark"]) .timeline dt .trac-author { color: var(--tm-fg-muted) }
+ :where(:root[data-trac-theme="dark"]) .timeline dt.highlight { background-color: var(--tm-highlight) }
+ :where(:root[data-trac-theme="dark"]) .timeline dd { color: var(--tm-fg-muted) }
+ :where(:root[data-trac-theme="dark"]) .timeline dd.changeset .changes { color: var(--tm-fg-faint) }
+ :where(:root[data-trac-theme="dark"]) .timeline dd.changeset .changes li div { border-color: var(--tm-border-strong) }
+ :where(:root[data-trac-theme="dark"]) .timeline dd.changeset .changes .add    { background: #2f8a55 }
+ :where(:root[data-trac-theme="dark"]) .timeline dd.changeset .changes .delete { background: #9c3b48 }
+ :where(:root[data-trac-theme="dark"]) .timeline dd.changeset .changes .edit   { background: #8a6a12 }
+ :where(:root[data-trac-theme="dark"]) .timeline dd.changeset .changes .copy   { background: #4f5fc4 }
+ :where(:root[data-trac-theme="dark"]) .timeline dd.changeset .changes .move   { background: #5d6788 }
+ :where(:root[data-trac-theme="dark"]) .timeline dt.changeset .trac-bookmark {
   color: var(--tm-fg-muted);
   background: var(--tm-surface-alt);
   border-color: var(--tm-border-strong);
  }
- .timeline dt.changeset .head {
+ :where(:root[data-trac-theme="dark"]) .timeline dt.changeset .head {
   background: #1b3a2b;
   border-color: #2f7a58;
  }
- .timeline dt.changeset .tag {
+ :where(:root[data-trac-theme="dark"]) .timeline dt.changeset .tag {
   background: #3f3519;
   border-color: #8a7530;
  }
- .timeline dt.changeset .trac-bookmark {
+ :where(:root[data-trac-theme="dark"]) .timeline dt.changeset .trac-bookmark {
   background: #1d2f5a;
   border-color: #3f5aa0;
  }

@@ -277,6 +277,16 @@ class ChromeTestCase(unittest.TestCase):
         self.assertEqual('/trac.cgi/chrome/common/',
                          req.chrome['htdocs_location'])
 
+    def test_favicon_dark_variant_only_for_default_icon(self):
+        link, = MockRequest(self.env).chrome['links']['icon']
+        self.assertEqual('/trac.cgi/chrome/common/tracmoon_favicon_dark.svg',
+                         link['data-trac-dark-icon'])
+
+        self.env.config.set('project', 'icon', '/custom.png')
+        link, = MockRequest(self.env).chrome['links']['icon']
+        self.assertEqual('/custom.png', link['href'])
+        self.assertNotIn('data-trac-dark-icon', link)
+
     def test_logo(self):
         # Verify that no logo data is put in the HDF if no logo is configured
         req = MockRequest(self.env)
@@ -537,8 +547,6 @@ class ChromeTestCase2(unittest.TestCase):
         logo = req.chrome['logo']
         self.assertEqual('/trac.cgi/chrome/common/tracmoon_logo.svg',
                          logo['header_src'])
-        self.assertEqual('/trac.cgi/chrome/common/tracmoon_logo_dark.svg',
-                         logo['header_dark_src'])
         self.assertEqual('trac moon', logo['alt'])
         self.assertEqual('http://example.org/trac.cgi/chrome/site/'
                          'your_project_logo.png', logo['src_abs'])
@@ -547,7 +555,6 @@ class ChromeTestCase2(unittest.TestCase):
         create_file(os.path.join(self.env.htdocs_dir, 'your_project_logo.png'))
         logo = MockRequest(self.env).chrome['logo']
         self.assertNotIn('header_src', logo)
-        self.assertNotIn('header_dark_src', logo)
         self.assertEqual('/trac.cgi/chrome/site/your_project_logo.png',
                          logo['src'])
 

@@ -1,8 +1,5 @@
 (function($){
 
-  var colorScheme = window.matchMedia &&
-                    window.matchMedia('(prefers-color-scheme: dark)');
-
   function computeBoundsAndJustify(ctx, nodes, width, height) {
     var borderx = 20, bordery = 20, r = 7, h = 13;
     ctx.font = '13px Arial';
@@ -209,7 +206,7 @@
   }
 
   function drawGraphs() {
-    var darkMode = !!(colorScheme && colorScheme.matches);
+    var darkMode = document.documentElement.getAttribute('data-trac-theme') === 'dark';
     var inkColor = darkMode ? '#e4e8f3' : 'Black';
     var haloColor = darkMode ? '#10162a' : 'White';
     var colors = darkMode ?
@@ -262,10 +259,7 @@
   $.documentReady(function() {
     drawGraphs();
     // CSS follows OS changes automatically, but existing canvas pixels don't.
-    if (colorScheme && colorScheme.addEventListener)
-      colorScheme.addEventListener('change', drawGraphs);
-    else if (colorScheme && colorScheme.addListener)
-      colorScheme.addListener(drawGraphs);
+    document.addEventListener('trac:themechange', drawGraphs);
   });
 
 })(jQuery);

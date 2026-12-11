@@ -8309,3 +8309,15 @@ msgstr "添付ファイルを保存できなかったため、チケットは作
 #, python-format
 msgid "Could not find a unique name for %(file)s."
 msgstr "「%(file)s」に重複しない名前を付けられませんでした。"
+
+#: trac/templates/theme.html
+msgid "Theme: System"
+msgstr "テーマ: SYSTEM"
+
+#: trac/templates/theme.html
+msgid "Theme: Light"
+msgstr "テーマ: ライト"
+
+#: trac/templates/theme.html
+msgid "Theme: Dark"
+msgstr "テーマ: ダーク"

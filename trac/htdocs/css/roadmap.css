@@ -93,23 +93,23 @@ p.percent {
 .trac-groupprogress p.percent { margin-top: 3px; white-space: nowrap }
 
 /* Dark mode, see the palette defined in trac.css */
-@media screen and (prefers-color-scheme: dark) {
- table.progress {
+@media screen {
+ :where(:root[data-trac-theme="dark"]) table.progress {
   border-color: var(--tm-border-strong);
   box-shadow: .3em .3em .4em var(--tm-shadow);
  }
- table.progress td { background: var(--tm-surface-alt) }
- table.progress td.new { background: #8a7530 }
- table.progress td.closed { background: #2f8a55 }
- .milestone .info h2 {
+ :where(:root[data-trac-theme="dark"]) table.progress td { background: var(--tm-surface-alt) }
+ :where(:root[data-trac-theme="dark"]) table.progress td.new { background: #8a7530 }
+ :where(:root[data-trac-theme="dark"]) table.progress td.closed { background: #2f8a55 }
+ :where(:root[data-trac-theme="dark"]) .milestone .info h2 {
   background: var(--tm-surface-alt);
   border-bottom-color: var(--tm-border);
   box-shadow: .2em .3em .5em 0 var(--tm-shadow);
  }
- .milestone .info h2 :link, .milestone .info h2 :visited,
- .milestone .info h2 :link:hover, .milestone .info h2 :visited:hover {
+ :where(:root[data-trac-theme="dark"]) .milestone .info h2 :link, :where(:root[data-trac-theme="dark"]) .milestone .info h2 :visited,
+ :where(:root[data-trac-theme="dark"]) .milestone .info h2 :link:hover, :where(:root[data-trac-theme="dark"]) .milestone .info h2 :visited:hover {
   color: var(--tm-fg);
  }
- .milestone .info h2 em { color: var(--tm-heading) }
- .milestone .info .date { color: var(--tm-fg-muted) }
+ :where(:root[data-trac-theme="dark"]) .milestone .info h2 em { color: var(--tm-heading) }
+ :where(:root[data-trac-theme="dark"]) .milestone .info .date { color: var(--tm-fg-muted) }
 }

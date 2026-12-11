@@ -314,12 +314,13 @@ class PygmentsRendererTestCase(unittest.TestCase):
         selectors = ['div.code pre', 'table.code td']
         css = _get_dark_style_defs(selectors)
         lines = css.splitlines()
-        self.assertEqual('@media screen and (prefers-color-scheme: dark) {',
-                         lines[0])
+        self.assertEqual('@media screen {', lines[0])
         self.assertEqual('}', lines[-1])
-        self.assertIn('div.code pre, table.code td { '
+        scope = ':where(:root[data-trac-theme="dark"]) '
+        self.assertIn(scope + 'div.code pre, ' + scope + 'table.code td { '
                       'background: var(--tm-surface', css)
-        self.assertIn('div.code pre .k, table.code td .k {', css)
+        self.assertIn(scope + 'div.code pre .k, ' +
+                      scope + 'table.code td .k {', css)
 
     def test_dark_style_defs_old_api(self):
         """Only the scoped token rules are kept without the new API."""
@@ -339,7 +340,9 @@ class PygmentsRendererTestCase(unittest.TestCase):
         with mock.patch.object(trac_pygments, 'HtmlFormatter', OldFormatter):
             css = trac_pygments._get_dark_style_defs(
                 ['div.code pre', 'table.code td'])
-        self.assertIn('table.code td .k { color: #f92672 }', css)
+        scope = ':where(:root[data-trac-theme="dark"]) '
+        self.assertIn(scope + 'div.code pre .k, ' +
+                      scope + 'table.code td .k { color: #f92672 }', css)
         self.assertNotIn('line-height', css)
         self.assertNotIn('linenos', css)
 

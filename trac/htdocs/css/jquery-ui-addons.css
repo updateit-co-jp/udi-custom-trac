@@ -37,54 +37,58 @@
 .ui-timepicker-div .ui_tpicker_time .ui_tpicker_time_input { margin: 0; padding: 0 }
 
 /* Dark mode, see the palette defined in trac.css */
-@media screen and (prefers-color-scheme: dark) {
- .ui-timepicker-div .ui_tpicker_time .ui_tpicker_time_input:focus { border-bottom-color: var(--tm-gold) }
- .ui-widget-content, .ui-widget.ui-widget-content {
+@media screen {
+ :where(:root[data-trac-theme="dark"]) .ui-timepicker-div .ui_tpicker_time .ui_tpicker_time_input:focus { border-bottom-color: var(--tm-focus) }
+ :where(:root[data-trac-theme="dark"]) .ui-timepicker-div .ui_tpicker_time .ui_tpicker_time_input:focus-visible {
+  outline: 2px solid var(--tm-focus);
+  outline-offset: 2px;
+ }
+ :where(:root[data-trac-theme="dark"]) .ui-widget-content, :where(:root[data-trac-theme="dark"]) .ui-widget.ui-widget-content {
   background: var(--tm-surface);
   border-color: var(--tm-border-strong);
   color: var(--tm-fg);
  }
- .ui-widget-content a { color: var(--tm-link) }
- .ui-widget-header {
+ :where(:root[data-trac-theme="dark"]) .ui-widget-content a { color: var(--tm-link) }
+ :where(:root[data-trac-theme="dark"]) .ui-widget-header {
   background: var(--tm-surface-alt);
   border-color: var(--tm-border-strong);
   color: var(--tm-fg);
  }
- .ui-widget-header a { color: var(--tm-fg) }
- .ui-state-default, .ui-widget-content .ui-state-default,
- .ui-widget-header .ui-state-default {
+ :where(:root[data-trac-theme="dark"]) .ui-widget-header a { color: var(--tm-fg) }
+ :where(:root[data-trac-theme="dark"]) .ui-state-default, :where(:root[data-trac-theme="dark"]) .ui-widget-content .ui-state-default,
+ :where(:root[data-trac-theme="dark"]) .ui-widget-header .ui-state-default {
   background: var(--tm-surface-alt);
   border-color: var(--tm-border);
   color: var(--tm-fg);
  }
- .ui-state-default a, .ui-state-default a:link, .ui-state-default a:visited { color: var(--tm-fg) }
- .ui-state-hover, .ui-widget-content .ui-state-hover,
- .ui-widget-header .ui-state-hover, .ui-state-focus,
- .ui-widget-content .ui-state-focus, .ui-widget-header .ui-state-focus {
+ :where(:root[data-trac-theme="dark"]) .ui-state-default a, :where(:root[data-trac-theme="dark"]) .ui-state-default a:link, :where(:root[data-trac-theme="dark"]) .ui-state-default a:visited { color: var(--tm-fg) }
+ :where(:root[data-trac-theme="dark"]) .ui-state-hover, :where(:root[data-trac-theme="dark"]) .ui-widget-content .ui-state-hover,
+ :where(:root[data-trac-theme="dark"]) .ui-widget-header .ui-state-hover, :where(:root[data-trac-theme="dark"]) .ui-state-focus,
+ :where(:root[data-trac-theme="dark"]) .ui-widget-content .ui-state-focus, :where(:root[data-trac-theme="dark"]) .ui-widget-header .ui-state-focus {
   background: var(--tm-surface-hover);
   border-color: var(--tm-border-strong);
   color: var(--tm-cream);
  }
- .ui-state-hover a, .ui-state-hover a:hover, .ui-state-hover a:link,
- .ui-state-hover a:visited { color: var(--tm-cream) }
- .ui-state-active, .ui-widget-content .ui-state-active,
- .ui-widget-header .ui-state-active {
+ :where(:root[data-trac-theme="dark"]) .ui-state-hover a, :where(:root[data-trac-theme="dark"]) .ui-state-hover a:hover, :where(:root[data-trac-theme="dark"]) .ui-state-hover a:link,
+ :where(:root[data-trac-theme="dark"]) .ui-state-hover a:visited { color: var(--tm-cream) }
+ :where(:root[data-trac-theme="dark"]) .ui-state-active, :where(:root[data-trac-theme="dark"]) .ui-widget-content .ui-state-active,
+ :where(:root[data-trac-theme="dark"]) .ui-widget-header .ui-state-active {
   background: var(--tm-surface-select);
   border-color: var(--tm-gold);
   color: var(--tm-cream);
  }
- .ui-state-active a, .ui-state-active a:link, .ui-state-active a:visited { color: var(--tm-cream) }
- .ui-state-highlight, .ui-widget-content .ui-state-highlight {
+ :where(:root[data-trac-theme="dark"]) .ui-state-active a, :where(:root[data-trac-theme="dark"]) .ui-state-active a:link, :where(:root[data-trac-theme="dark"]) .ui-state-active a:visited { color: var(--tm-cream) }
+ :where(:root[data-trac-theme="dark"]) .ui-state-highlight, :where(:root[data-trac-theme="dark"]) .ui-widget-content .ui-state-highlight {
   background: var(--tm-highlight);
   border-color: #8a7530;
   color: var(--tm-cream);
  }
- .ui-datepicker .ui-datepicker-today a, .ui-datepicker td .ui-state-highlight { color: var(--tm-cream) }
- .ui-datepicker .ui-datepicker-other-month .ui-state-default { color: var(--tm-fg-faint) }
- .ui-menu-item-wrapper.ui-state-active { background: var(--tm-surface-select); border-color: var(--tm-gold) }
- .ui-widget-overlay { background: #000; opacity: .6 }
- .ui-icon, .ui-widget-content .ui-icon, .ui-widget-header .ui-icon,
- .ui-state-default .ui-icon, .ui-state-hover .ui-icon, .ui-state-active .ui-icon {
+ :where(:root[data-trac-theme="dark"]) .ui-datepicker .ui-datepicker-today a, :where(:root[data-trac-theme="dark"]) .ui-datepicker td .ui-state-highlight { color: var(--tm-cream) }
+ :where(:root[data-trac-theme="dark"]) .ui-datepicker .ui-datepicker-other-month .ui-state-default { color: var(--tm-fg-faint) }
+ :where(:root[data-trac-theme="dark"]) .ui-menu-item-wrapper.ui-state-active { background: var(--tm-surface-select); border-color: var(--tm-gold) }
+ :where(:root[data-trac-theme="dark"]) .ui-widget-overlay { background: #000; opacity: .6 }
+ :where(:root[data-trac-theme="dark"]) .ui-icon, :where(:root[data-trac-theme="dark"]) .ui-widget-content .ui-icon, :where(:root[data-trac-theme="dark"]) .ui-widget-header .ui-icon,
+ :where(:root[data-trac-theme="dark"]) .ui-state-default .ui-icon, :where(:root[data-trac-theme="dark"]) .ui-state-hover .ui-icon, :where(:root[data-trac-theme="dark"]) .ui-state-active .ui-icon {
   filter: invert(1) brightness(.9);
  }
 }
