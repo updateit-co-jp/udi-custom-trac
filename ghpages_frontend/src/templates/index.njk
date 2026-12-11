@@ -8,6 +8,7 @@
   <div class="wrap masthead-grid">
     <div>
       <p class="top-label">Trac フォーク版</p>
+      <img class="masthead-logo" src="udi-trac-logo.svg" alt="UDI-trac" width="236" height="73">
       <h1>{{ site.name }}</h1>
       <p class="masthead-lead">
         本家 Trac 1.7.1 を基にした、update it のフォーク版です。
@@ -45,7 +46,29 @@
         <time datetime="{{ rel.date }}">{{ rel.date }}</time>
         <div>
           <a href="{{ tagUrl }}" rel="noopener"><strong>{{ rel.tag }}</strong> を公開</a>
+          <p>前回の公開（v1.8.0-dev-20261209）以降に反映した主な変更です。</p>
+          <ul class="plain-list">
+            <li>チケットの説明・コメントを Markdown でも編集でき、書式ボタンと添付画像の挿入に対応</li>
+            <li>チケット添付一覧に操作メニューを追加（コメントへの画像・リンク挿入、削除）</li>
+            <li>検索結果の表示密度を改善し、本文の抜粋を必要なときだけ表示</li>
+            <li>アプリのロゴとフッターを UDI-trac 仕様に変更、<code>trac.ini</code> の <code>[fonts]</code> でフォントを設定可能</li>
+            <li>折りたたんだリポジトリのフォルダが再表示される問題や、Wiki の前後ナビゲーションなどの不具合を修正</li>
+            <li>チケット履歴・ZIP ダウンロード・ロードマップの iCalendar 出力などを高速化</li>
+          </ul>
           <p><a href="{{ tagUrl }}" rel="noopener">リリースノートと wheel</a></p>
+        </div>
+      </li>
+      <li>
+        <time datetime="2026-12-09">2026-12-09</time>
+        <div>
+          <a href="{{ site.releasesUrl }}/tag/v1.8.0-dev-20261209" rel="noopener"><strong>v1.8.0-dev-20261209</strong> を公開</a>
+          <p>前回の公開以降に反映した主な変更です。</p>
+          <ul class="plain-list">
+            <li>認証 Cookie をハッシュ化して保存（更新前に <code>trac-admin upgrade</code> が必要）</li>
+            <li>HTTPS で発行する Cookie に <code>Secure</code> を設定し、不正な Basic 認証ヘッダーは 401 を返す</li>
+            <li>SMTP の STARTTLS でサーバー証明書とホスト名を検証</li>
+            <li>チケット画面の添付フォームでドラッグ＆ドロップによるアップロードに対応</li>
+          </ul>
         </div>
       </li>
       <li>
