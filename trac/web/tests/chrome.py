@@ -555,6 +555,8 @@ class ChromeTestCase2(unittest.TestCase):
         logo = req.chrome['logo']
         self.assertEqual('/trac.cgi/chrome/common/tracmoon_logo.svg',
                          logo['header_src'])
+        self.assertEqual('/trac.cgi/chrome/common/tracmoon_logo_dark.svg',
+                         logo['header_dark_src'])
         self.assertEqual('trac moon', logo['alt'])
         self.assertEqual('http://example.org/trac.cgi/chrome/site/'
                          'your_project_logo.png', logo['src_abs'])
@@ -563,6 +565,7 @@ class ChromeTestCase2(unittest.TestCase):
         create_file(os.path.join(self.env.htdocs_dir, 'your_project_logo.png'))
         logo = MockRequest(self.env).chrome['logo']
         self.assertNotIn('header_src', logo)
+        self.assertNotIn('header_dark_src', logo)
         self.assertEqual('/trac.cgi/chrome/site/your_project_logo.png',
                          logo['src'])
 

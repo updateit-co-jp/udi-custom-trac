@@ -52,6 +52,14 @@
       if (icon.getAttribute("href") !== iconUrl)
         icon.setAttribute("href", iconUrl);
     }
+    document.querySelectorAll("img[data-trac-dark-src]").forEach(function (img) {
+      if (!img.hasAttribute("data-trac-light-src"))
+        img.setAttribute("data-trac-light-src", img.getAttribute("src"));
+      var src = theme === "dark" ? img.getAttribute("data-trac-dark-src") :
+                                   img.getAttribute("data-trac-light-src");
+      if (img.getAttribute("src") !== src)
+        img.setAttribute("src", src);
+    });
     if (button) {
       button.querySelectorAll("[data-mode]").forEach(function (label) {
         label.hidden = label.getAttribute("data-mode") !== mode;

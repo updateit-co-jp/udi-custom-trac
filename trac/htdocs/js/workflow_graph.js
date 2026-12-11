@@ -208,8 +208,12 @@
   var printing = false;
 
   function drawGraphs() {
-    var darkMode = !printing &&
-                   document.documentElement.getAttribute('data-trac-theme') === 'dark';
+    // Without theme.js (e.g. a custom theme.html) follow the OS setting.
+    var theme = document.documentElement.getAttribute('data-trac-theme');
+    if (!theme && window.matchMedia)
+      theme = window.matchMedia('(prefers-color-scheme: dark)').matches ?
+              'dark' : 'light';
+    var darkMode = !printing && theme === 'dark';
     var inkColor = darkMode ? '#e4e8f3' : 'Black';
     var haloColor = darkMode ? '#10162a' : 'White';
     var colors = darkMode ?

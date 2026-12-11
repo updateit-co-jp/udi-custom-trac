@@ -52,8 +52,9 @@ else:
         return formatter.get_style_defs(arg)
 
 
-# Pygments style used for the token colors in the effective dark theme. Only the token colors are taken from it; the background
-# comes from the dark palette of trac.css.
+# Pygments style used for the token colors in the effective dark theme.
+# Only the token colors are taken from it; the background comes from the
+# dark palette of trac.css.
 DARK_STYLE = 'monokai'
 
 
