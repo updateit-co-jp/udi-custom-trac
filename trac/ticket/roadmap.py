@@ -502,6 +502,10 @@ class RoadmapModule(Component):
         milestones = [m for m in milestones
                       if 'MILESTONE_VIEW' in req.perm(m.resource)]
 
+        if req.args.get('format') == 'ics':
+            self._render_ics(req, milestones)
+            return
+
         stats = []
         queries = []
 
@@ -512,11 +516,6 @@ class RoadmapModule(Component):
             stat = get_ticket_stats(self.stats_provider, tickets)
             stats.append(milestone_stats_data(self.env, req, stat,
                                               milestone.name))
-            # milestone['tickets'] = tickets  # for the iCalendar view
-
-        if req.args.get('format') == 'ics':
-            self._render_ics(req, milestones)
-            return
 
         # FIXME should use the 'webcal:' scheme, probably
         username = None
