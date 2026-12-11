@@ -596,6 +596,55 @@ class TestTicketDropOnComment(TicketEditorDropTestCase):
             '#changelog .comment a[href*="notes.txt"]').get_attribute('href'))
 
 
+class TestTicketDropInsertHandlerFailure(TicketEditorDropTestCase):
+
+    def runTest(self):
+        """An insertion handler failure does not strand the comment draft."""
+        tid = self._tester.create_ticket()
+        self._tester.go_to_ticket(tid)
+        self.expand_modify_ticket()
+        editor = self.find('#comment')
+        self.type_text('#comment', 'Keep this comment')
+        self.driver.execute_script("""
+          jQuery(arguments[0]).off('trac:attachment-uploaded')
+            .on('trac:attachment-uploaded', function() { throw new Error(); });
+        """, editor)
+        self.drop_files('#comment', 'insert-error.png')
+        self.wait(lambda d: self.find('#comment + p.error').is_displayed())
+        self.wait(lambda d: len(self.find_all('#attachments .trac-attachment-name')) == 2)
+        self.assertEqual('Keep this comment', editor.get_property('value'))
+        tc.submit('submit')
+        tc.url(r'.*/ticket/%s#comment:1' % tid)
+        self.assertIn('Keep this comment', self.find('#changelog .comment').text)
+
+
+class TestTicketDropReadOnlyTimeout(TicketEditorDropTestCase):
+
+    def runTest(self):
+        """An editor that stays read-only releases the insertion queue."""
+        tid = self._tester.create_ticket()
+        self._tester.go_to_ticket(tid)
+        self.expand_modify_ticket()
+        editor = self.find('#comment')
+        self.type_text('#comment', 'Keep this draft')
+        # Set readOnly synchronously after drop, before an upload can complete.
+        self.driver.execute_script("""
+          var editor = arguments[0];
+          var transfer = new DataTransfer();
+          transfer.items.add(new File(['notes'], 'wait.txt', {type: 'text/plain'}));
+          editor.dispatchEvent(new DragEvent('drop', {
+            bubbles: true, cancelable: true, dataTransfer: transfer
+          }));
+          editor.readOnly = true;
+        """, editor)
+        self.wait(lambda d: self.find('#comment + p.error').is_displayed())
+        self.driver.execute_script('arguments[0].readOnly = false;', editor)
+        self.assertEqual('Keep this draft', editor.get_property('value'))
+        tc.submit('submit')
+        tc.url(r'.*/ticket/%s#comment:1' % tid)
+        self.assertIn('Keep this draft', self.find('#changelog .comment').text)
+
+
 class TestTicketDropOnNewDescription(TicketEditorDropTestCase):
 
     def runTest(self):
@@ -2601,6 +2650,8 @@ def functionalSuite(suite=None):
     suite.addTest(TestTicketMarkdownComment())
     suite.addTest(TestTicketMarkdownAttachment())
     suite.addTest(TestTicketDropOnComment())
+    suite.addTest(TestTicketDropInsertHandlerFailure())
+    suite.addTest(TestTicketDropReadOnlyTimeout())
     suite.addTest(TestTicketDropOnNewDescription())
     suite.addTest(TestTicketAttachmentRefreshUsesFragment())
     suite.addTest(TestTicketMarkdownEditComment())

@@ -89,27 +89,50 @@ jQuery(function($) {
     uploadNext();
   }
 
+  var insertWarning = $("<p class='attachment-dnd-status error' role='status'></p>")
+    .hide();
+  if (comment)
+    insertWarning.insertAfter(comment);
+
   function insertUploadedFile(editor, result) {
-    function insert() {
-      var ext = result.filename.split('.').pop().toLowerCase();
-      result.image = cfg.image_extensions.indexOf(ext) !== -1 &&
-                     result.filename.indexOf('.') !== -1;
-      $(editor).triggerHandler('trac:attachment-uploaded', [result]);
-      pendingInsertions--;
+    var observer, timer, settled = false;
+    function settle(shouldInsert) {
+      if (settled)
+        return;
+      settled = true;
+      clearTimeout(timer);
+      if (observer)
+        observer.disconnect();
+      try {
+        if (!shouldInsert || !editor.isConnected || editor.disabled)
+          throw new Error();
+        var ext = result.filename.split('.').pop().toLowerCase();
+        result.image = cfg.image_extensions.indexOf(ext) !== -1 &&
+                       result.filename.indexOf('.') !== -1;
+        $(editor).triggerHandler('trac:attachment-uploaded', [result]);
+      } catch (e) {
+        insertWarning.text(_("Attached %(file)s, but could not insert it. Use the attachment menu to insert it without uploading again.",
+                            {file: result.filename})).show();
+      } finally {
+        pendingInsertions--;
+      }
     }
 
     if (!editor.readOnly) {
-      insert();
-    } else {
-      // A format switch temporarily makes the editor read-only. Insert in
-      // the new format after it finishes, not into the draft being replaced.
-      var observer = new MutationObserver(function() {
-        if (!editor.readOnly) {
-          observer.disconnect();
-          insert();
-        }
+      settle(true);
+      return;
+    }
+    // Wait briefly for an in-flight format switch, but never lock comment
+    // submission indefinitely if the editor is replaced or stays read-only.
+    try {
+      observer = new MutationObserver(function() {
+        if (!editor.readOnly)
+          settle(true);
       });
       observer.observe(editor, {attributes: true, attributeFilter: ['readonly']});
+      timer = setTimeout(function() { settle(false); }, 5000);
+    } catch (e) {
+      settle(false);
     }
   }
 
@@ -154,6 +177,8 @@ jQuery(function($) {
     var xhr = new XMLHttpRequest();
     xhr.open('POST', cfg.href, true);
     xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    if (entry.editor)
+      xhr.timeout = 120000;
     xhr.upload.onprogress = function(event) {
       if (event.lengthComputable)
         progress.val(Math.round(event.loaded * 100 / event.total));
@@ -187,13 +212,28 @@ jQuery(function($) {
         panelFailed = true;
       failures.push(file.name + ': ' + _("Network error"));
     };
+    xhr.ontimeout = function() {
+      if (entry.fromPanel)
+        panelFailed = true;
+      failures.push(file.name + ': ' +
+                    _("Upload timed out. Check the attachment list before retrying."));
+    };
+    var finished = false;
     xhr.onloadend = function() {
+      if (finished)
+        return;
+      finished = true;
       if (entry.editor && !attached)
         pendingInsertions--;
       uploading = false;
       uploadNext();
     };
-    xhr.send(form);
+    try {
+      xhr.send(form);
+    } catch (e) {
+      xhr.onerror();
+      xhr.onloadend();
+    }
   }
 
   function finish() {

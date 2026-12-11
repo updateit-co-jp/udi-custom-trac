@@ -436,3 +436,10 @@ msgstr "プレビューを読み込めませんでした。"
 
 msgid "Could not confirm ticket creation. Check whether it was created before trying again."
 msgstr "チケットの作成を確認できませんでした。再試行する前に、作成済みか確認してください。"
+
+#, python-format
+msgid "Attached %(file)s, but could not insert it. Use the attachment menu to insert it without uploading again."
+msgstr "「%(file)s」は添付済みですが、本文に挿入できませんでした。再アップロードせず、添付ファイルのメニューから挿入してください。"
+
+msgid "Upload timed out. Check the attachment list before retrying."
+msgstr "アップロードがタイムアウトしました。再試行する前に添付ファイル一覧を確認してください。"
