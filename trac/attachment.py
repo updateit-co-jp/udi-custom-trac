@@ -574,13 +574,16 @@ class AttachmentModule(Component):
     def _render_view(self, req, attachment):
         req.perm(attachment.resource).require('ATTACHMENT_VIEW')
         can_delete = 'ATTACHMENT_DELETE' in req.perm(attachment.resource)
-        req.check_modified(attachment.date, str(can_delete))
+        format = req.args.get('format')
+        encoding = req.args.get('encoding')
+        variant = (str(can_delete) if format in ('raw', 'txt', 'zip') else
+                   [can_delete, encoding])
+        req.check_modified(attachment.date, variant)
 
         data = {'mode': 'view',
                 'title': get_resource_name(self.env, attachment.resource),
                 'attachment': attachment}
 
-        format = req.args.get('format')
         with attachment.open() as fd:
             if format == 'zip':
                 self._download_as_zip(req, attachment.resource.parent,
@@ -630,7 +633,8 @@ class AttachmentModule(Component):
             data['preview'] = mimeview.preview_data(
                 web_context(req, attachment.resource), fd,
                 os.fstat(fd.fileno()).st_size, mime_type,
-                attachment.filename, raw_href, annotations=['lineno'])
+                attachment.filename, raw_href, annotations=['lineno'],
+                encoding_query=('marks',))
             return data
 
     def _format_link(self, formatter, ns, target, label):

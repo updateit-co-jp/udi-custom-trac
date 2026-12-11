@@ -1,0 +1,11 @@
+{# Copyright (c) 2026 update it, Inc.
+   Licensed under the terms in COPYING.
+#}
+<label for="trac-viewer-encoding">${_("Text encoding:")}</label>
+<select id="trac-viewer-encoding" name="encoding">
+  <option value="auto"${{'selected': encoding_choice == 'auto'}|htmlattr}>${_("Automatic")}</option>
+  <option value="system"${{'selected': encoding_choice == 'system'}|htmlattr}>${_("System default")}</option>
+  # for value, label in encoding_options.items():
+  <option value="${value}"${{'selected': encoding_choice == value}|htmlattr}>${label}</option>
+  # endfor
+</select>
