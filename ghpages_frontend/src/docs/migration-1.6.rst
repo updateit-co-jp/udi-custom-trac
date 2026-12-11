@@ -227,7 +227,7 @@ Trac は Subversion のリポジトリを直接読むためです。
    uv python install 3.14
    uv python find 3.14 --managed-python
    uv venv --no-project --python 3.14 --managed-python .venv
-   uv pip install --python .venv/bin/python /home/trac/udi-custom-trac/trac-X.Y.Z-py3-none-any.whl Babel passlib
+   uv pip install --python .venv/bin/python /home/trac/udi-custom-trac/"trac-X.Y.Z-py3-none-any.whl[markdown]" Babel passlib
    uv pip check --python .venv/bin/python
    uv run --no-project trac-admin --version
    uv run --no-project tracd --version
@@ -235,6 +235,10 @@ Trac は Subversion のリポジトリを直接読むためです。
 - ``uv python find`` が ``/opt/uv-python/`` 配下を指し、OS の Python ではないことを確認します。
   ``uv python install`` のあとに、``~/.local/bin`` が PATH にないという警告が出ても、この構成では使わないので無視できます。
 - 表示された Trac のバージョンが選んだ wheel と一致することを確認します。
+- ``[markdown]`` は ``markdown-it-py`` を一緒に入れるオプションで、これがあるとチケットの説明・コメントを
+  Markdown でも編集できます（本家 Trac 1.6 にはない機能です）。``trac.ini`` の設定は不要で、
+  保存形式は従来どおり Trac Wiki なので、移行したチケットはそのまま Markdown に切り替えて編集できます。
+  確認は ``uv run --no-project python -c "import markdown_it"`` で行います。
 - ``passlib`` は、旧 htpasswd に DES crypt、SHA-256、SHA-512、bcrypt が混在する場合に必要です。
   bcrypt を使う場合は、インストール手順と同様に ``bcrypt<4.1.0`` も導入します。
   ``$apr1$`` だけなら不要ですが、入れておいて問題はありません。
@@ -443,7 +447,8 @@ OS ユーザーが異なる場合は、OS 管理者が新環境側の所有者�
 
 - ``upgrade`` は既定で、更新前の DB を ``db/`` にバックアップします。仮想マシンのスナップショットなどで戻せる場合は、
   ``upgrade --no-backup`` でバックアップを省けます。
-- ``wiki upgrade`` で、同梱 Wiki のヘルプを更新します。
+- ``wiki upgrade`` で、同梱 Wiki のヘルプを更新します。Markdown の書き方を説明する
+  ``MarkdownFormatting`` ページもここで追加されます。
 - ``repository list`` で、リポジトリのパスが新環境に合っていることを確認します。
   Subversion では、``svnlook youngest /path/to/repos/repo`` の値と、Trac の DB が記録している最新リビジョンが
   一致することも確認します。DB のほうが新しいと、手順 3 の取得時点がずれています。

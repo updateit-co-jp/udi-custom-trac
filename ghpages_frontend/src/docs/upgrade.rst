@@ -53,7 +53,11 @@ PostgreSQL や MySQL を使っている場合はデータベースの復元手�
 
 .. code-block::
 
-   uv pip install --python .venv/bin/python --upgrade /path/to/trac-X.Y.Z-py3-none-any.whl
+   uv pip install --python .venv/bin/python --upgrade "/path/to/trac-X.Y.Z-py3-none-any.whl[markdown]"
+
+``[markdown]`` は、チケットの Markdown 編集に必要な ``markdown-it-py`` を一緒に入れるオプションです。
+以前の wheel を ``[markdown]`` なしで入れていた環境でも、これを付けて更新すると Markdown モードが有効になります。
+``trac.ini`` の変更は不要です。
 
 Python も切り替える場合は、上で用意した新しい作業ディレクトリで以降のコマンドを実行し、
 ``trac.service`` の ``WorkingDirectory`` をそのディレクトリに更新します。
@@ -77,6 +81,7 @@ Python も切り替える場合は、上で用意した新しい作業ディレ�
 
 同梱 Wiki ドキュメントを更新する場合は、続けて
 ``uv run --no-project trac-admin "$PWD/project" wiki upgrade`` を実行します。
+Markdown の書き方を説明する ``MarkdownFormatting`` ページは、このコマンドで既存のプロジェクトに追加されます。
 ``upgrade`` が失敗した場合は、サービスを停止したままエラーを確認します。
 
 再起動と確認
