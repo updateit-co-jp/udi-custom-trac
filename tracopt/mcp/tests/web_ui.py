@@ -17,6 +17,7 @@ from trac.web.api import RequestDone
 from trac.wiki.model import WikiPage
 from trac.wiki.web_ui import WikiModule
 
+from tracopt.mcp.service import ToolService
 from tracopt.mcp.web_ui import TracMCPModule
 
 
@@ -143,6 +144,19 @@ class TracMCPTestCase(unittest.TestCase):
         self.env.config.set('trac', 'debug_sql', 'true')
         self.assertEqual(503, self._send(request)[0])
 
+    def test_invalid_base_url_port_returns_json_503(self):
+        request = dict(jsonrpc='2.0', id=1, method='tools/list')
+        for port in ('abc', '65536'):
+            self.env.config.set('trac', 'base_url',
+                                'https://trac.example.invalid:%s/projects/a'
+                                % port)
+            for headers in ({}, {'HTTP_ORIGIN': 'https://trac.example.invalid'}):
+                with self.subTest(port=port, origin=headers):
+                    status, response = self._send(request, headers=headers)
+                    self.assertEqual(503, status)
+                    self.assertEqual('MCP public URL is not configured.',
+                                     response['error']['message'])
+
     def test_strict_input_and_transport_limits(self):
         self.assertEqual(400, self._send(raw=b'{"jsonrpc":"2.0","id":1,"id":2}')[0])
         self.assertEqual(400, self._send(raw=b'{"value":NaN}')[0])
@@ -242,6 +256,29 @@ class TracMCPTestCase(unittest.TestCase):
         self.assertEqual(t1.isoformat(), result['structuredContent']['fields']['changetime'])
         self.assertEqual([], self._call('trac_search', {'query': 'hidden-secret-term'})
                          ['structuredContent']['items'])
+
+    def test_visible_update_after_a_newer_change_is_deleted_between_batches(self):
+        ticket = self._ticket('visible date')
+        times = [self.clock + timedelta(seconds=n) for n in (1, 2, 3)]
+        for when in times:
+            ticket.save_changes('maintainer', 'comment', when=when)
+
+        original_rows = ToolService._rows
+        first_batch = True
+
+        def rows(service, sql, args=()):
+            nonlocal first_batch
+            result = original_rows(service, sql, args)
+            if first_batch:
+                first_batch = False
+                ticket.delete_change(cnum=3, when=times[-1] + timedelta(seconds=1))
+            return result
+
+        with patch('tracopt.mcp.service._BATCH_SIZE', 2), \
+             patch.object(ToolService, '_rows', rows):
+            result = self._call('trac_get_ticket', {'ticket_id': ticket.id})
+        fields = result['structuredContent']['fields']
+        self.assertEqual(times[0].isoformat(), fields['changetime'])
 
     def test_long_body_and_page_have_bounded_responses(self):
         ticket = self._ticket('日本語' * 7000)

@@ -182,12 +182,15 @@ class ToolService:
     def _visible_ticket_update(self, ticket):
         # The cached changetime includes updates to comments the requester
         # may not see. Use the newest *visible* change, or creation time.
-        skip = 0
+        # (ticket, time, field) is unique. With ticket and field fixed,
+        # continue below the last timestamp, even if newer rows are deleted.
+        before = 2 ** 63 - 1
         while True:
             rows = self._rows("""SELECT time, oldvalue FROM ticket_change
                                   WHERE ticket=%s AND field='comment'
-                                  ORDER BY time DESC LIMIT %s OFFSET %s""",
-                              (ticket.id, _BATCH_SIZE, skip))
+                                    AND time < %s
+                                  ORDER BY time DESC LIMIT %s""",
+                              (ticket.id, before, _BATCH_SIZE))
             for timestamp, number in rows:
                 self._check_time()
                 cnum = self._comment_number(number)
@@ -195,7 +198,7 @@ class ToolService:
                     return _iso(from_utimestamp(timestamp))
             if len(rows) < _BATCH_SIZE:
                 return _iso(ticket['time'])
-            skip += len(rows)
+            before = rows[-1][0]
 
     def _source_url(self, resource, **kw):
         return get_resource_url(self.env, resource, self.href, **kw)
