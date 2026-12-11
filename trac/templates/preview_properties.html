@@ -1,0 +1,8 @@
+{# Copyright (c) 2026 update it, Inc.
+   Licensed under the terms in COPYING.
+#}
+<label for="trac-properties-unicode">${_("Unicode escapes")}</label>
+<select id="trac-properties-unicode" name="properties_unicode">
+  <option value="original"${{'selected': properties_unicode != 'converted'}|htmlattr}>${_("Original")}</option>
+  <option value="converted"${{'selected': properties_unicode == 'converted'}|htmlattr}>${_("Auto-converted")}</option>
+</select>

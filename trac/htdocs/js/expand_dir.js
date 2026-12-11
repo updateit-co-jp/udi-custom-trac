@@ -124,6 +124,20 @@
       enableExpandDir(tr, loading_row, qargs);
       tr.after(loading_row);
 
+      function showLoadError() {
+        if (tr.hasClass("collapsed")) {
+          // Retry when a failed request finishes after the user folded it.
+          loading_row.remove();
+          tr.removeClass("collapsed");
+          return;
+        }
+        loading_row.find("span.loading")
+          .text("")
+          .append("<i>" + _("(error)") + "</i>")
+          .removeClass("loading");
+        loading_row.addClass("error");
+      }
+
       // XHR for getting the rows corresponding to the folder entries
       $.ajax({
         type: "GET",
@@ -131,21 +145,18 @@
         data: qargs,
         dataType: "html",
         success: function(data) {
-          // Safari 3.1.1 has some trouble reconstructing HTML snippets
-          // bigger than 50k - splitting in rows before building DOM nodes
-          var rows = data.replace(/^<!DOCTYPE[^>]+>/, "").split("</tr>");
-          rows = $.grep(rows, function(row) { return /\S/.test(row); });
+          var html = (data || "").trim()
+            .replace(/^<!DOCTYPE[^>]+>/i, "").trim();
+          var rows = $($.parseHTML(html)).filter("tr");
           if (rows.length) {
             var visible = tr.is(":visible") && expander.hasClass("expanded");
-            $.each(rows, function(_, markup) {
-              var row = $(markup + "</tr>");
-              row.children("td." + td_class).css("padding-left", depth);
-              if (!visible)
-                row.hide();
-              loading_row.before(row);
-              enableExpandDir(tr, row, qargs, visible ? autoexpand : null);
-            });
-            loading_row.remove();
+            rows.children("td." + td_class).css("padding-left", depth);
+            if (!visible)
+              rows.hide();
+            loading_row.replaceWith(rows);
+            enableExpandDir(tr, rows, qargs, visible ? autoexpand : null);
+          } else if (html) {
+            showLoadError();
           } else {
             loading_row.find("span.loading")
               .text("")
@@ -153,20 +164,7 @@
               .removeClass("loading");
           }
         },
-        error: function(req, err, exc) {
-          if (tr.hasClass("collapsed")) {
-            // The next expansion should retry instead of reopening an error
-            // that arrived after the user folded the directory.
-            loading_row.remove();
-            tr.removeClass("collapsed");
-            return;
-          }
-          loading_row.find("span.loading")
-            .text("")
-            .append("<i>" + _("(error)") + "</i>")
-            .removeClass("loading");
-          loading_row.addClass("error");
-        }
+        error: showLoadError
       });
     }
     expander.attr("title", _("Fold directory"));

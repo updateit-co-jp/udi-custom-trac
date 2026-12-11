@@ -11,13 +11,14 @@
 # individuals. For the exact contribution history, see the revision
 # history and logs, available at https://trac.edgewall.org/.
 
+import io
 import unittest
 from unittest.mock import Mock, patch
 
 from trac.core import TracError
 from trac.resource import Resource
 from trac.test import EnvironmentStub, MockRequest, makeSuite
-from trac.versioncontrol.api import RepositoryManager
+from trac.versioncontrol.api import Changeset, Node, RepositoryManager
 from trac.versioncontrol.web_ui.changeset import AnyDiffModule, ChangesetModule
 from trac.web.api import RequestDone
 
@@ -32,6 +33,46 @@ class ChangesetModuleTestCase(unittest.TestCase):
         """Test for regression of https://trac.edgewall.org/ticket/11599."""
         req = MockRequest(self.env, args={'new_path': '/'})
         self.assertRaises(TracError, self.cm.process_request, req)
+
+    def test_properties_diff_view_modes(self):
+        repos = Mock(reponame='', resource=Resource('repository', ''),
+                     display_rev=str, short_rev=str, normalize_rev=int,
+                     normalize_path=lambda path: path.lstrip('/'))
+
+        def node(path, rev, text):
+            return Mock(path=path, created_path=path, rev=rev, created_rev=rev,
+                        content_type='text/plain',
+                        resource=repos.resource.child('source', path, rev),
+                        is_viewable=Mock(return_value=True),
+                        get_properties=Mock(return_value={}),
+                        get_content_length=Mock(return_value=len(text)),
+                        get_content=Mock(side_effect=lambda: io.BytesIO(text)))
+
+        def change(path):
+            return (node(path, 1, br'msg=\u524d\u63d0'),
+                    node(path, 2, br'msg=\u5909\u66f4'),
+                    Node.FILE, Changeset.EDIT)
+
+        repos.get_changes.return_value = [change('messages_ja.properties'),
+                                          change('messages.txt')]
+        for mode in ('original', 'converted'):
+            with self.subTest(mode=mode):
+                req = MockRequest(self.env, args={
+                    'new': '2', 'old': '1', 'new_path': '/',
+                    'properties_unicode': mode,
+                })
+                with patch.object(RepositoryManager, 'get_repository_by_path',
+                                  return_value=('', repos, '/')):
+                    _, data = self.cm.process_request(req)
+                self.assertTrue(data['has_properties_diffs'])
+                properties, plain = data['changes']
+                properties_line = properties['diffs'][0][0]['base']['lines'][0]
+                plain_line = plain['diffs'][0][0]['base']['lines'][0]
+                if mode == 'converted':
+                    self.assertEqual('msg=<del>前提</del>', properties_line)
+                else:
+                    self.assertEqual(plain_line, properties_line)
+                self.assertIn(r'\u5', plain_line)
 
     def test_search_labels_identify_named_repositories(self):
         names = ('', 'docs', 'source')

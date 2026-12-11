@@ -23,6 +23,11 @@ Arguments:
   # with encoding_choice = preview.encoding_choice, encoding_options = preview.encoding_options
   #   include 'preview_encoding.html'
   # endwith
+  # if preview.properties_unicode:
+  #   with properties_unicode = preview.properties_unicode
+  #     include 'preview_properties.html'
+  #   endwith
+  # endif
   <input type="submit" value="${_('Apply')}" />
   <span>${_("Displayed as %(encoding)s", encoding=preview.encoding)}</span>
   # if preview.encoding_source == 'fallback':

@@ -8256,6 +8256,15 @@ msgstr "Markdown に切り替えた後で保存済みの本文が変更されま
 msgid "Text encoding:"
 msgstr "文字コード:"
 
+msgid "Unicode escapes"
+msgstr "Unicode エスケープ"
+
+msgid "Original"
+msgstr "原文"
+
+msgid "Auto-converted"
+msgstr "自動変換"
+
 msgid "Automatic"
 msgstr "自動判定"
 

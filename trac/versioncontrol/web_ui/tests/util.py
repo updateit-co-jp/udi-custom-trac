@@ -28,6 +28,19 @@ class UtilTestCase(unittest.TestCase):
     def setUp(self):
         self.env = EnvironmentStub()
 
+    def test_decode_properties_escapes(self):
+        source = (r'name=\u524d\u63d0 \uD83D\uDE00 \\u524d '
+                  r'\u00ZZ \ud83d \u000a \u2029 \t' '\n'
+                  r'next=\u005cu54c1')
+        expected = ('name=前提 😀 ' r'\\u524d \u00ZZ \ud83d \u000a '
+                    r'\u2029 \t' '\n' r'next=\u54c1')
+        self.assertEqual(expected, util.decode_properties_escapes(source))
+
+    def test_decode_properties_escapes_preserves_format_characters(self):
+        escaped = (r'\u200B\u200C\u200D\u200e\u200f\u202A\u202B\u202C'
+                   r'\u202D\u202E\u2066\u2067\u2068\u2069\uFEFF\uDB40\uDC01')
+        self.assertEqual(escaped, util.decode_properties_escapes(escaped))
+
     def test_get_changes_raises_nosuchchangeset(self):
         def get_changeset(rev):
             raise NoSuchChangeset(rev)

@@ -143,6 +143,11 @@
         # include 'preview_encoding.html'
       </div>
       # endif
+      # if has_properties_diffs:
+      <div class="field">
+        # include 'preview_properties.html'
+      </div>
+      # endif
       # include 'diff_options.html'
     </div>
   </form>

@@ -16,8 +16,10 @@
 # Author: Jonas Borgström <jonas@edgewall.com>
 #         Christian Boos <cboos@edgewall.org>
 
+import re
 from shutil import copyfileobj
 from tempfile import TemporaryFile
+from unicodedata import category
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from trac.resource import ResourceNotFound
@@ -31,7 +33,37 @@ from trac.web.api import RequestDone
 
 __all__ = ['content_closing', 'get_changes', 'get_path_links',
            'get_existing_node', 'get_allowed_node', 'make_log_graph',
-           'render_zip']
+           'render_zip', 'is_properties_file', 'decode_properties_escapes']
+
+
+_properties_escape = re.compile(
+    r'\\\\|\\u([dD][89a-bA-B][0-9a-fA-F]{2})'
+    r'\\u([dD][c-fC-F][0-9a-fA-F]{2})|\\u([0-9a-fA-F]{4})')
+
+
+def is_properties_file(path):
+    return path.lower().endswith('.properties')
+
+
+def decode_properties_escapes(text):
+    """Decode Java Unicode escapes without changing source line boundaries."""
+    def replace(match):
+        high, low, unit = match.groups()
+        if high:
+            value = (0x10000 + ((int(high, 16) - 0xd800) << 10)
+                     + int(low, 16) - 0xdc00)
+        elif unit:
+            value = int(unit, 16)
+        else:
+            return match[0]
+        char = chr(value)
+        # Preserve escapes for format and control characters, line
+        # separators, and unpaired surrogates in source reviews.
+        if category(char) in ('Cc', 'Cf', 'Cs', 'Zl', 'Zp'):
+            return match[0]
+        return char
+
+    return _properties_escape.sub(replace, text)
 
 
 class content_closing(object):

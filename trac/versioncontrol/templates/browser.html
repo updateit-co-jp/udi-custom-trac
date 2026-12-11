@@ -99,6 +99,9 @@
               <input type="hidden" name="old_path" value="${full_path}"/>
               <input type="hidden" name="new" value="${stickyrev}"/>
               <input type="hidden" name="new_path" value="${full_path}"/>
+              # if properties_unicode:
+              <input type="hidden" name="properties_unicode" value="${properties_unicode}"/>
+              # endif
             </label>
             #   endwith
           </div>
@@ -114,6 +117,9 @@
               ${_("View revision:")}</label>
             <input type="text" id="rev" name="rev" value="${stickyrev}"
                    size="6" />
+            # if properties_unicode:
+            <input type="hidden" name="properties_unicode" value="${properties_unicode}"/>
+            # endif
           </div>
         </form>
       </div>
@@ -267,7 +273,7 @@
           </td>
         </tr>
         #     endif
-        #     if file:
+        #     if file and file.size is not none:
         <tr>
           <td colspan="2">
             <strong>${_("File size:")}</strong>

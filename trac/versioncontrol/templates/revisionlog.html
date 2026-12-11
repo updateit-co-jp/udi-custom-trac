@@ -29,7 +29,7 @@
       jQuery(function($) {
         $('th.trac-graph, td.trac-graph').show();
         var canvas = $('<canvas>').css({width: '${graph.columns * 2}em',
-                                        height: '${len(items) * 2}em'})
+                                        height: '${len(items) * 1.6}em'})
                                   .appendTo('td.trac-graph')[0];
         canvas.width = $(canvas).width();
         canvas.height = $(canvas).height();
