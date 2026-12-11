@@ -2372,6 +2372,9 @@ class TicketDraftAttachmentTestCase(unittest.TestCase):
         self.assertEqual([], self.env.db_query("SELECT filename FROM attachment"))
         self.assertFalse(any(path.is_file() for path in
                              Path(self.env.attachments_dir).rglob('*')))
+        # The shared realm directory may remain; per-ticket ones must not.
+        self.assertFalse(any(path.is_dir() for path in
+                             Path(self.env.attachments_dir).rglob('*/*')))
 
 
 def test_suite():

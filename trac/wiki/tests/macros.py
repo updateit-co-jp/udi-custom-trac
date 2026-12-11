@@ -130,6 +130,16 @@ IMAGE_MACRO_TEST_CASES = """
 <p>
 <a href="/browser/%C2%AB%20test%C2%A0%C2%BB" style="padding:0; border:none"><img alt="source:« test »" src="/browser/%C2%AB%20test%C2%A0%C2%BB?format=raw" title="source:« test »" width="30%" /></a>
 </p>
+============================== Image, escaped local attachment name
+[[Image(./%5D%5Bimg.png, nolink)]]
+[[Image(./img.png, nolink)]]
+[[Image(./my image.png, nolink)]]
+------------------------------
+<p>
+<img alt="No image &#34;][img.png&#34; attached to WikiStart" crossorigin="anonymous" src="http://assets.example.org/common/attachment.png" title="No image &#34;][img.png&#34; attached to WikiStart" />
+<img alt="No image &#34;img.png&#34; attached to WikiStart" crossorigin="anonymous" src="http://assets.example.org/common/attachment.png" title="No image &#34;img.png&#34; attached to WikiStart" />
+<img alt="No image &#34;./my image.png&#34; attached to WikiStart" crossorigin="anonymous" src="http://assets.example.org/common/attachment.png" title="No image &#34;./my image.png&#34; attached to WikiStart" />
+</p>
 ============================== source: Image, size arg (integer)
 [[Image(page:img.png, 42, nolink)]]
 [[Image(page:img.png, width=84, nolink)]]

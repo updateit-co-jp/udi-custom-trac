@@ -1734,6 +1734,9 @@ class TicketModule(Component):
             if committing or (operation_error is not None and e is not operation_error):
                 raise
             for attachment in saved:
+                dirpath = Attachment._get_path(
+                    self.env.attachments_dir, attachment.parent_realm,
+                    attachment.parent_id, None)
                 if attachment.filename:
                     try:
                         os.unlink(attachment.path)
@@ -1742,6 +1745,12 @@ class TicketModule(Component):
                     except OSError:
                         self.log.warning("Could not clean up attachment %s",
                                          attachment.path, exc_info=True)
+                # Remove the directories only while they are empty.
+                for path in (dirpath, os.path.dirname(dirpath)):
+                    try:
+                        os.rmdir(path)
+                    except OSError:
+                        break
             if isinstance(e, PermissionError):
                 add_warning(req, str(e))
                 self._send_draft_attachment_error(req, 403)
