@@ -14,12 +14,11 @@
 import unittest
 from unittest.mock import patch
 
-from trac.ticket import roadmap
-
 from trac.core import ComponentManager
 from trac.perm import PermissionSystem
 from trac.resource import Resource, ResourceNotFound, render_resource_link
 from trac.test import EnvironmentStub, MockRequest, makeSuite
+from trac.ticket import roadmap
 from trac.ticket.roadmap import (
     DefaultTicketGroupStatsProvider, Milestone, MilestoneModule,
     RoadmapModule, TicketGroupStats, get_tickets_for_all_milestones,
