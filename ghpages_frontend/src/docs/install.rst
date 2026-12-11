@@ -30,13 +30,17 @@ wheel のパスは実際のダウンロード先とファイル名に置き換�
    cd ~/udi-custom-trac
    uv python install 3.14
    uv venv --no-project --python 3.14 --managed-python .venv
-   uv pip install --python .venv/bin/python /path/to/trac-X.Y.Z-py3-none-any.whl Babel
+   uv pip install --python .venv/bin/python "/path/to/trac-X.Y.Z-py3-none-any.whl[markdown]" Babel
    uv run --no-project python --version
    uv run --no-project tracd --version
 
 このディレクトリには実行用の ``.venv`` を置きます。以降の ``uv run --no-project`` は
 別の仮想環境を有効にしていない状態でここから実行し、wheel を導入した ``.venv`` を使います。
 Babel は Trac の日本語表示に必要です。
+wheel のパスに付けた ``[markdown]`` は、チケットの説明・コメントを Markdown でも編集できるようにする
+オプションで、``markdown-it-py`` を同じ仮想環境に入れます。
+``trac.ini`` の設定は不要で、``markdown-it-py`` があれば Markdown モードが有効になります。
+Trac Wiki 形式だけで使う場合は ``[markdown]`` を外しても動作します。
 PostgreSQL や MySQL を使う場合は、対応する Python ドライバーも同じ仮想環境に入れます。
 
 ネットワークに出られない VM に導入する
@@ -52,7 +56,7 @@ VM から外に出られない場合は、同じ OS・CPU 種別の接続でき�
    uv python find 3.14 --managed-python            # 例: ~/.local/share/uv/python/cpython-3.14.x-...
    mkdir -p ~/offline/wheelhouse
    uv pip download --python-version 3.14 --only-binary :all: -d ~/offline/wheelhouse \
-       /path/to/trac-X.Y.Z-py3-none-any.whl Babel
+       "/path/to/trac-X.Y.Z-py3-none-any.whl[markdown]" Babel
    # 本番に入れる Python 本体（上の uv python find が示したディレクトリ）を ~/offline/python にコピーする
 
 VM では、持ち込んだ Python と wheelhouse を使い、外部への接続なしで仮想環境を作ります。
@@ -62,7 +66,7 @@ VM では、持ち込んだ Python と wheelhouse を使い、外部への接続
    # VM で実行する（~/offline を VM の trac ユーザーのホームに置いた場合）
    uv venv --no-project --python ~/offline/python/bin/python3.14 .venv
    uv pip install --python .venv/bin/python --no-index --find-links ~/offline/wheelhouse \
-       ~/offline/wheelhouse/trac-X.Y.Z-py3-none-any.whl Babel
+       "$HOME/offline/wheelhouse/trac-X.Y.Z-py3-none-any.whl[markdown]" Babel
    uv run --no-project --no-python-downloads tracd --version
 
 ``uv python`` が持ち込んだ Python を認識しない場合は、``--python`` に持ち込んだ実行ファイルの絶対パスを指定します。
@@ -92,12 +96,35 @@ OS 管理者が Ubuntu の ``apache2-utils`` を導入し、``trac`` ユーザ�
 ``-c`` は認証ファイルを新規作成する初回だけ指定します。既存ファイルへのユーザー追加には
 ``htpasswd -B -C 10`` を使います。公開前に、管理者のログインと匿名ユーザーの権限を確認してください。
 
+Markdown モードが使える状態か、次のコマンドで確認できます。
+エラーなく終了すれば ``markdown-it-py`` が入っています。
+
+.. code-block:: sh
+
+   uv run --no-project python -c "import markdown_it"
+
 最初は VM 内で ``tracd`` を起動して応答を確認できます。次のコマンドを実行し、
 別の端末から ``http://127.0.0.1:8000/`` の表示を確認したら Ctrl+C で停止します。
 
 .. code-block:: sh
 
    uv run --no-project tracd --hostname 127.0.0.1 --port 8000 --single-env "$PWD/project"
+
+Markdown モードを使う
+------------------------------------------------------
+
+``markdown-it-py`` が入っていれば、チケットの説明とコメントの編集欄の上に
+「Trac Wiki」と「Markdown」の切り替えボタンが表示されます。
+どちらで書いても、Trac は Trac Wiki 形式で保存します。
+``markdown-it-py`` がない環境では、ボタンは表示されず、Markdown では編集できません。
+あとから有効にするには、``trac`` ユーザーで次を実行し、OS 管理者が ``sudo systemctl restart trac.service`` で再起動します。
+
+.. code-block:: sh
+
+   uv pip install --python .venv/bin/python "markdown-it-py>=3.0"
+
+書き方と変換の制限は、プロジェクトの Wiki ページ ``MarkdownFormatting/ja`` に載っています。
+手順に沿って新規に作ったプロジェクトには、最初からこのページが入っています。
 
 systemd daemon を使ってtracの稼働を監理する
 ------------------------------------------------------
