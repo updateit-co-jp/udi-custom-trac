@@ -32,7 +32,8 @@ from trac.resource import (
     Resource, ResourceNotFound, get_resource_url, render_resource_link,
     get_resource_shortname
 )
-from trac.search import ISearchSource, search_to_sql, shorten_result
+from trac.search import AnonymousSearchPolicy, ISearchSource, \
+                       search_to_sql, shorten_result
 from trac.ticket import model
 from trac.ticket.api import TicketSystem, ITicketManipulator, TicketFieldList
 from trac.ticket.notification import TicketChangeEvent
@@ -194,6 +195,10 @@ class TicketModule(Component):
         if 'ticket' not in filters:
             return
         ticket_realm = Resource(self.realm)
+        policy = AnonymousSearchPolicy(self.env)
+        # (sql, params) matching the tickets searchable anonymously
+        exclude = policy.ticket_exclusion() \
+                  if policy.is_restricted(req) else None
         with self.env.db_query as db:
             sql, args = search_to_sql(db, ['summary', 'keywords',
                                            'description', 'reporter', 'cc',
@@ -201,6 +206,13 @@ class TicketModule(Component):
             sql2, args2 = search_to_sql(db, ['newvalue'], terms)
             sql3, args3 = search_to_sql(db, ['value'], terms)
             ticketsystem = TicketSystem(self.env)
+            extra_sql = ''
+            extra_args = ()
+            if exclude:
+                # Excluded by the current status or resolution, whichever of
+                # the summary, comments or custom fields matched.
+                extra_sql = ' AND ' + exclude[0]
+                extra_args = exclude[1]
             for summary, desc, author, type, tid, ts, status, resolution in \
                     db("""SELECT summary, description, reporter, type, id,
                                  time, status, resolution
@@ -212,9 +224,9 @@ class TicketModule(Component):
                               WHERE field='comment' AND %s
                             UNION
                               SELECT ticket FROM ticket_custom WHERE %s
-                          )
-                          """ % (sql, sql2, sql3),
-                          args + args2 + args3):
+                          )%s
+                          """ % (sql, sql2, sql3, extra_sql),
+                          args + args2 + args3 + extra_args):
                 t = ticket_realm(id=tid)
                 if 'TICKET_VIEW' in req.perm(t):
                     yield (req.href.ticket(tid),
@@ -228,8 +240,14 @@ class TicketModule(Component):
                            shorten_result(desc, terms))
 
         # Attachments
+        attachment_exclude = None
+        if exclude:
+            with self.env.db_query as db:
+                attachment_exclude = (
+                    "id NOT IN (SELECT %s FROM ticket WHERE NOT (%s))"
+                    % (db.cast('id', 'text'), exclude[0]), exclude[1])
         for result in AttachmentModule(self.env).get_search_results(
-            req, ticket_realm, terms):
+                req, ticket_realm, terms, exclude=attachment_exclude):
             yield result
 
     # ITimelineEventProvider methods

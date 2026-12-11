@@ -28,5 +28,66 @@ From the Wiki, it is possible to link to a specific search using `search:` links
 
 On the search page, pressing the modifier key while selecting a search filter will unselect all other search filters.
 
+== Anonymous search on public sites #AnonymousSearch
+
+By default the search is not restricted: if the `anonymous` user (or a logged in user) has the `SEARCH_VIEW` permission, everything the user is allowed to view can be searched. On a Trac exposed to the public (humans, bots and AI crawlers) the search can be switched to the ''public'' mode, which restricts the search of users who are ''not logged in''. Logged in users and the `legacy` mode (the default) are not affected.
+
+{{{#!ini
+[search]
+anonymous_search_mode = public
+# built-in sources available without login: wiki, ticket, milestone, changeset
+anonymous_search_filters = wiki, ticket
+# exclude tickets (and their attachments) by their current status/resolution
+anonymous_ticket_excluded_statuses = closed
+anonymous_ticket_excluded_resolutions = duplicate
+}}}
+
+In the `public` mode, for users who are not logged in:
+ * only the sources of `anonymous_search_filters` are searched (default: `wiki`). Other filters requested in the URL are ignored. Unknown names are a configuration error, an empty list disables the search.
+ * tickets whose status ''or'' resolution is listed in `anonymous_ticket_excluded_*` are never found, whichever of the summary, description, comments or custom fields matched, and neither are their attachments. Tickets without a resolution are only excluded by their status.
+ * the query is limited to 256 characters and 8 terms (empty quoted terms are ignored), at least one term must have `min_query_length` characters, and only the first 10 pages (10 results each, 100 results) are available. A request exceeding the limits is refused with ''HTTP 400'' before any search is done. The limits apply to the search form, the quick search field and the OpenSearch plugin.
+ * the quick-jump is disabled and the selected filters are not saved in the session.
+
+'''Important''': the restrictions only apply to the search. The `anonymous` user still needs `SEARCH_VIEW` and the view permission of every searched source (`WIKI_VIEW`, `TICKET_VIEW`, ...), the permission of each single result is checked as usual, and tickets and attachments can still be opened directly according to the usual permissions. Use the permission system, not the search settings, to hide data. Check what an anonymous user can see with real data before publishing the site.
+
+=== Limiting the request rate with Apache HTTP Server and fail2ban
+
+A full text search scans the database even if the number of pages is limited, so the request rate must be limited at the entrance. The same limit applies to humans, bots and AIs. The following example uses [https://github.com/fail2ban/fail2ban fail2ban], which reads the Apache access log and bans an IP address (for all requests, via the firewall) which sends too many search requests. Note that fail2ban:
+ * does not answer with ''HTTP 429'' but blocks the address, and detects the excess some seconds after the requests, when the log is read.
+ * works per IP address. It cannot limit the site as a whole. Add a module like `mod_qos` if a global limit is needed.
+ * does not distinguish logged in users: they are banned too when they share an address with a crawler (NAT, proxy). Don't exempt requests having a login cookie, as it can be forged; add known networks to `ignoreip` instead.
+
+`/etc/fail2ban/filter.d/trac-search.conf` (replace `/trac` with the URL path of your Trac; requests to `/search` and `/search/opensearch` are counted):
+
+{{{#!ini
+[Definition]
+failregex = ^<HOST> \S+ \S+ \[[^\]]+\] "(?:GET|HEAD) /trac/search(?:/opensearch)?(?:\?[^"]*)? HTTP/[\d.]+"
+ignoreregex =
+}}}
+
+`/etc/fail2ban/jail.d/trac-search.local` (60 requests in 60 seconds ban the address for 10 minutes; adjust to your traffic):
+
+{{{#!ini
+[trac-search]
+enabled  = true
+port     = http,https
+filter   = trac-search
+logpath  = /var/log/apache2/access.log
+maxretry = 60
+findtime = 60
+bantime  = 600
+ignoreip = 127.0.0.1/8 ::1 192.0.2.0/24
+}}}
+
+The log line must start with the real address of the client (`%h`, as in the `common` and `combined` formats). If Apache runs behind a trusted reverse proxy or load balancer, restore the address with `mod_remoteip`, otherwise the address of the proxy is banned:
+
+{{{#!apache
+RemoteIPHeader X-Forwarded-For
+# only the proxies you control; never trust the header of arbitrary clients
+RemoteIPInternalProxy 192.0.2.10
+}}}
+
+This applies to `mod_wsgi` and `mod_proxy` setups alike. Check the filter with `fail2ban-regex /var/log/apache2/access.log /etc/fail2ban/filter.d/trac-search.conf` before enabling the jail, and watch the response times and the number of bans after the release to tune `maxretry`, `findtime` and the query limits.
+
 ----
 See also: TracLinks, TracQuery
