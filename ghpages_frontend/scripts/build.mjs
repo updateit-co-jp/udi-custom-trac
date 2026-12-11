@@ -63,7 +63,7 @@ const rstPages = [
   {
     source: 'ghpages_frontend/src/docs/mcp.rst',
     output: 'mcp.html',
-    title: 'MCP を有効にして運用する',
+    title: 'MCP を有効化して運用する',
     nav: 'MCP',
     summary: 'HTTPS と既存の本人認証を使い、読み取り専用 MCP を必要な環境だけで有効にする。',
     optional: true,

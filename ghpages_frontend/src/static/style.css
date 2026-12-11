@@ -1102,7 +1102,7 @@ main:has(.doc-layout) {
   }
 }
 
-@media (max-width: 899px) {
+@media (max-width: 1023px) {
   .hero-grid,
   .split,
   .footer-inner {
@@ -1118,7 +1118,7 @@ main:has(.doc-layout) {
   }
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1024px) {
   .doc-layout {
     grid-template-columns: 220px minmax(0, 1fr);
     gap: 56px;
