@@ -129,7 +129,8 @@ class BatchModifyModule(Component):
         for ticket in tickets:
             for controller in controllers:
                 seen = set()
-                for weight, action in controller.get_ticket_actions(req, ticket) or []:
+                actions = controller.get_ticket_actions(req, ticket) or []
+                for weight, action in actions:
                     if action in action_weights:
                         action_weights[action] = max(action_weights[action],
                                                      weight)
