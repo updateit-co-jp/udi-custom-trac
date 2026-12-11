@@ -8,6 +8,20 @@ As with the TracWiki, this subsystem has been designed to make user contribution
 [=#edit-permissions]
 The default installation doesn't permit to non-authenticated users ("anonymous" users) to change anything, even to comment on an issue, for obvious spam prevention reasons. Check the local contributing policy, or contact your local Trac administrator.
 
+== Dropping files into the editor
+
+If you can attach files, drop them onto the comment editor of an existing
+ticket to upload and insert them in the comment at the caret. Files dropped
+elsewhere on the ticket page are attached without changing the comment.
+
+For a new ticket, drop files onto its description. The pending files stay in
+the current browser tab during preview and are uploaded only when you create
+the ticket. Trac adds their references to the end of the description. Remove
+any unwanted pending files before creating the ticket.
+
+Common raster image types such as PNG, JPEG, GIF and WebP are shown as images.
+Other files, including SVG, are inserted as attachment links.
+
 == Ticket Fields
 
 A ticket contains the following information:

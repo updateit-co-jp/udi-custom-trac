@@ -19,14 +19,15 @@ from datetime import datetime
 import functools
 from hashlib import sha256
 import io
+import os
 import re
 
-from trac.attachment import AttachmentModule
+from trac.attachment import Attachment, AttachmentModule
 from trac.config import BoolOption, Option
 from trac.core import *
 from trac.mimeview.api import Mimeview, IContentConverter
 from trac.notification.api import NotificationSystem
-from trac.perm import IPermissionPolicy, PermissionSystem
+from trac.perm import IPermissionPolicy, PermissionError, PermissionSystem
 from trac.resource import (
     Resource, ResourceNotFound, get_resource_url, render_resource_link,
     get_resource_shortname
@@ -44,10 +45,10 @@ from trac.util.datefmt import (
     get_date_format_hint, get_datetime_format_hint, parse_date, to_utimestamp,
     user_time, utc
 )
-from trac.util.html import Markup, tag, to_fragment
+from trac.util.html import Markup, plaintext, tag, to_fragment
 from trac.util.text import (
     empty, escape_spreadsheet_cell, exception_to_unicode, is_obfuscated,
-    shorten_line
+    shorten_line, unicode_quote
 )
 from trac.util.presentation import separated, to_json
 from trac.util.translation import _, tag_, tagn_, N_, ngettext
@@ -66,6 +67,12 @@ from trac.wiki.formatter import format_to, format_to_html
 from trac.wiki.markdown_convert import (
     ConversionError, markdown_available, markdown_to_wiki, wiki_to_markdown
 )
+
+
+# Raster formats supported by browsers. SVG and other formats stay links.
+_INLINE_IMAGE_EXTENSIONS = ('avif', 'bmp', 'gif', 'ico', 'jpeg', 'jpg', 'png',
+                            'webp')
+_MAX_DRAFT_ATTACHMENTS = 20
 
 
 class TicketModule(Component):
@@ -657,14 +664,38 @@ class TicketModule(Component):
                 yield controller
 
     def _process_newticket_request(self, req):
-        req.perm(self.realm).require('TICKET_CREATE')
+        draft_submit = req.method == 'POST' and req.is_xhr and \
+                       'submit_editor_attachments' in req.args and \
+                       'preview' not in req.args
         ticket = model.Ticket(self.env)
+        try:
+            req.perm(self.realm).require('TICKET_CREATE')
+            if draft_submit:
+                req.perm(ticket.resource.child('attachment')).require(
+                    'ATTACHMENT_CREATE')
+        except PermissionError as e:
+            if not draft_submit:
+                raise
+            add_warning(req, str(e))
+            self._send_draft_attachment_error(req, 403)
 
         if req.method == 'POST' and 'convert_field' in req.args:
             return self._send_converted_text(req, ticket)
 
         text_inputs = {}
         text_valid = True
+        draft_uploads = []
+        if draft_submit:
+            if len(req.args.getlist('editor_attachment')) > \
+                    _MAX_DRAFT_ATTACHMENTS:
+                add_warning(req, _("Too many files selected for this ticket "
+                                   "(maximum %(count)s).",
+                                   count=_MAX_DRAFT_ATTACHMENTS))
+                self._send_draft_attachment_error(req)
+            draft_uploads = req.args.getfilelist('editor_attachment')
+            if not draft_uploads:
+                add_warning(req, _("No file uploaded"))
+                self._send_draft_attachment_error(req)
         if req.method == 'POST':
             text_inputs, text_valid = self._convert_text_inputs(
                 req, {'field_description': None})
@@ -712,11 +743,24 @@ class TicketModule(Component):
             # Apply changes made by the workflow
             self._apply_ticket_changes(ticket, field_changes)
 
+            if draft_submit and valid:
+                try:
+                    draft_uploads = self._plan_draft_attachments(draft_uploads)
+                except TracError as e:
+                    add_warning(req, str(e))
+                    self._send_draft_attachment_error(req)
+                ticket['description'] = self._describe_draft_attachments(
+                    ticket['description'], draft_uploads)
             valid &= self._validate_ticket(req, ticket)
             if not preview and req.method == 'POST':
                 if valid:
                     # redirects on success
-                    self._do_create(req, ticket, action)
+                    if draft_submit:
+                        self._do_create(req, ticket, action, draft_uploads)
+                    else:
+                        self._do_create(req, ticket, action)
+                if draft_submit:
+                    self._send_draft_attachment_error(req)
                 # else fall through in a preview
                 req.args['preview'] = True
 
@@ -753,6 +797,15 @@ class TicketModule(Component):
         if not disable_submit:
             chrome.add_auto_preview(req)
         chrome.add_jquery_ui(req)
+        if (not disable_submit and
+                'ATTACHMENT_CREATE' in req.perm(ticket.resource.child(
+                    'attachment'))):
+            add_script(req, 'common/js/ticket_draft_attachments.js')
+            add_script_data(req, {'ticket_draft_attachments': {
+                'max_count': _MAX_DRAFT_ATTACHMENTS,
+                'max_size': AttachmentModule(self.env).max_size,
+                'image_extensions': _INLINE_IMAGE_EXTENSIONS,
+            }})
         return 'ticket.html', data
 
     def _process_ticket_request(self, req):
@@ -1026,6 +1079,7 @@ class TicketModule(Component):
                 'href': get_resource_url(self.env, new_att, req.href),
                 'refresh_href': req.href.ticket(ticket.id, action='attachment-list'),
                 'max_size': AttachmentModule(self.env).max_size,
+                'image_extensions': _INLINE_IMAGE_EXTENSIONS,
                 'token': req.form_token,
             }})
             # Let the attachment list render the inline upload panel
@@ -1619,12 +1673,119 @@ class TicketModule(Component):
 
         return valid
 
-    def _do_create(self, req, ticket, action):
+    def _send_draft_attachment_error(self, req, status=400):
+        errors = [plaintext(warning) for warning in req.chrome['warnings']]
+        req.send(to_json({'ok': False, 'errors': errors}).encode('utf-8'),
+                 'application/json', status)
+
+    def _plan_draft_attachments(self, uploads):
+        planned = []
+        used = set()
+        for filename, stream, size in uploads:
+            if not filename or stream is None:
+                raise TracError(_("No file uploaded"))
+            name = next((name for name in Attachment.filename_candidates(filename)
+                         if name not in used), None)
+            if name is None:
+                raise TracError(_("Could not find a unique name for %(file)s.",
+                                  file=filename))
+            used.add(name)
+            planned.append((name, stream, size))
+        return planned
+
+    def _describe_draft_attachments(self, description, uploads):
+        blocks = [(description or '').rstrip()]
+        for filename, _, _ in uploads:
+            name = (filename if re.fullmatch(r'[\w.-]+', filename) else
+                    './' + unicode_quote(filename, safe=''))
+            ext = os.path.splitext(filename)[1][1:].lower()
+            blocks.append('[[Image(%s, nolink)]]' % name
+                          if ext in _INLINE_IMAGE_EXTENSIONS else
+                          '[attachment:%s]' % name)
+        return '\n\n'.join(filter(None, blocks)) + '\n'
+
+    def _insert_ticket_with_attachments(self, req, ticket, uploads):
+        module = AttachmentModule(self.env)
+        saved = []
+        operation_error = None
+        committing = False
+        try:
+            with self.env.db_transaction:
+                try:
+                    ticket.insert(notify=False)
+                    req.perm(ticket.resource.child('attachment')).require(
+                        'ATTACHMENT_CREATE')
+                    for upload in uploads:
+                        filename, fileobj, size = upload
+                        attachment = Attachment(self.env, ticket.resource.child(
+                            'attachment'))
+                        if not module.prepare_upload(req, attachment, upload):
+                            raise TracError(_("One or more attachments are invalid."))
+                        saved.append(attachment)
+                        attachment.insert(filename, fileobj, size, notify=False,
+                                          exact_filename=True)
+                except Exception as e:
+                    operation_error = e
+                    raise
+                committing = True
+        except Exception as e:
+            # Only a completed rollback proves it is safe to remove files.
+            # Never delete possibly committed attachments on a commit error.
+            if committing or (operation_error is not None and e is not operation_error):
+                raise
+            for attachment in saved:
+                dirpath = Attachment._get_path(
+                    self.env.attachments_dir, attachment.parent_realm,
+                    attachment.parent_id, None)
+                if attachment.filename:
+                    try:
+                        os.unlink(attachment.path)
+                    except FileNotFoundError:
+                        pass
+                    except OSError:
+                        self.log.warning("Could not clean up attachment %s",
+                                         attachment.path, exc_info=True)
+                # Remove the directories only while they are empty.
+                for path in (dirpath, os.path.dirname(dirpath)):
+                    try:
+                        os.rmdir(path)
+                    except OSError:
+                        break
+            if isinstance(e, PermissionError):
+                add_warning(req, str(e))
+                self._send_draft_attachment_error(req, 403)
+            if isinstance(e, TracError):
+                add_warning(req, str(e))
+                self._send_draft_attachment_error(req)
+            self.log.error("Could not store new-ticket attachments", exc_info=True)
+            add_warning(req, _("Could not save the attached files. "
+                               "The ticket was not created."))
+            self._send_draft_attachment_error(req, 500)
+        return saved
+
+    def _do_create(self, req, ticket, action, draft_uploads=()):
         # Save the action controllers we need to call side-effects for before
         # we save the changes to the ticket.
         controllers = list(self._get_action_controllers(req, ticket, action))
 
-        ticket.insert()
+        if draft_uploads:
+            saved = self._insert_ticket_with_attachments(req, ticket,
+                                                        draft_uploads)
+
+            # No listeners should announce a ticket or attachment that
+            # might still be rolled back.
+            for notify in [ticket.notify_created] + [
+                    attachment.notify_added for attachment in saved]:
+                try:
+                    notify()
+                except Exception as e:
+                    self.log.error("Creation listener failed for ticket #%s",
+                                   ticket.id, exc_info=True)
+                    add_warning(req, _("The ticket was created, but a "
+                                       "creation listener failed: %(error)s",
+                                       error=exception_to_unicode(e)))
+        else:
+            ticket.insert()
 
         # After saving the changes, apply the side-effects.
         for controller in controllers:
@@ -1648,6 +1809,21 @@ class TicketModule(Component):
 
         # Redirect the user to the newly created ticket or add attachment
         ticketref = tag.a('#', ticket.id, href=req.href.ticket(ticket.id))
+        if draft_uploads:
+            can_view = 'TICKET_VIEW' in req.perm(ticket.resource)
+            if 'attachment' in req.args:
+                href = req.href.attachment(ticket.realm, ticket.id, action='new')
+            else:
+                href = (req.href.ticket(ticket.id) if can_view else
+                        req.href.newticket())
+            notices = [plaintext(notice) for notice in req.chrome['notices']]
+            warnings = [plaintext(warning) for warning in req.chrome['warnings']]
+            if not can_view:
+                notices.append(_("Ticket #%(id)s was created with its "
+                                 "attachments.", id=ticket.id))
+            req.send(to_json({'ok': True, 'href': href,
+                              'notices': notices + warnings}).encode('utf-8'),
+                     'application/json')
         if 'attachment' in req.args:
             add_notice(req, tag_("The ticket %(ticketref)s has been created. "
                                  "You can now attach the desired files.",

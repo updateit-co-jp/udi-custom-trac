@@ -549,6 +549,133 @@ class TestTicketAttachmentRefreshUsesFragment(MarkdownEditorTestCase):
                          self.find('#attachfilebutton').get_property('value'))
 
 
+class TicketEditorDropTestCase(MarkdownEditorTestCase):
+
+    def drop_files(self, selector, image_name):
+        self.driver.execute_script("""
+          var editor = arguments[0], name = arguments[1];
+          var transfer = new DataTransfer();
+          var bytes = Uint8Array.from(atob(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII='),
+            function(c) { return c.charCodeAt(0); });
+          transfer.items.add(new File([bytes], name, {type: 'image/png'}));
+          transfer.items.add(new File(['hello'], 'notes.txt',
+                                      {type: 'text/plain'}));
+          editor.dispatchEvent(new DragEvent('drop', {
+            bubbles: true, cancelable: true, dataTransfer: transfer
+          }));
+        """, self.find(selector), image_name)
+
+
+class TestTicketDropOnComment(TicketEditorDropTestCase):
+
+    def runTest(self):
+        """Files dropped on a comment are uploaded and inserted in that draft."""
+        tid = self._tester.create_ticket()
+        env = self._testenv.get_trac_environment()
+        existing = Attachment(env, 'ticket', tid)
+        existing.author = 'admin'
+        existing.insert('drop.png', BytesIO(b'existing'), 8)
+        self._tester.go_to_ticket(tid)
+        self.expand_modify_ticket()
+        self.choose('comment', 'markdown')
+        self.wait_for_format('comment', 'markdown')
+        self.type_text('#comment', 'Keep my draft')
+        self.drop_files('#comment', 'drop.png')
+        draft = self.find('#comment')
+        self.wait(lambda d: 'notes.txt' in draft.get_property('value'))
+        text = draft.get_property('value')
+        self.assertIn('Keep my draft', text)
+        self.assertIn('![drop.2.png](<', text)
+        self.assertIn('[notes.txt](<', text)
+        tc.submit('submit')
+        tc.url(r'.*/ticket/%s#comment:1' % tid)
+        self.wait(lambda d: d.execute_script(
+            "return document.querySelector('#changelog img')?.naturalWidth === 1"))
+        self.assertIn('/notes.txt', self.find(
+            '#changelog .comment a[href*="notes.txt"]').get_attribute('href'))
+
+
+class TestTicketDropInsertHandlerFailure(TicketEditorDropTestCase):
+
+    def runTest(self):
+        """An insertion handler failure does not strand the comment draft."""
+        tid = self._tester.create_ticket()
+        self._tester.go_to_ticket(tid)
+        self.expand_modify_ticket()
+        editor = self.find('#comment')
+        self.type_text('#comment', 'Keep this comment')
+        self.driver.execute_script("""
+          jQuery(arguments[0]).off('trac:attachment-uploaded')
+            .on('trac:attachment-uploaded', function() { throw new Error(); });
+        """, editor)
+        self.drop_files('#comment', 'insert-error.png')
+        self.wait(lambda d: self.find('#comment + p.error').is_displayed())
+        self.wait(lambda d: len(self.find_all('#attachments .trac-attachment-name')) == 2)
+        self.assertEqual('Keep this comment', editor.get_property('value'))
+        tc.submit('submit')
+        tc.url(r'.*/ticket/%s#comment:1' % tid)
+        self.assertIn('Keep this comment', self.find('#changelog .comment').text)
+
+
+class TestTicketDropReadOnlyTimeout(TicketEditorDropTestCase):
+
+    def runTest(self):
+        """An editor that stays read-only releases the insertion queue."""
+        tid = self._tester.create_ticket()
+        self._tester.go_to_ticket(tid)
+        self.expand_modify_ticket()
+        editor = self.find('#comment')
+        self.type_text('#comment', 'Keep this draft')
+        # Set readOnly synchronously after drop, before an upload can complete.
+        self.driver.execute_script("""
+          var editor = arguments[0];
+          var transfer = new DataTransfer();
+          transfer.items.add(new File(['notes'], 'wait.txt', {type: 'text/plain'}));
+          editor.dispatchEvent(new DragEvent('drop', {
+            bubbles: true, cancelable: true, dataTransfer: transfer
+          }));
+          editor.readOnly = true;
+        """, editor)
+        self.wait(lambda d: self.find('#comment + p.error').is_displayed())
+        self.driver.execute_script('arguments[0].readOnly = false;', editor)
+        self.assertEqual('Keep this draft', editor.get_property('value'))
+        tc.submit('submit')
+        tc.url(r'.*/ticket/%s#comment:1' % tid)
+        self.assertIn('Keep this draft', self.find('#changelog .comment').text)
+
+
+class TestTicketDropOnNewDescription(TicketEditorDropTestCase):
+
+    def runTest(self):
+        """Draft files survive preview and are sent only when creating."""
+        env = self._testenv.get_trac_environment()
+        query = "SELECT COUNT(*) FROM ticket"
+        count = env.db_query(query)[0][0]
+        tc.go(self._tester.url + '/newticket')
+        self.type_text('#field-summary', 'New ticket with dropped files')
+        self.choose('field_description', 'markdown')
+        self.wait_for_format('field_description', 'markdown')
+        self.type_text('#field-description', '## Draft text')
+        self.drop_files('#field-description', 'preview (1).png')
+        self.wait(lambda d: len(self.find_all('.trac-draft-attachments li')) == 2)
+        self.assertEqual(count, env.db_query(query)[0][0])
+        self.find('#propertyform input[name="preview"]').click()
+        self.wait(lambda d: self.find_all('#ticket .description #Drafttext')
+                  and self.find('#propertyform input[name="submit"]').is_enabled())
+        self.assertEqual(2, len(self.find_all('.trac-draft-attachments li')))
+        self.assertEqual(count, env.db_query(query)[0][0])
+        self.find('#propertyform input[name="submit"]').click()
+        self.wait(lambda d: '/ticket/' in d.current_url)
+        self._tester.ticketcount += 1
+        self.wait(lambda d: d.execute_script(
+            "return document.querySelector('#ticket .description img')?.naturalWidth === 1"))
+        self.assertEqual(count + 1, env.db_query(query)[0][0])
+        self.assertEqual(2, len(list(Attachment.select(
+            env, 'ticket', int(self.driver.current_url.rsplit('/', 1)[1])))))
+        self.assertTrue(self.find_all('#ticket .description a[href*="notes.txt"]'))
+
+
 class TestTicketMarkdownAttachment(MarkdownEditorTestCase):
     def runTest(self):
         """Insert ticket attachments using the row menu and image picker."""
@@ -2522,6 +2649,10 @@ def functionalSuite(suite=None):
     suite.addTest(TestTicketMarkdownNewTicket())
     suite.addTest(TestTicketMarkdownComment())
     suite.addTest(TestTicketMarkdownAttachment())
+    suite.addTest(TestTicketDropOnComment())
+    suite.addTest(TestTicketDropInsertHandlerFailure())
+    suite.addTest(TestTicketDropReadOnlyTimeout())
+    suite.addTest(TestTicketDropOnNewDescription())
     suite.addTest(TestTicketAttachmentRefreshUsesFragment())
     suite.addTest(TestTicketMarkdownEditComment())
     suite.addTest(TestTicketMarkdownDescription())

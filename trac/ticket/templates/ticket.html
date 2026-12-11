@@ -63,14 +63,13 @@
           }
         });
 
-        function insertAttachment(textarea, link, image) {
-          var filename = link.text();
+        function insertAttachment(textarea, filename, href, rawHref, image, dropped) {
           var target;
           var markup;
-          var attachment = image ? link.next(".trac-rawlink")[0] : link[0];
+          var attachment = new URL(image ? rawHref : href, window.location.href);
           var formatInput = textarea.form.elements[textarea.name + "_format"];
           if (formatInput && formatInput.value === "markdown") {
-            var url = new URL(attachment.href);
+            var url = attachment;
             // Keep punctuation in the path literal in both syntaxes.
             url.pathname = url.pathname.replace(/[(),'\[\]]/g, function(c) {
               return "%" + c.charCodeAt(0).toString(16);
@@ -105,17 +104,33 @@
           }
           $(textarea).closest("#trac-add-comment").removeClass("collapsed");
           textarea.focus();
-          textarea.setRangeText(markup, textarea.selectionStart,
-                                textarea.selectionEnd, "end");
+          var start = textarea.selectionStart;
+          var end = dropped ? start : textarea.selectionEnd;
+          if (dropped) {
+            var before = textarea.value.slice(0, start);
+            var after = textarea.value.slice(end);
+            markup = (before && !before.endsWith("\n") ? "\n" : "") +
+                     markup + (after.startsWith("\n") ? "" : "\n");
+          }
+          textarea.setRangeText(markup, start, end, "end");
           $(textarea).trigger("input");
         }
+        function insertListedAttachment(textarea, link, image) {
+          insertAttachment(textarea, link.text(), link[0].href,
+                           link.next(".trac-rawlink")[0].href, image, false);
+        }
+        $("#comment").on("trac:attachment-uploaded", function(event, data) {
+          insertAttachment(this, data.filename, data.href, data.raw_href,
+                           data.image, true);
+        });
+
         $attachmentList.on("click", ".trac-attachment-actions-menu button", function() {
           var comment = document.getElementById("comment");
           if (!comment || comment.disabled || comment.readOnly)
             return;
           var link = $(this).closest("dt").children(".trac-attachment-name");
           closeAttachmentMenu();
-          insertAttachment(comment, link, this.dataset.insert === "image");
+          insertListedAttachment(comment, link, this.dataset.insert === "image");
         });
 
         var $imagePicker = $();
@@ -160,7 +175,7 @@
             if (selected === "manual")
               insertManually();
             else
-              insertAttachment(textarea, links.eq(Number(selected)), true);
+              insertListedAttachment(textarea, links.eq(Number(selected)), true);
           });
           $imagePicker = $("<div>", {"class": "trac-image-picker"})
             .append(select, insert).insertAfter(toolbar)

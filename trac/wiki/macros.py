@@ -638,6 +638,7 @@ class ImageMacro(WikiMacroBase):
         parts = [i.strip('\'"')
                  for i in self._split_filespec_re.split(filespec)[1::2]]
         realm = parts[0] if parts else None
+        from trac.attachment import Attachment
         url = raw_url = desc = None
         attachment = None
         interwikimap = InterWikiMap(self.env)
@@ -650,6 +651,10 @@ class ImageMacro(WikiMacroBase):
         elif filespec.startswith('//'):       # server-relative
             raw_url = url = filespec[1:]
             desc = url.rsplit('?')[0]
+        elif filespec.startswith('./') and \
+                (filename := Attachment.decode_local_filename(filespec)) \
+                is not None:                  # escaped local attachment name
+            attachment = formatter.resource.child('attachment', filename)
         elif filespec.startswith('/'):        # project-relative
             params = ''
             if '?' in filespec:

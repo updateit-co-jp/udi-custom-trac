@@ -408,8 +408,13 @@ class AttachmentModule(Component):
                 'ok': False,
                 'message': _("Invalid attachment %(filename)s",
                              filename=attachment.filename)})
+        resource = attachment.resource
         self._send_json(req, 200, {'ok': True,
-                                   'filename': attachment.filename})
+                                   'filename': attachment.filename,
+                                   'href': self.get_resource_url(resource,
+                                                                 req.href),
+                                   'raw_href': self.get_resource_url(
+                                       resource, req.href, format='raw')})
 
     def _send_json(self, req, status, data):
         req.send(json.dumps(data).encode('utf-8'), 'application/json',
@@ -422,36 +427,9 @@ class AttachmentModule(Component):
         if 'cancel' in req.args:
             req.redirect(get_resource_url(self.env, parent_resource, req.href))
 
-        filename, fileobj, filesize = req.args.getfile('attachment')
-        if not filename:
-            raise TracError(_("No file uploaded"))
-        upload_failed = _("Upload failed for %(filename)s", filename=filename)
-        if filesize == 0:
-            raise TracError(_("Can't upload empty file"), upload_failed)
-        if 0 <= self.max_size < filesize:
-            raise TracError(_("Maximum attachment size: %(num)s",
-                              num=pretty_size(self.max_size)), upload_failed)
-
-        # Now the filename is known, update the attachment resource
-        attachment.filename = filename
-        attachment.description = req.args.get('description', '')
-        attachment.author = get_reporter_id(req, 'author')
-
-        # Validate attachment
-        valid = True
-        for manipulator in self.manipulators:
-            for field, message in manipulator.validate_attachment(req,
-                                                                  attachment):
-                valid = False
-                if field:
-                    add_warning(req,
-                        tag_("Attachment field %(field)s is invalid: "
-                             "%(message)s", field=tag.strong(field),
-                             message=message))
-                else:
-                    add_warning(req,
-                        tag_("Invalid attachment: %(message)s",
-                             message=message))
+        upload = req.args.getfile('attachment')
+        filename, fileobj, filesize = upload
+        valid = self.prepare_upload(req, attachment, upload)
         if not valid:
             # Display the attach form with pre-existing data
             # NOTE: Local file path not known, file field cannot be repopulated
@@ -484,6 +462,40 @@ class AttachmentModule(Component):
             return None
         req.redirect(get_resource_url(self.env, attachment.resource(id=None),
                                       req.href))
+
+    def prepare_upload(self, req, attachment, upload):
+        """Validate a file and set its attachment metadata without saving it."""
+        filename, fileobj, filesize = upload
+        if not filename or fileobj is None:
+            raise TracError(_("No file uploaded"))
+        upload_failed = _("Upload failed for %(filename)s", filename=filename)
+        if filesize == 0:
+            raise TracError(_("Can't upload empty file"), upload_failed)
+        if 0 <= self.max_size < filesize:
+            raise TracError(_("Maximum attachment size: %(num)s",
+                              num=pretty_size(self.max_size)), upload_failed)
+
+        # Now the filename is known, update the attachment resource
+        attachment.filename = filename
+        attachment.description = req.args.get('description', '')
+        attachment.author = get_reporter_id(req, 'author')
+
+        # Validate attachment
+        valid = True
+        for manipulator in self.manipulators:
+            for field, message in manipulator.validate_attachment(req,
+                                                                  attachment):
+                valid = False
+                if field:
+                    add_warning(req,
+                        tag_("Attachment field %(field)s is invalid: "
+                             "%(message)s", field=tag.strong(field),
+                             message=message))
+                else:
+                    add_warning(req,
+                        tag_("Invalid attachment: %(message)s",
+                             message=message))
+        return valid
 
     def _do_delete(self, req, attachment):
         req.perm(attachment.resource).require('ATTACHMENT_DELETE')
@@ -641,7 +653,13 @@ class AttachmentModule(Component):
         link, params, fragment = formatter.split_link(target)
         ids = link.split(':', 2)
         attachment = None
-        if len(ids) == 3:
+        if link.startswith('./'):
+            name = Attachment.decode_local_filename(link)
+            if name is not None:
+                attachment = formatter.resource.child(self.realm, name)
+                if label == target.lstrip('/'):
+                    label = name
+        elif len(ids) == 3:
             known_realms = ResourceSystem(self.env).get_known_realms()
             # new-style attachment: TracLinks (filename:realm:id)
             if ids[1] in known_realms:
@@ -817,7 +835,8 @@ class Attachment(object):
         """
         self._move(new_realm, new_id, new_filename, new_parent_must_exist=True)
 
-    def insert(self, filename, fileobj, size, t=None):
+    def insert(self, filename, fileobj, size, t=None, *, notify=True,
+               exact_filename=False):
         """Create a new Attachment record and save the file content.
         """
         self.size = int(size) if size else 0
@@ -843,18 +862,35 @@ class Attachment(object):
         dir = self.path
         if not os.access(dir, os.F_OK):
             os.makedirs(dir)
-        filename, targetfile = self._create_unique_file(dir, filename)
-        with targetfile:
-            with self.env.db_transaction as db:
-                db("INSERT INTO attachment VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                   (self.parent_realm, self.parent_id, filename, self.size,
-                    to_utimestamp(t), self.description, self.author))
-                shutil.copyfileobj(fileobj, targetfile)
-                self.filename = filename
+        filename, targetfile = self._create_unique_file(
+            dir, filename, exact_filename=exact_filename)
+        path = os.path.join(dir, self._get_hashed_filename(filename))
+        try:
+            with targetfile:
+                with self.env.db_transaction as db:
+                    db("INSERT INTO attachment VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                       (self.parent_realm, self.parent_id, filename, self.size,
+                        to_utimestamp(t), self.description, self.author))
+                    shutil.copyfileobj(fileobj, targetfile)
+                    self.filename = filename
 
-                self.env.log.info("New attachment: %s by %s", self.title,
-                                  self.author)
+                    self.env.log.info("New attachment: %s by %s", self.title,
+                                      self.author)
 
+        except Exception:
+            try:
+                os.unlink(path)
+            except OSError:
+                self.env.log.warning("Could not clean up failed attachment %s",
+                                     path, exc_info=True)
+            self.filename = None
+            raise
+
+        if notify:
+            self.notify_added()
+
+    def notify_added(self):
+        """Notify attachment listeners once the attachment is committed."""
         for listener in AttachmentModule(self.env).change_listeners:
             listener.attachment_added(self)
 
@@ -995,24 +1031,43 @@ class Attachment(object):
             if reparented and hasattr(listener, 'attachment_reparented'):
                 listener.attachment_reparented(self, old_realm, old_id)
 
-    def _create_unique_file(self, dir, filename):
-        parts = os.path.splitext(filename)
+    @staticmethod
+    def decode_local_filename(spec):
+        """Decode an escaped local attachment name, e.g. ./my%20file.png."""
+        if not re.fullmatch(r'\./(?:[A-Za-z0-9_.~-]|%[0-9A-Fa-f]{2})+', spec):
+            return None
+        try:
+            filename = unicode_unquote(spec[2:])
+        except UnicodeError:
+            return None
+        if filename and '/' not in filename and \
+                filename == normalize_filename(filename):
+            return filename
+        return None
+
+    @staticmethod
+    def filename_candidates(filename):
+        """Yield the names tried for a new attachment, in order."""
+        stem, ext = os.path.splitext(filename)
+        yield filename
+        for idx in range(2, 101):
+            yield '%s.%d%s' % (stem, idx, ext)
+
+    def _create_unique_file(self, dir, filename, *, exact_filename=False):
         flags = os.O_CREAT + os.O_WRONLY + os.O_EXCL
         if hasattr(os, 'O_BINARY'):
             flags += os.O_BINARY
-        idx = 1
-        while 1:
-            path = os.path.join(dir, self._get_hashed_filename(filename))
+        candidates = ((filename,) if exact_filename else
+                      self.filename_candidates(filename))
+        for candidate in candidates:
+            path = os.path.join(dir, self._get_hashed_filename(candidate))
             try:
-                return filename, os.fdopen(os.open(path, flags, 0o666), 'wb')
+                return candidate, os.fdopen(os.open(path, flags, 0o666), 'wb')
             except OSError as e:
                 if e.errno != errno.EEXIST:
                     raise
-                idx += 1
-                # A sanity check
-                if idx > 100:
-                    raise Exception('Failed to create unique name: ' + path)
-                filename = '%s.%d%s' % (parts[0], idx, parts[1])
+        raise TracError(_("Could not find a unique name for %(file)s.",
+                          file=filename))
 
     def _is_valid_path(self, path):
         """Return True if the path to the attachment is inside the

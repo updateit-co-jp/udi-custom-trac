@@ -728,6 +728,8 @@ class AttachmentXhrUploadTestCase(unittest.TestCase):
         self.assertTrue(status.startswith('200'))
         self.assertTrue(body['ok'])
         self.assertTrue(body['filename'])
+        self.assertIn('/attachment/', body['href'])
+        self.assertIn('/raw-attachment/', body['raw_href'])
         self.assertEqual(1, len(saved))
 
     def test_xhr_upload_without_file_answers_400_json(self):
