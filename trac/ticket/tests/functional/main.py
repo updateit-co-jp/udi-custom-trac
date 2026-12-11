@@ -257,6 +257,43 @@ class TestTicketAutoPreviewRetry(MarkdownEditorTestCase):
                   self.find('#ticket .description').text)
 
 
+class TestTicketAutoPreviewStale(MarkdownEditorTestCase):
+
+    def runTest(self):
+        """Do not render an older draft if another edit is already queued."""
+        self._tester.go_to_front()
+        tc.follow(r"\bNew Ticket\b")
+        area = self.find('#field-description')
+        self.driver.execute_script("""
+          var original = jQuery.ajax;
+          window.delayedPreview = null;
+          jQuery.ajax = function(options) {
+            if (Array.isArray(options.data) &&
+                options.data.some(function(field) {
+                  return field.name === 'preview';
+                })) {
+              jQuery.ajax = original;
+              window.delayedPreview = options.success;
+              return;
+            }
+            return original.apply(this, arguments);
+          };
+          arguments[0].focus();
+          arguments[0].value = 'Older draft';
+          jQuery(arguments[0]).trigger('input');
+        """, area)
+        self.wait(lambda d: d.execute_script(
+            "return typeof window.delayedPreview === 'function'"))
+        old_preview_displayed = self.driver.execute_script("""
+          arguments[0].value = 'Current draft';
+          jQuery(arguments[0]).trigger('input');
+          window.delayedPreview('<div id="ticket">Stale response</div>');
+          return document.querySelector('#ticket').textContent.includes('Stale response');
+        """, area)
+        self.assertFalse(old_preview_displayed)
+        self.wait(lambda d: 'Current draft' in self.find('#ticket .description').text)
+
+
 class TestTicketMarkdownNewTicket(MarkdownEditorTestCase):
     def runTest(self):
         """Switch the description of a new ticket between Trac Wiki and
@@ -2429,6 +2466,7 @@ def functionalSuite(suite=None):
     suite.addTest(TestTicketAddAttachment())
     suite.addTest(TestTicketPreview())
     suite.addTest(TestTicketAutoPreviewRetry())
+    suite.addTest(TestTicketAutoPreviewStale())
     suite.addTest(TestTicketMarkdownNewTicket())
     suite.addTest(TestTicketMarkdownComment())
     suite.addTest(TestTicketMarkdownAttachment())

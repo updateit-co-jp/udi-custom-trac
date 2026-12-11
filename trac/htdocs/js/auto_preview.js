@@ -31,11 +31,11 @@
     var values = null;
 
     // Return true iff the values have changed
-    function values_changed(new_values) {
-      if (values.length != new_values.length)
+    function values_changed(old_values, new_values) {
+      if (old_values.length != new_values.length)
         return true;
-      for (var i in values) {
-        var value = values[i], new_value = new_values[i];
+      for (var i = 0; i < old_values.length; i++) {
+        var value = old_values[i], new_value = new_values[i];
         if ((value.name != new_value.name) || (value.value != new_value.value))
           return true;
       }
@@ -46,7 +46,7 @@
     function request() {
       if (!updating) {
         var new_values = form.serializeArray();
-        if (values_changed(new_values)) {
+        if (values_changed(values, new_values)) {
           updating = true;
           if (busy != undefined)
             $(busy).show();
@@ -60,14 +60,18 @@
             type: form.attr('method'), url: form.attr('action'),
             data: data, traditional: true, dataType: "html",
             success: function(reply) {
-              values = new_values;
-              if (queued)
+              // Avoid rebuilding the preview for an intermediate draft.
+              var stale = queued && values_changed(new_values, form.serializeArray());
+              if (stale)
                 timer = setTimeout(request, timeout);
               updating = false;
               queued = false;
               if (busy != undefined)
                 $(busy).hide();
-              update(data, reply);
+              if (!stale) {
+                values = new_values;
+                update(data, reply);
+              }
             },
             error: function(req, err, exc) {
               // Keep the last successful values so the failed preview can
