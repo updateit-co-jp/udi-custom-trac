@@ -266,6 +266,10 @@ msgstr "このセクションににリンクする"
 msgid "Link to #%(id)s"
 msgstr "#%(id)s にリンクする"
 
+#: trac/htdocs/js/wikitoolbar.js:90
+msgid "Example"
+msgstr "例"
+
 #: trac/htdocs/js/wikitoolbar.js:110
 msgid "Bold text: **Example**"
 msgstr "太字: **例**"

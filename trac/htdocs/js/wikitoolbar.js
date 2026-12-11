@@ -77,6 +77,7 @@
       var scrollTop = textarea.scrollTop;
       var trailing = "";
       var cursor;
+      var selectionLength = 0;
       if (type === "emphasis") {
         // Keep surrounding whitespace outside the emphasis delimiters.
         var leading = selection.match(/^\s*/)[0];
@@ -84,6 +85,12 @@
         trailing = selection.match(/\s*$/)[0];
         selection = selection.substring(0, selection.length - trailing.length);
         prefix = leading + prefix;
+        if (!selection) {
+          // Bare asterisk delimiters on an empty line form a horizontal rule.
+          selection = _("Example");
+          cursor = prefix.length;
+          selectionLength = selection.length;
+        }
       } else if (type === "link") {
         // The Markdown converter requires a plain-text link label.
         selection = selection.replace(/\s*\n\s*/g, " ")
@@ -107,7 +114,8 @@
       if (cursor === undefined)
         cursor = selection ? text.length : prefix.length;
       textarea.setRangeText(text, start, end);
-      textarea.setSelectionRange(start + cursor, start + cursor);
+      textarea.setSelectionRange(start + cursor,
+                                 start + cursor + selectionLength);
       textarea.scrollTop = scrollTop;
       $textarea.trigger("input");
     }

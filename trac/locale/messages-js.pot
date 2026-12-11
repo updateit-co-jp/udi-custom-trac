@@ -261,6 +261,10 @@ msgstr ""
 msgid "Link to #%(id)s"
 msgstr ""
 
+#: trac/htdocs/js/wikitoolbar.js:90
+msgid "Example"
+msgstr ""
+
 #: trac/htdocs/js/wikitoolbar.js:110
 msgid "Bold text: **Example**"
 msgstr ""
