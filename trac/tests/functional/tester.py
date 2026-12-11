@@ -235,8 +235,6 @@ class FunctionalTester(object):
         """Attaches a file to the given ticket id, with random data if none is
         provided.  Assumes the ticket exists.
         """
-        self.go_to_ticket(ticketid)
-        tc.toggle_foldable('#attachments .foldable')
         return self._attach_file_to_resource('ticket', ticketid, data,
                                              filename, description,
                                              replace, content_type)
@@ -471,9 +469,14 @@ class FunctionalTester(object):
         if filename is None:
             filename = random_word()
 
-        tc.submit('attachfilebutton', 'attachfile')
-        tc.url('%s/attachment/%s/%s/?action=new' % (self.url, realm, name),
-               regexp=False)
+        form_url = '%s/attachment/%s/%s/?action=new' % (self.url, realm, name)
+        if realm == 'ticket':
+            # The ticket's button opens the inline panel instead of navigating.
+            # Exercise the separate upload page directly for these tests.
+            tc.go(form_url)
+        else:
+            tc.submit('attachfilebutton', 'attachfile')
+        tc.url(form_url, regexp=False)
         fp = io.BytesIO(data.encode('utf-8'))
         tc.formfile('attachment', 'attachment', filename,
                     content_type=content_type, fp=fp)
