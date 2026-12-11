@@ -163,7 +163,7 @@
     });
   };
 
-  $.loadStyleSheet = function(href, type) {
+  $.loadStyleSheet = function(href, type, media, dark) {
     type = type || "text/css";
     $(function() {
       var link;
@@ -177,11 +177,15 @@
       });
       if (link !== undefined)
         return;
-      if (document.createStyleSheet) { // MSIE
+      if (document.createStyleSheet && !media && !dark) { // MSIE
         document.createStyleSheet(href);
       } else {
-        $("<link rel='stylesheet' type='" + type + "' href='" + href + "' />")
-          .appendTo("head");
+        link = $("<link>", {rel: "stylesheet", type: type, href: href});
+        if (media)
+          link.attr("media", media);
+        if (dark)
+          link.attr("data-trac-dark-stylesheet", "");
+        link.appendTo("head");
       }
     });
   };

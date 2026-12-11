@@ -313,13 +313,21 @@ class PygmentsRendererTestCase(unittest.TestCase):
         from trac.mimeview.pygments import _get_dark_style_defs
         selectors = ['div.code pre', 'table.code td']
         css = _get_dark_style_defs(selectors)
-        lines = css.splitlines()
-        self.assertEqual('@media screen and (prefers-color-scheme: dark) {',
-                         lines[0])
-        self.assertEqual('}', lines[-1])
         self.assertIn('div.code pre, table.code td { '
                       'background: var(--tm-surface', css)
         self.assertIn('div.code pre .k, table.code td .k {', css)
+
+    def test_separate_dark_stylesheet_follows_system(self):
+        req = self.context.req
+        renderer = PygmentsRenderer(self.env)
+        rendered = renderer.render_source(self.context, 'python', 'pass')
+        self.assertIsNotNone(rendered)
+        normal, dark = req.chrome['links']['stylesheet'][-2:]
+        self.assertNotIn('media', normal)
+        self.assertEqual('/trac.cgi/pygments/trac-moon/dark.css', dark['href'])
+        self.assertEqual('screen and (prefers-color-scheme: dark)',
+                         dark['media'])
+        self.assertIn('data-trac-dark-stylesheet', dark)
 
     def test_dark_style_defs_old_api(self):
         """Only the scoped token rules are kept without the new API."""
@@ -339,7 +347,8 @@ class PygmentsRendererTestCase(unittest.TestCase):
         with mock.patch.object(trac_pygments, 'HtmlFormatter', OldFormatter):
             css = trac_pygments._get_dark_style_defs(
                 ['div.code pre', 'table.code td'])
-        self.assertIn('table.code td .k { color: #f92672 }', css)
+        self.assertIn('div.code pre .k, table.code td .k { color: #f92672 }',
+                      css)
         self.assertNotIn('line-height', css)
         self.assertNotIn('linenos', css)
 

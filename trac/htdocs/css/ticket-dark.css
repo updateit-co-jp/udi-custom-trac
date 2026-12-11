@@ -1,0 +1,102 @@
+/* Dark color scheme for ticket.css. */
+/* The "yellow ticket box" becomes a navy ticket with a gold edge */
+#ticketbox {
+ background: #1d2140;
+ border-color: #6a5a22;
+}
+#ticketbox.ticketdraft, .ticketdraft {
+ background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .025) 0 .5em,
+                                       transparent .5em 1em) var(--tm-surface);
+ border-color: var(--tm-border-strong);
+}
+#ticketbox > h1, #ticketbox > h2 { color: var(--tm-heading) }
+#ticketbox > h2 .trac-type { color: var(--tm-fg-muted) }
+#ticketbox .date { color: var(--tm-fg-faint) }
+#ticketbox table.properties { border-top-color: #6a5a22 }
+#ticketbox table.properties > tbody > tr { border-bottom-color: var(--tm-border) }
+#ticketbox table.properties > tbody > tr > th { color: #cdb877 }
+#ticketbox table.properties > tbody > tr > th.missing { color: #7a6c3c }
+#ticketbox div.description h2 {
+ border-bottom-color: #6a5a22;
+ color: #cdb877;
+}
+.trac-shade { background-color: var(--tm-surface-alt) }
+ul.children > li.child {
+ border-color: transparent transparent transparent var(--tm-border-strong);
+ box-shadow: -1.6em 0 var(--tm-surface-alt);
+}
+#changelog h3.change, #ticketchange h3.change {
+ background: linear-gradient(to top,
+  rgba(0, 0, 0, 0),
+  rgba(255, 255, 255, 0.03) .3em,
+  rgba(255, 255, 255, 0.04) .7em,
+  var(--tm-border-strong) .8em,
+  rgba(0, 0, 0, 0) .8em,
+  rgba(255, 255, 255, 0.02) 100%
+ );
+ color: var(--tm-fg-muted);
+}
+#changelog h3:target, #ticketchange h3:target {
+ background: linear-gradient(to top,
+  rgba(0, 0, 0, 0),
+  rgba(255, 255, 255, 0.03) .3em,
+  rgba(255, 255, 255, 0.04) .7em,
+  var(--tm-border-strong) .8em,
+  var(--tm-highlight) .8em,
+  var(--tm-highlight) 100%
+ );
+}
+#changelog h3.change .trac-lastedit, #changelog .trac-lastedit { color: var(--tm-fg-faint) }
+#trac-comment-editor textarea { background: var(--tm-input) }
+.trac-new { border-left-color: #2f8a55 }
+#changelog .changes {
+ background: #1d2140;
+}
+#ticketchange .changes {
+ background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .025) 0 .5em,
+                                       transparent .5em 1em) var(--tm-surface);
+}
+#changelog .changes, #ticketchange .changes {
+ color: #cdb877;
+ border-color: #6a5a22;
+ box-shadow: .1em .2em 1em var(--tm-shadow);
+}
+.changes th, .changes td { border-top-color: var(--tm-border) }
+.trac-conflict, .trac-conflict th { border-left-color: #e5586a }
+button.trac-revert, button.trac-revert:hover {
+ border-bottom-color: var(--tm-border-strong);
+ color: var(--tm-link);
+}
+button.trac-revert:hover { background-color: var(--tm-surface-hover); color: var(--tm-cream) }
+#properties table.trac-properties > tbody > tr > th.col2 { border-left-color: var(--tm-border-strong) }
+fieldset.radio legend { color: var(--tm-fg) }
+.trac-attachment-actions-toggle {
+ background: var(--tm-surface-alt);
+ border-color: var(--tm-border-strong);
+ color: var(--tm-fg);
+}
+.trac-attachment-actions-menu {
+ background: var(--tm-surface-alt);
+ border-color: var(--tm-border-strong);
+ box-shadow: 0 .2em .5em rgba(0, 0, 0, .6);
+}
+.trac-attachment-actions-menu > button, .trac-attachment-actions-menu > a { color: var(--tm-fg) }
+.trac-attachment-actions-menu > :is(button, a):hover { background: var(--tm-surface-hover) }
+#content.attachment-dnd-active {
+ outline-color: #7fa6dd;
+ background-color: rgba(127, 166, 221, 0.12);
+}
+#attachments .attachment-dnd-hint, #attachment .attachment-dnd-hint { color: #8fb4ec }
+#attachments .attachment-dnd-status.error { color: var(--tm-danger) }
+#attachments form.attachfile-inline {
+ border-color: var(--tm-border);
+ background-color: var(--tm-surface);
+}
+.trac-format-switch .trac-format-button {
+ border-color: var(--tm-border);
+ background: var(--tm-surface);
+}
+.trac-format-switch .trac-format-button[aria-pressed="true"] {
+ background: var(--tm-surface-select);
+ border-color: var(--tm-gold);
+}

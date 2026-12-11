@@ -1,8 +1,5 @@
 (function($){
 
-  var colorScheme = window.matchMedia &&
-                    window.matchMedia('(prefers-color-scheme: dark)');
-
   function computeBoundsAndJustify(ctx, nodes, width, height) {
     var borderx = 20, bordery = 20, r = 7, h = 13;
     ctx.font = '13px Arial';
@@ -208,8 +205,15 @@
     });
   }
 
+  var printing = false;
+
   function drawGraphs() {
-    var darkMode = !!(colorScheme && colorScheme.matches);
+    // Without theme.js (e.g. a custom theme.html) follow the OS setting.
+    var theme = document.documentElement.getAttribute('data-trac-theme');
+    if (!theme && window.matchMedia)
+      theme = window.matchMedia('(prefers-color-scheme: dark)').matches ?
+              'dark' : 'light';
+    var darkMode = !printing && theme === 'dark';
     var inkColor = darkMode ? '#e4e8f3' : 'Black';
     var haloColor = darkMode ? '#10162a' : 'White';
     var colors = darkMode ?
@@ -262,10 +266,15 @@
   $.documentReady(function() {
     drawGraphs();
     // CSS follows OS changes automatically, but existing canvas pixels don't.
-    if (colorScheme && colorScheme.addEventListener)
-      colorScheme.addEventListener('change', drawGraphs);
-    else if (colorScheme && colorScheme.addListener)
-      colorScheme.addListener(drawGraphs);
+    document.addEventListener('trac:themechange', drawGraphs);
+    window.addEventListener('beforeprint', function () {
+      printing = true;
+      drawGraphs();
+    });
+    window.addEventListener('afterprint', function () {
+      printing = false;
+      drawGraphs();
+    });
   });
 
 })(jQuery);

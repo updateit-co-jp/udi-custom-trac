@@ -134,7 +134,8 @@ class SearchModuleTestCase(unittest.TestCase):
         self.assertEqual({'ticket'}, selected(data))
         self.assertFalse(data['show_excerpts'])
         rendered = self._render_template(req, template, data)
-        self.assertIn('hidden="hidden"', rendered)
+        self.assertRegex(rendered, r'<div class="result-excerpt searchable"'
+                                   r'\s+hidden="hidden">')
 
         filters = req.outcookie[SEARCH_FILTERS_COOKIE]
         self.assertEqual('/trac.cgi/search', filters['path'])
@@ -147,8 +148,8 @@ class SearchModuleTestCase(unittest.TestCase):
         self.assertEqual({'ticket'}, selected(data))
         self.assertTrue(data['show_excerpts'])
         rendered = self._render_template(req, template, data)
-        self.assertIn('class="result-excerpt searchable"', rendered)
-        self.assertNotIn('hidden="hidden"', rendered)
+        self.assertRegex(rendered, r'<div class="result-excerpt searchable"'
+                                   r'\s*>')
 
         req = request('trac_auth=first; ' + preferences, q='sample', page=2,
                       wiki='on', noquickjump=1)
@@ -177,8 +178,9 @@ class SearchModuleTestCase(unittest.TestCase):
         req = MockRequest(self.env, path_info='/search', arg_list=args)
         template, data = self._process_request(req)
         self.assertTrue(data['show_excerpts'])
-        self.assertNotIn('hidden="hidden"',
-                         self._render_template(req, template, data))
+        rendered = self._render_template(req, template, data)
+        self.assertRegex(rendered, r'<div class="result-excerpt searchable"'
+                                   r'\s*>')
         self.assertIn(_EXCERPTS_ARG + '=on', data['page_href'])
 
     def test_signed_in_excerpt_form_saves_both_on_and_off(self):

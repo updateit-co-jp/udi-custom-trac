@@ -1,0 +1,2 @@
+/* Dark color scheme for changeset.css. */
+#overview .files li div { border-color: var(--tm-border-strong) }

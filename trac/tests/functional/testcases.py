@@ -45,6 +45,51 @@ class TestAboutPage(FunctionalTestCaseSetup):
         tc.find(r"<h2>Configuration</h2>")
 
 
+class TestThemeToggle(FunctionalTestCaseSetup):
+    def runTest(self):
+        """Switch all three themes from the footer and retain the choice."""
+        driver = tc.driver
+        theme = ('return document.documentElement.getAttribute('
+                 '"data-trac-theme")')
+
+        def button():
+            return driver.find_element("css selector",
+                                       "[data-trac-theme-toggle]")
+
+        def mode():
+            return button().find_element(
+                "css selector", "[data-mode]:not([hidden])"
+            ).get_attribute("data-mode")
+
+        tc.go(self._tester.url + '/wiki')
+        driver.execute_script('localStorage.removeItem("trac.theme")')
+        driver.refresh()
+        try:
+            self.assertEqual('system', mode())
+            github = driver.find_element("css selector", '#footer .trac-github')
+            self.assertEqual(button(), driver.execute_script(
+                'return arguments[0].nextElementSibling', github))
+            button().click()
+            self.assertEqual('light', mode())
+            self.assertEqual('light', driver.execute_script(theme))
+            button().click()
+            self.assertEqual('dark', mode())
+            self.assertEqual('dark', driver.execute_script(theme))
+            tc.go(self._tester.url + '/about')
+            self.assertEqual('dark', mode())
+            self.assertEqual('rgb(16, 22, 42)', driver.execute_script(
+                'return getComputedStyle(document.body).backgroundColor'))
+            button().click()
+            self.assertEqual('system', mode())
+            self.assertEqual(
+                driver.execute_script(
+                    'return matchMedia("(prefers-color-scheme: dark)")'
+                    '.matches ? "dark" : "light"'),
+                driver.execute_script(theme))
+        finally:
+            driver.execute_script('localStorage.removeItem("trac.theme")')
+
+
 class TestErrorPage(FunctionalTestCaseSetup):
     """Validate the error page.
     Defects reported to trac-hacks should use the Component defined in the
@@ -395,6 +440,7 @@ def functionalSuite(suite=None):
         suite = trac.tests.functional.functionalSuite()
     suite.addTest(TestAttachmentNonexistentParent())
     suite.addTest(TestAboutPage())
+    suite.addTest(TestThemeToggle())
     suite.addTest(TestErrorPage())
     suite.addTest(RegressionTestTicket3833())
     suite.addTest(RegressionTestTicket5572())

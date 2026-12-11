@@ -133,9 +133,16 @@
     #   if chrome.late_links:
     <script>
       #   for link in chrome.late_links.get('stylesheet', []):
-      jQuery.loadStyleSheet("${link.href}", "${link.type}");
+      jQuery.loadStyleSheet(${to_json(link.href)|safe}, ${to_json(link.type)|safe},
+                            ${to_json(link.get('media', ''))|safe},
+                            ${to_json('data-trac-dark-stylesheet' in link)|safe});
       #   endfor
     </script>
+    <noscript>
+      #   for link in chrome.late_links.get('stylesheet', []):
+      <link rel="stylesheet" ${link|htmlattr} />
+      #   endfor
+    </noscript>
     #   endif
     #   if chrome.late_script_data:
     <script>

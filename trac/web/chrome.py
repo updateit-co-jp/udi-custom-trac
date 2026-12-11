@@ -153,6 +153,18 @@ def add_link(req, rel, href, title=None, mimetype=None, classname=None,
     linkset.add(linkid)
 
 
+# Each companion sheet is linked immediately after its light sheet, so
+# no-JavaScript clients follow the system preference without a second
+# copy of the rules or a change in stylesheet precedence.
+_DARK_STYLESHEETS = {
+    'common/css/%s.css' % name for name in (
+        'admin', 'browser', 'changeset', 'code', 'diff', 'jquery-ui-addons',
+        'prefs', 'report', 'roadmap', 'search', 'ticket', 'timeline', 'trac',
+        'wiki')
+}
+_DARK_MEDIA = 'screen and (prefers-color-scheme: dark)'
+
+
 def add_stylesheet(req, filename, mimetype='text/css', **attrs):
     """Add a link to a style sheet to the chrome info so that it gets included
     in the generated HTML page.
@@ -165,6 +177,16 @@ def add_stylesheet(req, filename, mimetype='text/css', **attrs):
     """
     href = chrome_resource_path(req, filename)
     add_link(req, 'stylesheet', href, mimetype=mimetype, **attrs)
+    if filename in _DARK_STYLESHEETS and \
+            attrs.get('media') in (None, 'all', 'screen'):
+        add_dark_stylesheet(req, filename[:-4] + '-dark.css')
+
+
+def add_dark_stylesheet(req, filename):
+    """Add a screen stylesheet that follows SYSTEM until overridden."""
+    href = chrome_resource_path(req, filename)
+    add_link(req, 'stylesheet', href, mimetype='text/css', media=_DARK_MEDIA,
+             **{'data-trac-dark-stylesheet': ''})
 
 
 def add_script(req, filename, mimetype='text/javascript'):
@@ -346,8 +368,10 @@ def chrome_info_script(req, use_late=None):
         script_data.update(chrome.get('script_data', {}))
 
     content = []
-    content.extend('jQuery.loadStyleSheet(%s, %s);' %
-                   (to_js_string(link['href']), to_js_string(link['type']))
+    content.extend('jQuery.loadStyleSheet(%s, %s, %s, %s);' %
+                   (to_js_string(link['href']), to_js_string(link['type']),
+                    to_js_string(link.get('media') or ''),
+                    presentation.to_json('data-trac-dark-stylesheet' in link))
                    for link in links or ())
     content.extend('var %s=%s;' % (name, presentation.to_json(value))
                    for name, value in (script_data or {}).items())
@@ -851,7 +875,11 @@ class Chrome(Component):
         if chrome['icon']:
             src = chrome['icon']['src']
             mimetype = chrome['icon']['mimetype']
-            add_link(req, 'icon', src, mimetype=mimetype)
+            attrs = {}
+            if self.env.project_icon == type(self.env).project_icon.default:
+                attrs['data-trac-dark-icon'] = req.href.chrome(
+                    'common', 'tracmoon_favicon_dark.svg')
+            add_link(req, 'icon', src, mimetype=mimetype, **attrs)
 
         # Logo image
         chrome['logo'] = self.get_logo_data(req.href, req.abs_href)

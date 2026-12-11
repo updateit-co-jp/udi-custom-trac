@@ -59,7 +59,8 @@ class ChromeTestCase(unittest.TestCase):
     def test_fonts_default(self):
         chrome = MockRequest(self.env).chrome
         self.assertNotIn('font_css', chrome)
-        self.assertEqual(['/trac.cgi/chrome/common/css/trac.css'],
+        self.assertEqual(['/trac.cgi/chrome/common/css/trac.css',
+                          '/trac.cgi/chrome/common/css/trac-dark.css'],
                          [link['href'] for link in chrome['links']['stylesheet']])
 
     def test_fonts_stacks(self):
@@ -136,7 +137,7 @@ class ChromeTestCase(unittest.TestCase):
             with self.subTest(url=url):
                 self.env.config.set('fonts', 'stylesheet', url)
                 chrome = MockRequest(self.env).chrome
-                self.assertEqual(1, len(chrome['links']['stylesheet']))
+                self.assertEqual(2, len(chrome['links']['stylesheet']))
                 self.assertIn(('WARNING', 'Ignoring invalid [fonts] stylesheet'),
                               self.env.log_messages)
 
@@ -212,27 +213,34 @@ class ChromeTestCase(unittest.TestCase):
         add_stylesheet(req, '/dynamic.css')
         add_stylesheet(req, 'plugin/css/plugin.css')
         links = req.chrome['links']['stylesheet']
-        self.assertEqual(5, len(links))
+        self.assertEqual(6, len(links))
+        dark = links[1]
+        self.assertEqual('/trac.cgi/chrome/common/css/trac-dark.css',
+                         dark['href'])
+        self.assertEqual('screen and (prefers-color-scheme: dark)',
+                         dark['media'])
+        self.assertIn('data-trac-dark-stylesheet', dark)
         self.assertEqual('text/css', links[0]['type'])
         self.assertEqual('/trac.cgi/chrome/common/css/trac.css',
                          links[0]['href'])
-        self.assertEqual('text/css', links[1]['type'])
-        self.assertEqual('https://example.com/trac.css',
-                         links[1]['href'])
         self.assertEqual('text/css', links[2]['type'])
-        self.assertEqual('//example.com/trac.css',
+        self.assertEqual('https://example.com/trac.css',
                          links[2]['href'])
-        self.assertEqual('/trac.cgi/dynamic.css',
+        self.assertEqual('text/css', links[3]['type'])
+        self.assertEqual('//example.com/trac.css',
                          links[3]['href'])
-        self.assertEqual('/trac.cgi/chrome/plugin/css/plugin.css',
+        self.assertEqual('/trac.cgi/dynamic.css',
                          links[4]['href'])
+        self.assertEqual('/trac.cgi/chrome/plugin/css/plugin.css',
+                         links[5]['href'])
 
     def test_add_stylesheet_media(self):
         req = Request(base_path='/trac.cgi', href=Href('/trac.cgi'))
-        add_stylesheet(req, 'foo.css', media='print')
+        add_stylesheet(req, 'common/css/trac.css', media='print')
         links = req.chrome['links']['stylesheet']
         self.assertEqual(1, len(links))
         self.assertEqual('print', links[0]['media'])
+        self.assertNotIn('data-trac-dark-stylesheet', links[0])
 
     def test_add_warning_is_unique(self):
         req = MockRequest(self.env)
@@ -276,6 +284,16 @@ class ChromeTestCase(unittest.TestCase):
         req = MockRequest(self.env)
         self.assertEqual('/trac.cgi/chrome/common/',
                          req.chrome['htdocs_location'])
+
+    def test_favicon_dark_variant_only_for_default_icon(self):
+        link, = MockRequest(self.env).chrome['links']['icon']
+        self.assertEqual('/trac.cgi/chrome/common/tracmoon_favicon_dark.svg',
+                         link['data-trac-dark-icon'])
+
+        self.env.config.set('project', 'icon', '/custom.png')
+        link, = MockRequest(self.env).chrome['links']['icon']
+        self.assertEqual('/custom.png', link['href'])
+        self.assertNotIn('data-trac-dark-icon', link)
 
     def test_logo(self):
         # Verify that no logo data is put in the HDF if no logo is configured
@@ -1336,6 +1354,7 @@ class ChromeTemplateRenderingTestCase(unittest.TestCase):
     def test_render_template_late_data(self):
         def fn():
             add_stylesheet(req, 'common/css/blahblah.css')
+            add_stylesheet(req, 'common/css/wiki.css')
             add_script(req, 'common/js/blahblah.js')
             add_script_data(req, blahblah=42)
             return 'blahblah'
@@ -1364,7 +1383,10 @@ class ChromeTemplateRenderingTestCase(unittest.TestCase):
         self.assertIn(b' jQuery.loadScript("/trac.cgi/chrome/'
                       b'common/js/blahblah.js", "");', content)
         self.assertIn(b' jQuery.loadStyleSheet("/trac.cgi/chrome/'
-                      b'common/css/blahblah.css", "text/css");', content)
+                      b'common/css/blahblah.css", "text/css",', content)
+        self.assertIn(b'common/css/wiki-dark.css", "text/css",', content)
+        self.assertIn(b'"screen and (prefers-color-scheme: dark)",', content)
+        self.assertIn(b'data-trac-dark-stylesheet=""', content)
         self.assertIn(b' var blahblah=42;', content)
 
     def test_render_template_i18n_domain(self):

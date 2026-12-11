@@ -1,7 +1,6 @@
 /* trac moon GitHub Pages — stylesheet.
    Plain CSS, no build step. Colors are tokens on :root and are redefined for
-   dark mode in the three blocks below (OS preference, and explicit overrides
-   through data-theme). */
+   dark mode below (OS preference and explicit overrides through data-theme). */
 
 :root {
   color-scheme: light;
@@ -37,27 +36,33 @@
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
+/* Mirror the Trac Moon dark palette in trac/htdocs/css/trac.css. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --color-bg: #0c0d10;
-    --color-surface: #14161b;
-    --color-surface-2: #1a1d24;
-    --color-text: #ecedf0;
-    --color-muted: #9da2ad;
-    --color-line: #262a33;
-    --color-accent: #8f9bff;
-    --color-accent-strong: #b0bbff;
-    --color-accent-soft: #1d2140;
-    --color-link: #8f9bff;
-    --color-code-bg: #0a0b0e;
-    --color-code-text: #e4e7ee;
-    --color-code-line: #22262f;
-    --color-header-bg: rgba(12, 13, 16, 0.86);
-    --color-brand-ink: #0c0d10;
-    --color-note-bg: #161a2b;
-    --color-warn-bg: #2a2213;
-    --color-warn-line: #e0a53a;
+    --color-bg: #10162a;
+    --color-surface: #171e37;
+    --color-surface-2: #1d2644;
+    --color-text: #e4e8f3;
+    --color-muted: #aab2cb;
+    --color-line: #2d3860;
+    --color-accent: #d1b374;
+    --color-accent-strong: #e2ca9b;
+    --color-accent-soft: #26315a;
+    --color-action: #b89654;
+    --color-action-hover: #d1b374;
+    --color-on-action: #10162a;
+    --color-focus: #9a9fc0;
+    --color-link: #d1b374;
+    --color-code-bg: #0d1224;
+    --color-code-text: #e4e8f3;
+    --color-code-line: #2d3860;
+    --color-header-bg: rgba(16, 22, 42, 0.86);
+    --color-brand-moon: #b89654;
+    --brand-mark-image: url("favicon-dark.svg");
+    --color-note-bg: #1d2644;
+    --color-warn-bg: #38301a;
+    --color-warn-line: #b89654;
     --shadow-card: none;
     --shadow-hover: 0 18px 40px rgba(0, 0, 0, 0.45);
   }
@@ -65,24 +70,29 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #0c0d10;
-  --color-surface: #14161b;
-  --color-surface-2: #1a1d24;
-  --color-text: #ecedf0;
-  --color-muted: #9da2ad;
-  --color-line: #262a33;
-  --color-accent: #8f9bff;
-  --color-accent-strong: #b0bbff;
-  --color-accent-soft: #1d2140;
-  --color-link: #8f9bff;
-  --color-code-bg: #0a0b0e;
-  --color-code-text: #e4e7ee;
-  --color-code-line: #22262f;
-  --color-header-bg: rgba(12, 13, 16, 0.86);
-  --color-brand-ink: #0c0d10;
-  --color-note-bg: #161a2b;
-  --color-warn-bg: #2a2213;
-  --color-warn-line: #e0a53a;
+  --color-bg: #10162a;
+  --color-surface: #171e37;
+  --color-surface-2: #1d2644;
+  --color-text: #e4e8f3;
+  --color-muted: #aab2cb;
+  --color-line: #2d3860;
+  --color-accent: #d1b374;
+  --color-accent-strong: #e2ca9b;
+  --color-accent-soft: #26315a;
+  --color-action: #b89654;
+  --color-action-hover: #d1b374;
+  --color-on-action: #10162a;
+  --color-focus: #9a9fc0;
+  --color-link: #d1b374;
+  --color-code-bg: #0d1224;
+  --color-code-text: #e4e8f3;
+  --color-code-line: #2d3860;
+  --color-header-bg: rgba(16, 22, 42, 0.86);
+  --color-brand-moon: #b89654;
+  --brand-mark-image: url("favicon-dark.svg");
+  --color-note-bg: #1d2644;
+  --color-warn-bg: #38301a;
+  --color-warn-line: #b89654;
   --shadow-card: none;
   --shadow-hover: 0 18px 40px rgba(0, 0, 0, 0.45);
 }
@@ -197,8 +207,8 @@ tt.docutils.literal {
   left: 16px;
   top: -48px;
   z-index: 100;
-  background: var(--color-accent);
-  color: #fff;
+  background: var(--color-action, var(--color-accent));
+  color: var(--color-on-action, #fff);
   padding: 8px 14px;
   border-radius: var(--radius-sm);
   text-decoration: none;
@@ -209,7 +219,7 @@ tt.docutils.literal {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-focus, var(--color-accent));
   outline-offset: 3px;
   border-radius: 4px;
 }
@@ -244,13 +254,13 @@ tt.docutils.literal {
 }
 
 .btn-primary {
-  background: var(--color-accent);
-  color: #fff;
+  background: var(--color-action, var(--color-accent));
+  color: var(--color-on-action, #fff);
 }
 
 .btn-primary:hover {
-  background: var(--color-accent-strong);
-  color: #fff;
+  background: var(--color-action-hover, var(--color-accent-strong));
+  color: var(--color-on-action, #fff);
 }
 
 .btn-primary:hover,
@@ -315,6 +325,7 @@ tt.docutils.literal {
 }
 
 .brand-mark {
+  content: var(--brand-mark-image, normal);
   width: 28px;
   height: 28px;
 }
@@ -758,8 +769,8 @@ tt.docutils.literal {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--color-accent);
-  color: #fff;
+  background: var(--color-action, var(--color-accent));
+  color: var(--color-on-action, #fff);
   font-weight: 750;
   font-size: 0.95rem;
 }

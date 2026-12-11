@@ -32,7 +32,8 @@ from trac.util.html import Markup, tag
 from trac.util.translation import _
 from trac.web.api import IRequestHandler, HTTPNotFound
 from trac.web.chrome import (
-    ITemplateProvider, add_notice, add_script_data, add_stylesheet)
+    ITemplateProvider, add_dark_stylesheet, add_notice, add_script_data,
+    add_stylesheet)
 
 __all__ = ['PygmentsRenderer']
 
@@ -51,9 +52,9 @@ else:
         return formatter.get_style_defs(arg)
 
 
-# Pygments style used for the token colors when the browser prefers a dark
-# color scheme. Only the token colors are taken from it; the background
-# comes from the dark palette of trac.css.
+# Pygments style used for the token colors in the effective dark theme.
+# Only the token colors are taken from it; the background comes from the
+# dark palette of trac.css.
 DARK_STYLE = 'monokai'
 
 
@@ -76,11 +77,9 @@ def _get_dark_style_defs(arg):
         lines = [line for line in formatter.get_style_defs(arg).splitlines()
                  if any(line.startswith(a) for a in arg)]
     return '\n'.join([
-        '@media screen and (prefers-color-scheme: dark) {',
         '%s { background: var(--tm-surface, #171e37);'
         ' color: var(--tm-fg, #e4e8f3) }' % ', '.join(arg),
-        *lines,
-        '}'])
+        *lines])
 
 
 class PygmentsRenderer(Component):
@@ -170,7 +169,7 @@ class PygmentsRenderer(Component):
     def render(self, context, mimetype, content, filename=None, rev=None):
         req = context.req
         style = req.session.get('pygments_style', self.default_style)
-        add_stylesheet(req, '/pygments/%s.css' % style)
+        self._add_stylesheets(req, style)
         try:
             if len(content) > 0:
                 mimetype = mimetype.split(';', 1)[0]
@@ -202,9 +201,14 @@ class PygmentsRenderer(Component):
         req = context.req
         if req:
             style = req.session.get('pygments_style', self.default_style)
-            add_stylesheet(req, '/pygments/%s.css' % style)
+            self._add_stylesheets(req, style)
         return tag.div(class_='wiki-code')(
             tag.div(class_='code')(tag.pre(source)))
+
+    def _add_stylesheets(self, req, style):
+        add_stylesheet(req, '/pygments/%s.css' % style)
+        if self._dark_style_cls:
+            add_dark_stylesheet(req, '/pygments/trac-moon/dark.css')
 
     # IPreferencePanelProvider methods
 
@@ -249,23 +253,28 @@ class PygmentsRenderer(Component):
     # IRequestHandler methods
 
     def match_request(self, req):
+        if req.path_info == '/pygments/trac-moon/dark.css':
+            return True
         match = re.match(r'/pygments/([-\w]+)\.css', req.path_info)
         if match:
             req.args['style'] = match.group(1)
             return True
 
     def process_request(self, req):
-        style = req.args['style']
-        try:
-            style_cls = get_style_by_name(style)
-        except ValueError as e:
-            raise HTTPNotFound(e) from e
+        dark = req.path_info == '/pygments/trac-moon/dark.css'
+        if dark:
+            style_cls = self._dark_style_cls
+        else:
+            try:
+                style_cls = get_style_by_name(req.args['style'])
+            except ValueError as e:
+                raise HTTPNotFound(e) from e
 
-        # The response also depends on the dark style and on this module
+        # Keep the generated stylesheet fresh when its style or code changes.
         filenames = [resource_filename(__name__.rpartition('.')[0],
                                        'pygments.py')]
-        for cls in filter(None, (style_cls, self._dark_style_cls)):
-            parts = cls.__module__.split('.')
+        if style_cls:
+            parts = style_cls.__module__.split('.')
             filenames.append(resource_filename('.'.join(parts[:-1]),
                                                parts[-1] + '.py'))
         mtime = datetime.fromtimestamp(max(map(os.path.getmtime, filenames)),
@@ -277,11 +286,8 @@ class PygmentsRenderer(Component):
             return
 
         selectors = ['div.code pre', 'table.code td']
-        content = _get_style_defs(style_cls, selectors)
-        dark_defs = _get_dark_style_defs(selectors)
-        if dark_defs:
-            content = '%s\n%s' % (content, dark_defs)
-        content = content.encode('utf-8')
+        content = (_get_dark_style_defs(selectors) if dark
+                   else _get_style_defs(style_cls, selectors)).encode('utf-8')
 
         req.send_response(200)
         req.send_header('Content-Type', 'text/css; charset=utf-8')
