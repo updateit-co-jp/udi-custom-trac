@@ -45,6 +45,13 @@
         <time datetime="{{ rel.date }}">{{ rel.date }}</time>
         <div>
           <a href="{{ tagUrl }}" rel="noopener"><strong>{{ rel.tag }}</strong> を公開</a>
+          <p><a href="{{ tagUrl }}" rel="noopener">リリースノートと wheel</a></p>
+        </div>
+      </li>
+      <li>
+        <time datetime="2026-12-01">2026-12-01</time>
+        <div>
+          <a href="{{ site.releasesUrl }}/tag/v1.8.0-dev-20261201" rel="noopener"><strong>v1.8.0-dev-20261201</strong> を公開</a>
           <p>前回の公開以降に反映した主な変更です。</p>
           <ul class="plain-list">
             <li>Digest 認証を request-target に束縛し、プロキシ経由のリクエストに対応</li>
