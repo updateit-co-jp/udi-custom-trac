@@ -289,7 +289,6 @@ button.trac-revert, button.trac-revert:hover {
  -moz-user-select: text;
 }
 button.trac-revert:hover { background-color: #eee; color: #555; }
-button.trac-revert div { display: none; }
 
 form .field { margin-top: .75em; width: 100% }
 form .field fieldset { margin-left: 1px; margin-right: 1px }

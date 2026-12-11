@@ -152,8 +152,8 @@
                        if field.old is sameas(empty) else field.old)
         (<button type="submit" name="revert_${field_name}" class="trac-revert"
                  title="${_('Revert this change')}">${
-          _("revert")}<div id="revert-${field_name}">${
-            '0' if 'cc_update' in field else old}</div></button>)
+          _("revert")}<span class="trac-revert-value" id="revert-${field_name}" hidden>${
+            '0' if 'cc_update' in field else old}</span></button>)
         # endif
       </td>
     </tr>

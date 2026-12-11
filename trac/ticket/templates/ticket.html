@@ -221,9 +221,9 @@
 
         function setRevertHandler() {
           $("button.trac-revert").click(function() {
-            var div = $("div", this);
-            var field_name = div[0].id.substr(7);
-            var field_value = div.text();
+            var value = $(this).children(".trac-revert-value");
+            var field_name = value[0].id.substr(7);
+            var field_value = value.text();
             var input = $("#propertyform *[name=field_" + field_name + "]");
             if (input.length > 0) {
               if (input.filter("input[type=radio]").length > 0) {
