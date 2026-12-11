@@ -22,7 +22,7 @@ from trac.admin.tests.functional import AuthorizationTestCaseSetup
 from trac.tests.contentgen import random_page, random_word, \
                                   random_unique_camel
 from trac.tests.functional import FunctionalTestCaseSetup, has_svn, \
-                                  internal_error, tc
+                                  b, internal_error, tc
 
 
 class TestAdminRepositoryAuthorization(AuthorizationTestCaseSetup):
@@ -461,10 +461,73 @@ Index: /ticket13625.txt\r
             create_file(env.config.filename, saved, 'wb')
 
 
+class TestDirectoryExpandWhileLoading(FunctionalTestCaseSetup):
+    def runTest(self):
+        """Folding a pending directory keeps its late rows hidden."""
+        self._tester.go_to_front()
+        script_url = self._tester.url + '/chrome/common/js/expand_dir.js'
+        loaded = b.driver.execute_async_script("""
+            const script = document.createElement('script');
+            const done = arguments[arguments.length - 1];
+            script.src = arguments[0];
+            script.onload = () => done(true);
+            script.onerror = () => done(false);
+            document.head.append(script);
+        """, script_url)
+        self.assertTrue(loaded)
+        states = b.driver.execute_script("""
+            const $ = window.jQuery;
+            const requests = [];
+            const ajax = $.ajax;
+            const table = $('<table><tbody><tr id="parent"><td class="name">'
+                + '<a class="dir" href="/browser/folder">folder</a>'
+                + '</td></tr></tbody></table>').appendTo('body');
+            const row = table.find('#parent');
+            try {
+                $.ajax = settings => requests.push(settings);
+                enableExpandDir(null, row, {});
+                const expander = row.find('.expander');
+                const toggle = () => toggleDir(expander, {}, []);
+                const states = [];
+                toggle();
+                states.push(row.next().is(':visible'));
+                toggle();
+                states.push(row.next().is(':visible'));
+                requests[0].success(
+                    '<tr class="loaded-child"><td class="name">child</td></tr>');
+                states.push(table.find('.loaded-child').is(':visible'));
+                toggle();
+                states.push(table.find('.loaded-child').is(':visible'), requests.length);
+
+                const another = $('<tr><td class="name">'
+                    + '<a class="dir" href="/browser/other">other</a>'
+                    + '</td></tr>').appendTo(table.find('tbody'));
+                enableExpandDir(null, another, {});
+                const second = another.find('.expander');
+                toggleDir(second, {}, []);
+                toggleDir(second, {}, []);
+                requests[1].error();
+                toggleDir(second, {}, []);
+                states.push(requests.length);
+                requests[2].success('  ');
+                states.push(another.next().text().includes('(empty)'));
+                toggleDir(second, {}, []);
+                states.push(another.next().is(':visible'));
+                return states;
+            } finally {
+                $.ajax = ajax;
+                table.remove();
+            }
+        """)
+        self.assertEqual([True, False, False, True, 1, 3, True, False],
+                         states)
+
+
 def functionalSuite(suite=None):
     if not suite:
         import trac.tests.functional
         suite = trac.tests.functional.functionalSuite()
+    suite.addTest(TestDirectoryExpandWhileLoading())
     if has_svn:
         suite.addTest(TestAdminRepositoryAuthorization())
         suite.addTest(RegressionTestTicket11355())
