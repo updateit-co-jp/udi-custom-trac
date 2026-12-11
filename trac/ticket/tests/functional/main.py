@@ -202,6 +202,42 @@ class MarkdownEditorTestCase(FunctionalTestCaseSetup):
         return error.text if error.is_displayed() else ''
 
 
+class TestTicketAutoPreviewRetry(MarkdownEditorTestCase):
+
+    def runTest(self):
+        """Preview queued edits after a failed ticket preview request."""
+        self._tester.go_to_front()
+        tc.follow(r"\bNew Ticket\b")
+        area = self.find('#field-description')
+        self.driver.execute_script("""
+          var original = jQuery.ajax;
+          window.failedPreview = null;
+          jQuery.ajax = function(options) {
+            if (Array.isArray(options.data) &&
+                options.data.some(function(field) {
+                  return field.name === 'preview';
+                })) {
+              jQuery.ajax = original;
+              window.failedPreview = options.error;
+              return;
+            }
+            return original.apply(this, arguments);
+          };
+          arguments[0].focus();
+          arguments[0].value = 'Earlier preview';
+          jQuery(arguments[0]).trigger('input');
+        """, area)
+        self.wait(lambda d: d.execute_script(
+            "return typeof window.failedPreview === 'function'"))
+        self.driver.execute_script("""
+          arguments[0].value = 'Queued preview after failure';
+          jQuery(arguments[0]).trigger('input');
+          window.failedPreview();
+        """, area)
+        self.wait(lambda d: 'Queued preview after failure' in
+                  self.find('#ticket .description').text)
+
+
 class TestTicketMarkdownNewTicket(MarkdownEditorTestCase):
     def runTest(self):
         """Switch the description of a new ticket between Trac Wiki and
@@ -2358,6 +2394,7 @@ def functionalSuite(suite=None):
     suite.addTest(TestTicketMaxSummarySize())
     suite.addTest(TestTicketAddAttachment())
     suite.addTest(TestTicketPreview())
+    suite.addTest(TestTicketAutoPreviewRetry())
     suite.addTest(TestTicketMarkdownNewTicket())
     suite.addTest(TestTicketMarkdownComment())
     suite.addTest(TestTicketMarkdownAttachment())
