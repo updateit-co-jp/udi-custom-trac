@@ -16,6 +16,7 @@
 # Author: Jonas Borgström <jonas@edgewall.com>
 #         Christopher Lenz <cmlenz@gmx.de>
 
+from contextlib import nullcontext
 from datetime import datetime
 from tempfile import TemporaryFile
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -511,7 +512,7 @@ class AttachmentModule(Component):
         return {'mode': 'new', 'author': get_reporter_id(req),
                 'attachment': attachment, 'max_size': self.max_size}
 
-    def _download_as_zip(self, req, parent, attachments=None):
+    def _download_as_zip(self, req, parent, attachments=None, opened_file=None):
         if attachments is None:
             attachments = self.viewable_attachments(web_context(req, parent))
         total_size = sum(attachment.size for attachment in attachments)
@@ -546,11 +547,14 @@ class AttachmentModule(Component):
                     zipinfo = create_zipinfo(attachment.filename,
                                              mtime=attachment.date,
                                              comment=attachment.description)
-                    try:
-                        fd = attachment.open()
-                    except ResourceNotFound:
-                        continue
-                    with fd:
+                    if opened_file is not None:
+                        source = nullcontext(opened_file)
+                    else:
+                        try:
+                            source = attachment.open()
+                        except ResourceNotFound:
+                            continue
+                    with source as fd:
                         zipinfo.file_size = os.fstat(fd.fileno()).st_size
                         with zipfile.open(zipinfo, 'w') as entry:
                             shutil.copyfileobj(fd, entry)
@@ -576,7 +580,11 @@ class AttachmentModule(Component):
                 'title': get_resource_name(self.env, attachment.resource),
                 'attachment': attachment}
 
+        format = req.args.get('format')
         with attachment.open() as fd:
+            if format == 'zip':
+                self._download_as_zip(req, attachment.resource.parent,
+                                      [attachment], opened_file=fd)
             mimeview = Mimeview(self.env)
 
             # MIME type detection
@@ -586,11 +594,7 @@ class AttachmentModule(Component):
             mime_type = mimeview.get_mimetype(attachment.filename, str_data)
 
             # Eventually send the file directly
-            format = req.args.get('format')
-            if format == 'zip':
-                self._download_as_zip(req, attachment.resource.parent,
-                                      [attachment])
-            elif format in ('raw', 'txt'):
+            if format in ('raw', 'txt'):
                 if not self.render_unsafe_content:
                     # Force browser to download files instead of rendering
                     # them, since they might contain malicious code enabling
