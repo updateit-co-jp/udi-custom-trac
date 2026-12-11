@@ -719,13 +719,13 @@ class WikiModule(Component):
             if version is not None:
                 for hist in latest_page.get_history():
                     v = hist[0]
-                    if v != version:
-                        if v < version:
-                            if not prev_version:
-                                prev_version = v
-                                break
-                        else:
-                            next_version = v
+                    if v == version or \
+                            'WIKI_VIEW' not in req.perm(page.resource(version=v)):
+                        continue
+                    if v < version:
+                        prev_version = v
+                        break
+                    next_version = v
 
         # -- prev/up/next links
         if prev_version:

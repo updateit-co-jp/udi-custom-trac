@@ -124,6 +124,40 @@ class WikiModuleTestCase(unittest.TestCase):
                 self.assertEqual(has_prev, 'prev' in req.chrome['links'])
                 self.assertEqual(has_next, 'next' in req.chrome['links'])
 
+    def test_view_links_to_adjacent_visible_versions(self):
+        self.env.enable_component(WikiHistoryPermissionPolicy)
+        self.env.config.set('trac', 'permission_policies',
+                            'WikiHistoryPermissionPolicy, '
+                            'DefaultPermissionPolicy')
+        DefaultPermissionStore(self.env).grant_permission('anonymous',
+                                                          'WIKI_VIEW')
+        page = WikiPage(self.env, 'HistoryPage')
+        for version in range(1, 6):
+            page.text = 'Contents %d' % version
+            page.save('author', 'change')
+        page.delete(4)
+
+        module = WikiModule(self.env)
+        for version, previous, following in ((1, None, 3), (3, 1, 5),
+                                             (5, 3, None)):
+            with self.subTest(version=version):
+                req = MockRequest(self.env, authname='anonymous',
+                                  path_info='/wiki/HistoryPage',
+                                  args={'version': version})
+                self.assertTrue(module.match_request(req))
+                template, data = module.process_request(req)
+                self.assertEqual('wiki_view.html', template)
+                self.assertEqual(version, data['version'])
+                links = req.chrome['links']
+                for relation, adjacent in (('prev', previous),
+                                           ('next', following)):
+                    if adjacent is None:
+                        self.assertNotIn(relation, links)
+                    else:
+                        self.assertEqual(
+                            req.href.wiki('HistoryPage', version=adjacent),
+                            links[relation][0]['href'])
+
     def test_invalid_post_request_raises_exception(self):
         req = MockRequest(self.env, method='POST', action=None)
 
