@@ -2,22 +2,35 @@
 
   /* Adapted from http://www.kryogenix.org/code/browser/searchhi/ */
   $.fn.highlightText = function(text, className, caseSensitive) {
+    if (!text)
+      return this;
+    var literal = text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+    var matcher = new RegExp(literal, caseSensitive ? "g" : "giu");
     function highlight(node) {
       if (node.nodeType == 3) { // Node.TEXT_NODE
+        var parent = node.parentNode;
+        if ($(parent).hasClass(className))
+          return;
         var val = node.nodeValue;
-        var pos = (caseSensitive ? val : val.toLowerCase()).indexOf(text);
-        if (pos >= 0 && !$(node.parentNode).hasClass(className)) {
+        matcher.lastIndex = 0;
+        var match = matcher.exec(val);
+        if (!match)
+          return;
+        var fragment = document.createDocumentFragment();
+        var start = 0;
+        do {
+          fragment.appendChild(document.createTextNode(val.slice(start, match.index)));
           var span = document.createElement("span");
           span.className = className;
-          var txt = document.createTextNode(val.substr(pos, text.length));
-          span.appendChild(txt);
-          node.parentNode.insertBefore(span, node.parentNode.insertBefore(
-            document.createTextNode(val.substr(pos + text.length)),
-              node.nextSibling));
-          node.nodeValue = val.substr(0, pos);
-        }
+          span.appendChild(document.createTextNode(match[0]));
+          fragment.appendChild(span);
+          start = matcher.lastIndex;
+        } while ((match = matcher.exec(val)));
+        fragment.appendChild(document.createTextNode(val.slice(start)));
+        parent.replaceChild(fragment, node);
       } else if (!$(node).is("button, select, textarea")) {
-        $.each(node.childNodes, function() { highlight(this) });
+        // Iterate the original children: replacing a text node changes the live NodeList.
+        $.each(Array.from(node.childNodes), function() { highlight(this) });
       }
     }
     return this.each(function() { highlight(this) });

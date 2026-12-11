@@ -71,12 +71,32 @@ class TestSearchHighlightQuery(FunctionalTestCaseSetup):
         self.assertEqual(value, match.text)
 
 
+class TestSearchHighlightMixedChildren(FunctionalTestCaseSetup):
+    def runTest(self):
+        """Highlight repeated matches without skipping adjacent elements."""
+        self._tester.go_to_front()
+        tc.follow('^Search')
+        result = b.driver.execute_script("""
+          var root = document.createElement('div');
+          root.append('Match before MATCH. ');
+          var emphasis = document.createElement('em');
+          emphasis.textContent = 'match inside';
+          root.append(emphasis);
+          root.append(' match after');
+          jQuery(root).highlightText('match', 'searchword0');
+          return Array.from(root.querySelectorAll('.searchword0'),
+                            function(el) { return el.textContent; });
+        """)
+        self.assertEqual(['Match', 'MATCH', 'match', 'match'], result)
+
+
 def functionalSuite(suite=None):
     if not suite:
         import trac.tests.functional
         suite = trac.tests.functional.functionalSuite()
     suite.addTest(TestSearchFilterSelection())
     suite.addTest(TestSearchHighlightQuery())
+    suite.addTest(TestSearchHighlightMixedChildren())
     return suite
 
 test_suite = functionalSuite
