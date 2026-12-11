@@ -665,7 +665,7 @@ class WorkflowMacro(WikiMacroBase):
                 text = '[ticket-workflow]\n' + text
             parser = RawConfigParser()
             try:
-                parser.readfp(io.StringIO(text))
+                parser.read_file(io.StringIO(text))
             except ParsingError as e:
                 if is_macro:
                     raise MacroError(exception_to_unicode(e)) from e

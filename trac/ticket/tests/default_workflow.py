@@ -28,6 +28,8 @@ from trac.ticket.web_ui import TicketModule
 from trac.util import create_file
 from trac.util.datefmt import to_utimestamp
 from trac.web.api import RequestDone
+from trac.web.chrome import web_context
+from trac.wiki.formatter import format_to_html
 from tracopt.perm.authz_policy import AuthzPolicy
 
 
@@ -787,6 +789,52 @@ class SetResolutionAttributeTestCase(unittest.TestCase):
             self.assertIn('but uses undefined resolutions', str(e))
 
 
+class WorkflowMacroTestCase(unittest.TestCase):
+
+    def setUp(self):
+        self.env = EnvironmentStub()
+        self.addCleanup(self.env.reset_db)
+
+    def _render(self, text):
+        req = MockRequest(self.env)
+        html = str(format_to_html(self.env, web_context(req), text))
+        return html, req.chrome['script_data']
+
+    def test_custom_workflow(self):
+        for text, size in (
+            ('[[Workflow(move = new -> closed; move.label = Close)]]',
+             (800, 600)),
+            ("""{{{#!Workflow width=480 height=270
+move = new -> closed
+move.label = Close
+}}}""", ('480', '270')),
+        ):
+            with self.subTest(text=text):
+                html, script_data = self._render(text)
+                self.assertIn('class="trac-workflow-graph trac-noscript"',
+                              html)
+                graph, = [value for key, value in script_data.items()
+                          if key.startswith('graph_')]
+                self.assertEqual(size, (graph['width'], graph['height']))
+                self.assertEqual(['Close'], graph['actions'])
+                (source, target, action), = graph['edges']
+                self.assertEqual(('new', 'closed', 0),
+                                 (graph['nodes'][source],
+                                  graph['nodes'][target], action))
+
+    def test_invalid_custom_workflow(self):
+        for text, kind in (
+            ('[[Workflow(invalid configuration)]]', 'Macro'),
+            ('{{{#!Workflow\ninvalid configuration\n}}}', 'Processor'),
+        ):
+            with self.subTest(text=text):
+                html, script_data = self._render(text)
+                self.assertIn('<strong>%s Workflow' % kind, html)
+                self.assertIn('contains parsing errors', html)
+                self.assertFalse(any(key.startswith('graph_')
+                                     for key in script_data))
+
+
 def test_suite():
     suite = unittest.TestSuite()
     suite.addTest(makeSuite(ConfigurableTicketWorkflowTestCase))
@@ -795,6 +843,7 @@ def test_suite():
     suite.addTest(makeSuite(SetOwnerToSelfAttributeTestCase))
     suite.addTest(makeSuite(RestrictOwnerTestCase))
     suite.addTest(makeSuite(SetResolutionAttributeTestCase))
+    suite.addTest(makeSuite(WorkflowMacroTestCase))
     return suite
 
 
