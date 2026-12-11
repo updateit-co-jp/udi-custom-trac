@@ -14,7 +14,7 @@
 
 import unittest
 
-from trac.tests.functional import FunctionalTestCaseSetup, tc
+from trac.tests.functional import FunctionalTestCaseSetup, b, tc
 
 
 class TestSearchFilterSelection(FunctionalTestCaseSetup):
@@ -54,11 +54,29 @@ class TestSearchFilterSelection(FunctionalTestCaseSetup):
         checkfilters(seq_b)
 
 
+class TestSearchHighlightQuery(FunctionalTestCaseSetup):
+    def runTest(self):
+        """Highlight the full search value, excluding the URL fragment."""
+        from selenium.webdriver.common.by import By
+        from selenium.webdriver.support.ui import WebDriverWait
+
+        value = 'highlight=exact'
+        tid = self._tester.create_ticket(value)
+        href = '%s/search?noquickjump=1&ticket=on&q=%s#results' % (
+            self._tester.url, value)
+        tc.go(href)
+        selector = '#results a[href$="/ticket/%s"] .searchword0' % tid
+        match = WebDriverWait(b.driver, 5).until(
+            lambda d: d.find_element(By.CSS_SELECTOR, selector))
+        self.assertEqual(value, match.text)
+
+
 def functionalSuite(suite=None):
     if not suite:
         import trac.tests.functional
         suite = trac.tests.functional.functionalSuite()
     suite.addTest(TestSearchFilterSelection())
+    suite.addTest(TestSearchHighlightQuery())
     return suite
 
 test_suite = functionalSuite

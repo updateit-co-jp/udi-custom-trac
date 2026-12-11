@@ -63,13 +63,10 @@
     if (!elems.length) return;
 
     function getSearchTerms(url) {
-      if (url.indexOf("?") == -1) return [];
-      var params = url.substr(url.indexOf("?") + 1).split("&");
-      for (var p in params) {
-        var param = params[p].split("=");
-        if (param.length < 2) continue;
-        if (param[0] == "q" || param[0] == "p") {// q= for Google, p= for Yahoo
-          var query = decodeURIComponent(param[1].replace(/\+/g, " "));
+      if (!url) return [];
+      var params = new URL(url).searchParams;
+      for (var [name, query] of params) {
+        if (name == "q" || name == "p") { // q= for Google, p= for Yahoo
           if (query[0] == "!") query = query.slice(1);
           var terms = [];
           $.each(query.split(/(".*?"|'.*?'|\s+)/), function() {
