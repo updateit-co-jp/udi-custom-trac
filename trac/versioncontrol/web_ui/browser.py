@@ -697,15 +697,21 @@ class BrowserModule(Component):
         mimeview = Mimeview(self.env)
         format = req.args.get('format')
         raw = format in ('raw', 'txt')
-        size = None if raw else node.content_length
-        limit = mimeview.max_preview_size
-        read_size = max(limit, CHUNK_SIZE) if not raw and size < limit \
-                    else CHUNK_SIZE
 
         # MIME type detection
         with content_closing(node.get_processed_content()) as content:
-            preview_content = content.read(read_size)
-            chunk = preview_content[:CHUNK_SIZE]
+            if raw:
+                chunk = content.read(CHUNK_SIZE)
+            else:
+                # Keyword expansion and EOL conversion can change the size.
+                read_size = max(CHUNK_SIZE, mimeview.max_preview_size + 1)
+                preview_content = bytearray()
+                while len(preview_content) < read_size:
+                    chunk = content.read(read_size - len(preview_content))
+                    if not chunk:
+                        break
+                    preview_content.extend(chunk)
+                chunk = bytes(preview_content[:CHUNK_SIZE])
             mime_type = node.content_type
             if not mime_type or mime_type == 'application/octet-stream':
                 mime_type = mimeview.get_mimetype(node.name, chunk) or \
@@ -766,8 +772,8 @@ class BrowserModule(Component):
         transform = decode_properties_escapes if (
             show_properties and properties_unicode == 'converted') else None
         preview_data = mimeview.preview_data(
-            context, io.BytesIO(preview_content[:limit]), size, mime_type,
-            node.created_path, raw_href, annotations=annotations,
+            context, io.BytesIO(preview_content), len(preview_content),
+            mime_type, node.created_path, raw_href, annotations=annotations,
             force_source=bool(annotate),
             encoding_query=('rev', 'annotate', 'marks', 'order', 'desc'),
             text_transform=transform)
@@ -776,7 +782,7 @@ class BrowserModule(Component):
                                                   else 'original'
         return {
             'changeset': changeset,
-            'size': size,
+            'size': node.get_content_length(),
             'preview': preview_data,
             'annotate': annotate,
             }

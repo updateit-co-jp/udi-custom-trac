@@ -19,6 +19,7 @@
 import re
 from shutil import copyfileobj
 from tempfile import TemporaryFile
+from unicodedata import category
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from trac.resource import ResourceNotFound
@@ -49,16 +50,18 @@ def decode_properties_escapes(text):
     def replace(match):
         high, low, unit = match.groups()
         if high:
-            return chr(0x10000 + ((int(high, 16) - 0xd800) << 10)
-                       + int(low, 16) - 0xdc00)
-        if unit:
+            value = (0x10000 + ((int(high, 16) - 0xd800) << 10)
+                     + int(low, 16) - 0xdc00)
+        elif unit:
             value = int(unit, 16)
-            # Keep control characters, line separators and unpaired
-            # surrogates escaped in the rendered source.
-            if (0x20 <= value < 0x7f or 0xa0 <= value < 0xd800 or
-                    0xe000 <= value) and value not in (0x2028, 0x2029):
-                return chr(value)
-        return match[0]
+        else:
+            return match[0]
+        char = chr(value)
+        # Preserve escapes for format and control characters, line
+        # separators, and unpaired surrogates in source reviews.
+        if category(char) in ('Cc', 'Cf', 'Cs', 'Zl', 'Zp'):
+            return match[0]
+        return char
 
     return _properties_escape.sub(replace, text)
 

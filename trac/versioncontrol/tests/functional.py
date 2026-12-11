@@ -513,13 +513,27 @@ class TestDirectoryExpandWhileLoading(FunctionalTestCaseSetup):
                 states.push(another.next().text().includes('(empty)'));
                 toggleDir(second, {}, []);
                 states.push(another.next().is(':visible'));
+                const bad = $('<tr><td class="name">'
+                    + '<a class="dir" href="/browser/bad">bad</a>'
+                    + '</td></tr>').appendTo(table.find('tbody'));
+                enableExpandDir(null, bad, {});
+                const third = bad.find('.expander');
+                toggleDir(third, {}, []);
+                requests[3].success('[unexpected proxy response');
+                states.push(bad.next().hasClass('error'),
+                            bad.next().find('.loading').length === 0);
+                toggleDir(third, {}, []);
+                toggleDir(third, {}, []);
+                requests[4].success('<tr class="retried"><td>ok</td></tr>');
+                states.push(bad.next().hasClass('retried'));
                 return states;
             } finally {
                 $.ajax = ajax;
                 table.remove();
             }
         """)
-        self.assertEqual([True, False, False, True, 1, 3, True, False],
+        self.assertEqual([True, False, False, True, 1, 3, True, False,
+                          True, True, True],
                          states)
 
 

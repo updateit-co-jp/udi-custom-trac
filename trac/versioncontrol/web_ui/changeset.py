@@ -271,6 +271,8 @@ class ChangesetModule(Component):
         properties_unicode = ('converted' if
                               req.args.get('properties_unicode') == 'converted'
                               else None)
+        view_args = {'encoding': charset_arg,
+                     'properties_unicode': properties_unicode}
 
         # -- setup the `chgset` and `restricted` flags, see docstring above.
         chgset = not old and old_path is None
@@ -287,20 +289,17 @@ class ChangesetModule(Component):
                 if restricted:
                     req.redirect(req.href.changeset(new, reponame, new_path,
                                                     contextall=contextall,
-                                                    encoding=charset_arg,
-                                                    properties_unicode=properties_unicode))
+                                                    **view_args))
                 else:
                     req.redirect(req.href.changeset(new, reponame,
                                                     contextall=contextall,
-                                                    encoding=charset_arg,
-                                                    properties_unicode=properties_unicode))
+                                                    **view_args))
             else:
                 req.redirect(req.href.changeset(new, reponame,
                                                 new_path, old=old,
                                                 old_path=full_old_path,
                                                 contextall=contextall,
-                                                encoding=charset_arg,
-                                                properties_unicode=properties_unicode))
+                                                **view_args))
 
         # -- preparing the data
         if chgset:
@@ -385,8 +384,7 @@ class ChangesetModule(Component):
         else:
             rev_href = req.href.changeset(old, full_old_path,
                                           old=new, old_path=full_new_path,
-                                          encoding=charset_arg,
-                                          properties_unicode=properties_unicode)
+                                          **view_args)
             add_ctxtnav(req, _('Reverse Diff'), href=rev_href)
 
         return 'changeset.html', data
@@ -499,6 +497,12 @@ class ChangesetModule(Component):
             return
 
         properties_unicode = data['properties_unicode']
+        options = data['diff']['options']
+        choice = data['encoding_choice']
+        charset_arg = choice if choice != 'auto' else None
+        view_args = {'encoding': charset_arg,
+                     'properties_unicode': properties_unicode}
+        mimeview = Mimeview(self.env)
 
         def node_info(node, annotated):
             href = req.href.browser(
@@ -516,11 +520,6 @@ class ChangesetModule(Component):
         #           as long as node.rev==node.created_rev
         #           ... and data['old_rev'] may have nothing to do
         #           with _that_ node specific history...
-
-        options = data['diff']['options']
-        choice = data['encoding_choice']
-        charset_arg = choice if choice != 'auto' else None
-        mimeview = Mimeview(self.env)
 
         def _prop_changes(old_node, new_node):
             old_props = old_node.get_properties()
@@ -665,9 +664,7 @@ class ChangesetModule(Component):
                 if change in Changeset.DIFF_CHANGES:
                     if chgset:
                         href = req.href.changeset(new_node.rev, reponame,
-                                                  new_node.path,
-                                                  encoding=charset_arg,
-                                                  properties_unicode=properties_unicode)
+                                                  new_node.path, **view_args)
                         title = _('Show the changeset %(id)s restricted to '
                                   '%(path)s', id=display_rev(new_node.rev),
                                   path=new_node.path)
@@ -678,8 +675,7 @@ class ChangesetModule(Component):
                             old=old_node.created_rev,
                             old_path=pathjoin(repos.reponame,
                                               old_node.created_path),
-                            encoding=charset_arg,
-                            properties_unicode=properties_unicode)
+                            **view_args)
                         title = _('Show the %(range)s differences restricted '
                                   'to %(path)s', range='[%s:%s]' % (
                                       display_rev(old_node.rev),

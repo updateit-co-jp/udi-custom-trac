@@ -270,6 +270,37 @@ anonymous = !BROWSER_VIEW, !FILE_VIEW
                 self.assertEqual((mode or 'original') if path.endswith(
                     '.properties') else None, preview.get('properties_unicode'))
 
+    def test_preview_uses_bounded_processed_size(self):
+        class ShortReadStream(io.BytesIO):
+            def read(self, size):
+                return super().read(min(size, 4096))
+
+        limit = 8192
+        self.env.config.set('mimeviewer', 'max_preview_size', str(limit))
+        repos = RepositoryManager(self.env).get_repository('')
+        path = 'file.txt'
+        for stored_size, processed_size in ((None, 5000), (None, limit + 40),
+                                            (5000, limit + 40), (5000, limit)):
+            with self.subTest(stored=stored_size, processed=processed_size):
+                source = b'x' * (processed_size - 3) + b'end'
+                node = repos.get_node(path, repos.youngest_rev)
+                node.get_content_length = lambda: stored_size
+                req = MockRequest(self.env, path_info='/browser/' + path)
+                with patch.object(repos, 'get_node', return_value=node), \
+                        patch.object(node, 'get_processed_content',
+                                     return_value=ShortReadStream(source)):
+                    _, data = self.process_request(req)
+                self.assertEqual(stored_size, data['file']['size'])
+                preview = data['file']['preview']
+                self.assertEqual(min(processed_size, limit + 1),
+                                 preview['size'])
+                self.assertEqual(processed_size >= limit,
+                                 preview['max_file_size_reached'])
+                if processed_size < limit:
+                    self.assertIn(source.decode(), str(preview['rendered']))
+                else:
+                    self.assertIsNone(preview['rendered'])
+
     def test_directory_xhr_only_fetches_entry_changesets(self):
         repos = RepositoryManager(self.env).get_repository('')
         req = MockRequest(self.env, path_info='/browser/trunk')
