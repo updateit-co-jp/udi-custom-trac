@@ -33,8 +33,9 @@ from trac.util.datefmt import (datetime_now, format_date, format_datetime,
                                timezone, to_utimestamp, user_time, utc)
 from trac.util.html import HTMLTransform
 from trac.web.api import HTTPBadRequest, RequestDone
-from trac.web.chrome import Chrome
+from trac.web.chrome import Chrome, web_context
 from trac.web.main import RequestDispatcher
+from trac.wiki.formatter import format_to_html
 from trac.wiki.markdown_convert import markdown_to_wiki, wiki_to_markdown
 from trac.wiki.model import WikiPage
 from tracopt.perm.config_perm_provider import ExtraPermissionsProvider
@@ -1829,7 +1830,7 @@ class MarkdownInputTestCase(unittest.TestCase):
             self.module.process_request(req)
 
     def test_format_switch_keeps_hint_without_markdown_it(self):
-        from trac.web.chrome import Chrome
+        from trac.web.chrome import Chrome, web_context
         ticket = self._ticket()
         req, data = self._post('/ticket/1', preview_comment='1',
                                edited_comment='text')
@@ -2259,6 +2260,9 @@ class TicketDraftAttachmentTestCase(unittest.TestCase):
         req = self._request(files, **args)
         with self.assertRaises(RequestDone):
             self.module.process_request(req)
+        self.assertEqual('application/json;charset=utf-8',
+                         req.headers_sent['Content-Type'])
+        self.status = req.status_sent[0]
         return json.loads(req.response_sent.getvalue())
 
     def test_create_saves_multiple_files_and_uses_actual_filenames(self):
@@ -2270,7 +2274,7 @@ class TicketDraftAttachmentTestCase(unittest.TestCase):
         self.assertIn('[[Image(same.PNG, nolink)]]', ticket['description'])
         self.assertIn('[[Image(same.2.PNG, nolink)]]', ticket['description'])
         self.assertIn('[attachment:vector.svg]', ticket['description'])
-        self.assertIn('/attachment/ticket/1/notes%20%28rev1%29.txt',
+        self.assertIn('[attachment:./notes%20%28rev1%29.txt]',
                       ticket['description'])
         payloads = {}
         for attachment in Attachment.select(self.env, 'ticket', 1):
@@ -2302,6 +2306,66 @@ class TicketDraftAttachmentTestCase(unittest.TestCase):
         self.assertFalse(result['ok'])
         self.assertTrue(result['errors'])
         self._assert_nothing_saved()
+
+    def test_permission_failure_returns_json_without_creating_ticket(self):
+        original = PermissionCache.require
+
+        def require(permissions, action, *args, **kwargs):
+            if action == 'ATTACHMENT_CREATE':
+                raise PermissionError(action, env=self.env)
+            return original(permissions, action, *args, **kwargs)
+
+        with patch.object(PermissionCache, 'require', require):
+            result = self._post([('a.txt', b'file')])
+        self.assertTrue(self.status.startswith('403'))
+        self.assertFalse(result['ok'])
+        self.assertIn('ATTACHMENT_CREATE', result['errors'][0])
+        self._assert_nothing_saved()
+
+    def test_final_description_is_validated_before_creation(self):
+        self.env.config.set('ticket', 'max_description_size', '20')
+        result = self._post([('longfilename.png', b'data')])
+        self.assertFalse(result['ok'])
+        self.assertTrue(self.status.startswith('400'))
+        self.assertIn('20 characters', ' '.join(result['errors']))
+        self._assert_nothing_saved()
+
+    def test_db_error_during_second_write_rolls_back_and_returns_json(self):
+        original = Attachment._create_unique_file
+
+        def create_file(attachment, directory, filename, **kwargs):
+            if filename == 'b.png':
+                raise self.env.db_exc.OperationalError('database detail')
+            return original(attachment, directory, filename, **kwargs)
+
+        with patch.object(Attachment, '_create_unique_file', create_file), \
+                patch.object(Attachment, 'notify_added') as notify, \
+                patch.object(Ticket, 'notify_created') as notify_ticket:
+            result = self._post([('a.png', b'first'), ('b.png', b'second')])
+        self.assertTrue(self.status.startswith('500'))
+        self.assertFalse(result['ok'])
+        self.assertIn('The ticket was not created', result['errors'][0])
+        self.assertNotIn('database detail', ' '.join(result['errors']))
+        notify.assert_not_called()
+        notify_ticket.assert_not_called()
+        self._assert_nothing_saved()
+
+    def test_special_filenames_use_local_names_and_display_real_label(self):
+        filenames = ('最終版 (2), [a].png', 'my notes (v2) [a] #2.txt')
+        with patch.object(Ticket, 'notify_created', autospec=True) as notify:
+            result = self._post([(name, b'data') for name in filenames])
+        self.assertTrue(result['ok'])
+        ticket = Ticket(self.env, 1)
+        self.assertEqual(ticket['description'], notify.call_args.args[0]['description'])
+        self.assertNotIn('/ticket/', ticket['description'])
+        for prefix in ('/new-path', '/another/application-path'):
+            req = MockRequest(self.env, authname='user1', script_name=prefix)
+            html = str(format_to_html(self.env, web_context(req, ticket.resource),
+                                      ticket['description']))
+            self.assertIn(prefix + '/raw-attachment/ticket/1/', html)
+            self.assertIn(prefix + '/attachment/ticket/1/', html)
+            self.assertIn('>' + filenames[1] + '</a>', html)
+            self.assertNotIn('missing attachment', html)
 
     def _assert_nothing_saved(self):
         self.assertEqual([], self.env.db_query("SELECT id FROM ticket"))

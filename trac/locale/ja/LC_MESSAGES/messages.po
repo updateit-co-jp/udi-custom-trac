@@ -8296,3 +8296,7 @@ msgstr "チケットは作成されましたが、作成時の処理に失敗し
 
 msgid "Could not save the attached files. The ticket was not created."
 msgstr "添付ファイルを保存できなかったため、チケットは作成されませんでした。"
+
+#, python-format
+msgid "Could not find a unique name for %(file)s."
+msgstr "「%(file)s」に重複しない名前を付けられませんでした。"

@@ -650,6 +650,11 @@ class ImageMacro(WikiMacroBase):
         elif filespec.startswith('//'):       # server-relative
             raw_url = url = filespec[1:]
             desc = url.rsplit('?')[0]
+        elif filespec.startswith('./'):       # escaped local attachment name
+            from trac.attachment import Attachment
+            filename = Attachment.decode_local_filename(filespec)
+            if filename is not None:
+                attachment = formatter.resource.child('attachment', filename)
         elif filespec.startswith('/'):        # project-relative
             params = ''
             if '?' in filespec:

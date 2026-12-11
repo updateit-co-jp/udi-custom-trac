@@ -653,7 +653,13 @@ class AttachmentModule(Component):
         link, params, fragment = formatter.split_link(target)
         ids = link.split(':', 2)
         attachment = None
-        if len(ids) == 3:
+        if link.startswith('./'):
+            name = Attachment.decode_local_filename(link)
+            if name is not None:
+                attachment = formatter.resource.child(self.realm, name)
+                if label == target.lstrip('/'):
+                    label = name
+        elif len(ids) == 3:
             known_realms = ResourceSystem(self.env).get_known_realms()
             # new-style attachment: TracLinks (filename:realm:id)
             if ids[1] in known_realms:
@@ -829,7 +835,8 @@ class Attachment(object):
         """
         self._move(new_realm, new_id, new_filename, new_parent_must_exist=True)
 
-    def insert(self, filename, fileobj, size, t=None, *, notify=True):
+    def insert(self, filename, fileobj, size, t=None, *, notify=True,
+               exact_filename=False):
         """Create a new Attachment record and save the file content.
         """
         self.size = int(size) if size else 0
@@ -855,7 +862,8 @@ class Attachment(object):
         dir = self.path
         if not os.access(dir, os.F_OK):
             os.makedirs(dir)
-        filename, targetfile = self._create_unique_file(dir, filename)
+        filename, targetfile = self._create_unique_file(
+            dir, filename, exact_filename=exact_filename)
         path = os.path.join(dir, self._get_hashed_filename(filename))
         try:
             with targetfile:
@@ -1023,24 +1031,43 @@ class Attachment(object):
             if reparented and hasattr(listener, 'attachment_reparented'):
                 listener.attachment_reparented(self, old_realm, old_id)
 
-    def _create_unique_file(self, dir, filename):
-        parts = os.path.splitext(filename)
+    @staticmethod
+    def decode_local_filename(spec):
+        """Decode an escaped local attachment name, e.g. ./my%20file.png."""
+        if not re.fullmatch(r'\./(?:[A-Za-z0-9_.~-]|%[0-9A-Fa-f]{2})+', spec):
+            return None
+        try:
+            filename = unicode_unquote(spec[2:])
+        except UnicodeError:
+            return None
+        if filename and '/' not in filename and \
+                filename == normalize_filename(filename):
+            return filename
+        return None
+
+    @staticmethod
+    def filename_candidates(filename):
+        """Yield the names tried for a new attachment, in order."""
+        stem, ext = os.path.splitext(filename)
+        yield filename
+        for idx in range(2, 101):
+            yield '%s.%d%s' % (stem, idx, ext)
+
+    def _create_unique_file(self, dir, filename, *, exact_filename=False):
         flags = os.O_CREAT + os.O_WRONLY + os.O_EXCL
         if hasattr(os, 'O_BINARY'):
             flags += os.O_BINARY
-        idx = 1
-        while 1:
-            path = os.path.join(dir, self._get_hashed_filename(filename))
+        candidates = ((filename,) if exact_filename else
+                      self.filename_candidates(filename))
+        for candidate in candidates:
+            path = os.path.join(dir, self._get_hashed_filename(candidate))
             try:
-                return filename, os.fdopen(os.open(path, flags, 0o666), 'wb')
+                return candidate, os.fdopen(os.open(path, flags, 0o666), 'wb')
             except OSError as e:
                 if e.errno != errno.EEXIST:
                     raise
-                idx += 1
-                # A sanity check
-                if idx > 100:
-                    raise Exception('Failed to create unique name: ' + path)
-                filename = '%s.%d%s' % (parts[0], idx, parts[1])
+        raise TracError(_("Could not find a unique name for %(file)s.",
+                          file=filename))
 
     def _is_valid_path(self, path):
         """Return True if the path to the attachment is inside the

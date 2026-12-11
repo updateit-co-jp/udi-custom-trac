@@ -664,21 +664,28 @@ class TicketModule(Component):
                 yield controller
 
     def _process_newticket_request(self, req):
-        req.perm(self.realm).require('TICKET_CREATE')
+        draft_submit = req.method == 'POST' and req.is_xhr and \
+                       'submit_editor_attachments' in req.args and \
+                       'preview' not in req.args
         ticket = model.Ticket(self.env)
+        try:
+            req.perm(self.realm).require('TICKET_CREATE')
+            if draft_submit:
+                req.perm(ticket.resource.child('attachment')).require(
+                    'ATTACHMENT_CREATE')
+        except PermissionError as e:
+            if not draft_submit:
+                raise
+            add_warning(req, str(e))
+            self._send_draft_attachment_error(req, 403)
 
         if req.method == 'POST' and 'convert_field' in req.args:
             return self._send_converted_text(req, ticket)
 
         text_inputs = {}
         text_valid = True
-        draft_submit = req.method == 'POST' and req.is_xhr and \
-                       'submit_editor_attachments' in req.args and \
-                       'preview' not in req.args
         draft_uploads = []
         if draft_submit:
-            req.perm(ticket.resource.child('attachment')).require(
-                'ATTACHMENT_CREATE')
             if len(req.args.getlist('editor_attachment')) > \
                     _MAX_DRAFT_ATTACHMENTS:
                 add_warning(req, _("Too many files selected for this ticket "
@@ -736,11 +743,22 @@ class TicketModule(Component):
             # Apply changes made by the workflow
             self._apply_ticket_changes(ticket, field_changes)
 
+            if draft_submit and valid:
+                try:
+                    draft_uploads = self._plan_draft_attachments(draft_uploads)
+                except TracError as e:
+                    add_warning(req, str(e))
+                    self._send_draft_attachment_error(req)
+                ticket['description'] = self._describe_draft_attachments(
+                    ticket['description'], draft_uploads)
             valid &= self._validate_ticket(req, ticket)
             if not preview and req.method == 'POST':
                 if valid:
                     # redirects on success
-                    self._do_create(req, ticket, action, draft_uploads)
+                    if draft_submit:
+                        self._do_create(req, ticket, action, draft_uploads)
+                    else:
+                        self._do_create(req, ticket, action)
                 if draft_submit:
                     self._send_draft_attachment_error(req)
                 # else fall through in a preview
@@ -1655,58 +1673,66 @@ class TicketModule(Component):
 
         return valid
 
-    def _send_draft_attachment_error(self, req):
+    def _send_draft_attachment_error(self, req, status=400):
         errors = [plaintext(warning) for warning in req.chrome['warnings']]
         req.send(to_json({'ok': False, 'errors': errors}).encode('utf-8'),
-                 'application/json', 400)
+                 'application/json', status)
+
+    def _plan_draft_attachments(self, uploads):
+        planned = []
+        used = set()
+        for filename, stream, size in uploads:
+            if not filename or stream is None:
+                raise TracError(_("No file uploaded"))
+            name = next((name for name in Attachment.filename_candidates(filename)
+                         if name not in used), None)
+            if name is None:
+                raise TracError(_("Could not find a unique name for %(file)s.",
+                                  file=filename))
+            used.add(name)
+            planned.append((name, stream, size))
+        return planned
+
+    def _describe_draft_attachments(self, description, uploads):
+        blocks = [(description or '').rstrip()]
+        for filename, _, _ in uploads:
+            name = (filename if re.fullmatch(r'[\w.-]+', filename) else
+                    './' + unicode_quote(filename, safe=''))
+            ext = os.path.splitext(filename)[1][1:].lower()
+            blocks.append('[[Image(%s, nolink)]]' % name
+                          if ext in _INLINE_IMAGE_EXTENSIONS else
+                          '[attachment:%s]' % name)
+        return '\n\n'.join(filter(None, blocks)) + '\n'
 
     def _insert_ticket_with_attachments(self, req, ticket, uploads):
         module = AttachmentModule(self.env)
         saved = []
+        operation_error = None
+        committing = False
         try:
-            with self.env.db_transaction as db:
-                ticket.insert(notify=False)
-                req.perm(ticket.resource.child('attachment')).require(
-                    'ATTACHMENT_CREATE')
-                for upload in uploads:
-                    filename, fileobj, size = upload
-                    attachment = Attachment(self.env, ticket.resource.child(
-                        'attachment'))
-                    if not module.prepare_upload(req, attachment, upload):
-                        raise TracError(_("One or more attachments are invalid."))
-                    saved.append(attachment)
-                    attachment.insert(filename, fileobj, size, notify=False)
-
-                blocks = []
-                for attachment in saved:
-                    filename = attachment.filename
-                    image = filename.rpartition('.')[2].lower() in \
-                            _INLINE_IMAGE_EXTENSIONS
-                    if re.fullmatch(r'[\w.-]+', filename):
-                        blocks.append('[[Image(%s, nolink)]]' % filename
-                                      if image else
-                                      '[attachment:%s]' % filename)
-                        continue
-                    # Wiki paths with encoded delimiters still refer to the
-                    # exact server-assigned filename.
-                    encoded = unicode_quote(filename, safe='')
-                    path = '/%s/ticket/%s/%s' % (
-                        'raw-attachment' if image else 'attachment',
-                        ticket.id, encoded)
-                    if image:
-                        # Image uses Href.__call__ for project-relative URLs,
-                        # which would quote an already escaped filename again.
-                        blocks.append('[[Image(/%s)]]' % (req.href + path))
-                    else:
-                        blocks.append('[%s]' % path)
-                description = '\n\n'.join(filter(None, (
-                    (ticket['description'] or '').rstrip(), *blocks))) + '\n'
-                db("UPDATE ticket SET description=%s WHERE id=%s",
-                   (description, ticket.id))
-                ticket.values['description'] = description
-        except Exception:
-            # The transaction rolls back the database. Remove files written
-            # in that transaction, without touching any existing attachments.
+            with self.env.db_transaction:
+                try:
+                    ticket.insert(notify=False)
+                    req.perm(ticket.resource.child('attachment')).require(
+                        'ATTACHMENT_CREATE')
+                    for upload in uploads:
+                        filename, fileobj, size = upload
+                        attachment = Attachment(self.env, ticket.resource.child(
+                            'attachment'))
+                        if not module.prepare_upload(req, attachment, upload):
+                            raise TracError(_("One or more attachments are invalid."))
+                        saved.append(attachment)
+                        attachment.insert(filename, fileobj, size, notify=False,
+                                          exact_filename=True)
+                except Exception as e:
+                    operation_error = e
+                    raise
+                committing = True
+        except Exception as e:
+            # Only a completed rollback proves it is safe to remove files.
+            # Never delete possibly committed attachments on a commit error.
+            if committing or (operation_error is not None and e is not operation_error):
+                raise
             for attachment in saved:
                 if attachment.filename:
                     try:
@@ -1716,7 +1742,16 @@ class TicketModule(Component):
                     except OSError:
                         self.log.warning("Could not clean up attachment %s",
                                          attachment.path, exc_info=True)
-            raise
+            if isinstance(e, PermissionError):
+                add_warning(req, str(e))
+                self._send_draft_attachment_error(req, 403)
+            if isinstance(e, TracError):
+                add_warning(req, str(e))
+                self._send_draft_attachment_error(req)
+            self.log.error("Could not store new-ticket attachments", exc_info=True)
+            add_warning(req, _("Could not save the attached files. "
+                               "The ticket was not created."))
+            self._send_draft_attachment_error(req, 500)
         return saved
 
     def _do_create(self, req, ticket, action, draft_uploads=()):
@@ -1725,18 +1760,8 @@ class TicketModule(Component):
         controllers = list(self._get_action_controllers(req, ticket, action))
 
         if draft_uploads:
-            try:
-                saved = self._insert_ticket_with_attachments(req, ticket,
-                                                            draft_uploads)
-            except (PermissionError, TracError) as e:
-                add_warning(req, str(e))
-                self._send_draft_attachment_error(req)
-            except OSError:
-                self.log.error("Could not store new-ticket attachments",
-                               exc_info=True)
-                add_warning(req, _("Could not save the attached files. "
-                                   "The ticket was not created."))
-                self._send_draft_attachment_error(req)
+            saved = self._insert_ticket_with_attachments(req, ticket,
+                                                        draft_uploads)
 
             # No listeners should announce a ticket or attachment that
             # might still be rolled back.
