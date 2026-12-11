@@ -308,6 +308,52 @@ class PygmentsRendererTestCase(unittest.TestCase):
         self.assertIn('<div class="code"><pre><span class="kt">int</span>',
                       rendered)
 
+    def test_dark_style_defs(self):
+        """The style sheet carries a dark color scheme counterpart."""
+        from trac.mimeview.pygments import _get_dark_style_defs
+        selectors = ['div.code pre', 'table.code td']
+        css = _get_dark_style_defs(selectors)
+        lines = css.splitlines()
+        self.assertEqual('@media screen and (prefers-color-scheme: dark) {',
+                         lines[0])
+        self.assertEqual('}', lines[-1])
+        self.assertIn('div.code pre, table.code td { '
+                      'background: var(--tm-surface', css)
+        self.assertIn('div.code pre .k, table.code td .k {', css)
+
+    def test_dark_style_defs_old_api(self):
+        """Only the scoped token rules are kept without the new API."""
+        from unittest import mock
+        from trac.mimeview import pygments as trac_pygments
+
+        class OldFormatter(object):
+            def __init__(self, **kwargs):
+                pass
+
+            def get_style_defs(self, arg):
+                return '\n'.join([
+                    'pre { line-height: 125%; }',
+                    'td.linenos pre { color: #000000; }',
+                    'div.code pre .k, table.code td .k { color: #f92672 }'])
+
+        with mock.patch.object(trac_pygments, 'HtmlFormatter', OldFormatter):
+            css = trac_pygments._get_dark_style_defs(
+                ['div.code pre', 'table.code td'])
+        self.assertIn('table.code td .k { color: #f92672 }', css)
+        self.assertNotIn('line-height', css)
+        self.assertNotIn('linenos', css)
+
+    def test_dark_style_defs_unavailable(self):
+        """No dark CSS is generated when the dark style is missing."""
+        from unittest import mock
+        from pygments.util import ClassNotFound
+        from trac.mimeview import pygments as trac_pygments
+
+        with mock.patch.object(trac_pygments, 'get_style_by_name',
+                               side_effect=ClassNotFound('monokai')):
+            self.assertEqual('', trac_pygments._get_dark_style_defs(
+                ['div.code pre']))
+
 
 def test_suite():
     suite = unittest.TestSuite()
