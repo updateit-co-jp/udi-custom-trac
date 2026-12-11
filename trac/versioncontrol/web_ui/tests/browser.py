@@ -17,6 +17,7 @@ import posixpath
 import unittest
 import zipfile
 from datetime import datetime
+from unittest.mock import patch
 
 from trac.core import Component, TracError, implements
 from trac.perm import PermissionError
@@ -225,6 +226,26 @@ anonymous = !BROWSER_VIEW, !FILE_VIEW
             self.fail('ResourceNotFound not raised')
         except ResourceNotFound as e:
             self.assertEqual('No node blah-blah-file', str(e))
+
+    def test_empty_repository_no_last_change_link(self):
+        repos = RepositoryManager(self.env).get_repository('')
+        root = repos.get_node('/', repos.youngest_rev)
+        root.get_entries = lambda: iter(())
+        with patch.object(repos, 'get_node', return_value=root):
+            req = MockRequest(self.env, path_info='/browser')
+            self.process_request(req)
+            self.assertTrue(any('Last Change' in str(link)
+                                for link in req.chrome['ctxtnav']))
+            with patch.object(repos, 'get_changeset',
+                              side_effect=NoSuchChangeset(root.rev)):
+                req = MockRequest(self.env, path_info='/browser')
+                template, data = self.process_request(req)
+                self.assertEqual('browser.html', template)
+                self.assertEqual([], data['dir']['entries'])
+                self.assertFalse(any('Last Change' in str(link)
+                                     for link in req.chrome['ctxtnav']))
+                self.assertTrue(any('Revision Log' in str(link)
+                                    for link in req.chrome['ctxtnav']))
 
     def test_repository_without_browser_view(self):
         req = MockRequest(self.env, authname='anonymous',
