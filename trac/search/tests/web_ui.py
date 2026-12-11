@@ -484,6 +484,34 @@ class AnonymousSearchTestCase(unittest.TestCase):
                          {f['name'] for f in data['filters'] if f['active']})
         self.assertEqual(['/trac.cgi/wiki/PublicPage'], hrefs)
 
+    def test_public_calls_only_selected_builtin_sources(self):
+        wiki = WikiModule(self.env)
+        ticket = TicketModule(self.env)
+        plugin = Mock()
+        plugin.get_search_filters.return_value = [('wiki', 'Plugin Wiki')]
+        plugin.get_search_results.return_value = []
+        with (
+            patch.object(SearchModule, 'search_sources', [wiki, ticket, plugin]),
+            patch.object(ticket, 'get_search_results',
+                         wraps=ticket.get_search_results) as ticket_results,
+        ):
+            _, data, hrefs = self._search(filters=('wiki',))
+            self.assertEqual(['/trac.cgi/wiki/PublicPage'], hrefs)
+            self.assertNotIn('Plugin Wiki', {f['label'] for f in data['filters']})
+            ticket_results.assert_not_called()
+            plugin.get_search_filters.assert_not_called()
+            plugin.get_search_results.assert_not_called()
+
+            self._search(authname='user', filters=('wiki',))
+            plugin.get_search_filters.assert_called_once()
+            plugin.get_search_results.assert_called_once()
+
+            plugin.reset_mock()
+            self.env.config.set('search', 'anonymous_search_mode', 'legacy')
+            self._search(filters=('wiki',))
+            plugin.get_search_filters.assert_called_once()
+            plugin.get_search_results.assert_called_once()
+
     def test_individual_permission_is_kept(self):
         PermissionSystem(self.env).revoke_permission('anonymous',
                                                      'TICKET_VIEW')

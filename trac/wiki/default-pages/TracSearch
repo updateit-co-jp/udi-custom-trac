@@ -43,7 +43,7 @@ anonymous_ticket_excluded_resolutions = duplicate
 }}}
 
 In the `public` mode, for users who are not logged in:
- * only the sources of `anonymous_search_filters` are searched (default: `wiki`). Other filters requested in the URL are ignored. Unknown names are a configuration error, an empty list disables the search.
+ * only the selected built-in sources allowed by `anonymous_search_filters` are searched (default: `wiki`). Search providers from plugins are not used in this mode. Other filters requested in the URL are ignored. Unknown names are a configuration error, an empty list disables the search.
  * tickets whose status ''or'' resolution is listed in `anonymous_ticket_excluded_*` are never found, whichever of the summary, description, comments or custom fields matched, and neither are their attachments. Tickets without a resolution are only excluded by their status.
  * the query is limited to 256 characters and 8 terms (empty quoted terms are ignored), at least one term must have `min_query_length` characters, and only the first 10 pages (10 results each, 100 results) are available. A request exceeding the limits is refused with ''HTTP 400'' before any search is done. The limits apply to the search form, the quick search field and the OpenSearch plugin.
  * the quick-jump is disabled and the selected filters are not saved in the session.
@@ -57,11 +57,11 @@ A full text search scans the database even if the number of pages is limited, so
  * works per IP address. It cannot limit the site as a whole. Add a module like `mod_qos` if a global limit is needed.
  * does not distinguish logged in users: they are banned too when they share an address with a crawler (NAT, proxy). Don't exempt requests having a login cookie, as it can be forged; add known networks to `ignoreip` instead.
 
-`/etc/fail2ban/filter.d/trac-search.conf` (replace `/trac` with the URL path of your Trac; requests to `/search` and `/search/opensearch` are counted):
+`/etc/fail2ban/filter.d/trac-search.conf` (replace `/trac` with the URL path of your Trac; requests to `/search` and `/search/opensearch` are counted regardless of HTTP method):
 
 {{{#!ini
 [Definition]
-failregex = ^<HOST> \S+ \S+ \[[^\]]+\] "(?:GET|HEAD) /trac/search(?:/opensearch)?(?:\?[^"]*)? HTTP/[\d.]+"
+failregex = ^<HOST> \S+ \S+ \[[^\]]+\] "\S+ /trac/search(?:/opensearch)?(?:\?[^"]*)? HTTP/[\d.]+"
 ignoreregex =
 }}}
 

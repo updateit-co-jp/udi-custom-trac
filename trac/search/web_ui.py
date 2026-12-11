@@ -110,12 +110,19 @@ class SearchModule(Component):
         else:
             query = req.args.get('q')
             allowed_filters = None
-        available_filters = []
-        for source in self.search_sources:
-            available_filters.extend(source.get_search_filters(req) or [])
+        sources = self.search_sources
         if restricted:
-            available_filters = [f for f in available_filters
-                                 if f[0] in allowed_filters]
+            sources = self._get_public_search_sources(sources, allowed_filters)
+        available_filters = []
+        filters_by_source = []
+        for source in sources:
+            source_filters = list(source.get_search_filters(req) or ())
+            if restricted:
+                source_filters = [f for f in source_filters
+                                  if f[0] in allowed_filters]
+                names = {f[0] for f in source_filters}
+                filters_by_source.append((source, names))
+            available_filters.extend(source_filters)
         available_filters.sort(key=lambda f: f[1].lower())
 
         preference_id = self._preference_id(req)
@@ -156,7 +163,11 @@ class SearchModule(Component):
 
             terms = self._parse_query(req, query, restricted)
             if terms:
-                results = self._do_search(req, terms, filters, restricted)
+                if restricted:
+                    sources = [source for source, names in filters_by_source
+                               if names.intersection(filters)]
+                results = self._do_search(req, terms, filters, restricted,
+                                          sources)
                 if results.num_items:
                     data.update(self._prepare_results(
                         req, filters, results,
@@ -353,12 +364,28 @@ class SearchModule(Component):
                            'Query must be at least %(num)s characters long.',
                            num=self.min_query_length))
 
-    def _do_search(self, req, terms, filters, restricted=False):
+    @staticmethod
+    def _get_public_search_sources(sources, allowed_filters):
+        # Resolve the built-in classes here to avoid importing feature modules
+        # while the search package is being initialized. Names on their own
+        # do not identify the provider: a plugin can advertise the same name.
+        from trac.ticket.roadmap import MilestoneModule
+        from trac.ticket.web_ui import TicketModule
+        from trac.versioncontrol.web_ui.changeset import ChangesetModule
+        from trac.wiki.web_ui import WikiModule
+
+        source_types = {'wiki': WikiModule, 'ticket': TicketModule,
+                        'milestone': MilestoneModule,
+                        'changeset': ChangesetModule}
+        allowed_types = {source_types[name] for name in allowed_filters}
+        return [source for source in sources if type(source) in allowed_types]
+
+    def _do_search(self, req, terms, filters, restricted, sources):
         count = 0
 
         def iter_results():
             nonlocal count
-            for source in self.search_sources:
+            for source in sources:
                 for result in source.get_search_results(req, terms, filters) \
                         or ():
                     count += 1
