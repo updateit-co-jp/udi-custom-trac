@@ -55,7 +55,8 @@ from trac.util.presentation import separated, to_json
 from trac.util.translation import _, tag_, tagn_, N_, ngettext
 from trac.versioncontrol.diff import get_diff_options, diff_blocks
 from trac.web.api import (
-    HTTPBadRequest, IRequestHandler, arg_list_to_args, parse_arg_list
+    HTTPBadRequest, IRequestHandler, RequestDone, arg_list_to_args,
+    parse_arg_list
 )
 from trac.web.chrome import (
     Chrome, INavigationContributor, ITemplateProvider, accesskey,
@@ -1781,6 +1782,22 @@ class TicketModule(Component):
             self._send_draft_attachment_error(req, 500)
         return saved
 
+    def _send_created_draft_ticket(self, req, ticket):
+        can_view = 'TICKET_VIEW' in req.perm(ticket.resource)
+        if 'attachment' in req.args:
+            href = req.href.attachment(ticket.realm, ticket.id, action='new')
+        else:
+            href = (req.href.ticket(ticket.id) if can_view else
+                    req.href.newticket())
+        notices = [plaintext(notice) for notice in req.chrome['notices']]
+        warnings = [plaintext(warning) for warning in req.chrome['warnings']]
+        if not can_view:
+            notices.append(_("Ticket #%(id)s was created with its "
+                             "attachments.", id=ticket.id))
+        req.send(to_json({'ok': True, 'href': href,
+                          'notices': notices + warnings}).encode('utf-8'),
+                 'application/json')
+
     def _do_create(self, req, ticket, action, draft_uploads=()):
         # Save the action controllers we need to call side-effects for before
         # we save the changes to the ticket.
@@ -1809,7 +1826,20 @@ class TicketModule(Component):
         for controller in controllers:
             self.log.debug("Side effect for %s",
                            controller.__class__.__name__)
-            controller.apply_action_side_effects(req, ticket, action)
+            try:
+                controller.apply_action_side_effects(req, ticket, action)
+            except RequestDone:
+                raise
+            except Exception:
+                if not draft_uploads:
+                    raise
+                # The ticket and attachments are already committed. Tell
+                # the editor not to retry, even if the workflow failed.
+                self.log.error("Workflow side effect failed for ticket #%s",
+                               ticket.id, exc_info=True)
+                add_warning(req, _("The ticket was created, but a workflow "
+                                   "action did not finish."))
+                return self._send_created_draft_ticket(req, ticket)
 
         # Notify. Use author=req.authname rather than ticket['reporter']
         # because ticket may be created on behalf of another user (#11949).
@@ -1828,20 +1858,7 @@ class TicketModule(Component):
         # Redirect the user to the newly created ticket or add attachment
         ticketref = tag.a('#', ticket.id, href=req.href.ticket(ticket.id))
         if draft_uploads:
-            can_view = 'TICKET_VIEW' in req.perm(ticket.resource)
-            if 'attachment' in req.args:
-                href = req.href.attachment(ticket.realm, ticket.id, action='new')
-            else:
-                href = (req.href.ticket(ticket.id) if can_view else
-                        req.href.newticket())
-            notices = [plaintext(notice) for notice in req.chrome['notices']]
-            warnings = [plaintext(warning) for warning in req.chrome['warnings']]
-            if not can_view:
-                notices.append(_("Ticket #%(id)s was created with its "
-                                 "attachments.", id=ticket.id))
-            req.send(to_json({'ok': True, 'href': href,
-                              'notices': notices + warnings}).encode('utf-8'),
-                     'application/json')
+            self._send_created_draft_ticket(req, ticket)
         if 'attachment' in req.args:
             add_notice(req, tag_("The ticket %(ticketref)s has been created. "
                                  "You can now attach the desired files.",

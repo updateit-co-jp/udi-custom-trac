@@ -22,11 +22,13 @@ from unittest.mock import patch
 from trac.attachment import Attachment
 from trac.core import Component, TracError, implements
 from trac.mimeview.api import get_pygments_renderer
+from trac.notification.api import NotificationSystem
 from trac.perm import PermissionCache, PermissionError, PermissionSystem
 from trac.resource import Resource, ResourceNotFound
 from trac.test import EnvironmentStub, Mock, MockRequest, makeSuite
 from trac.ticket.api import (ITicketActionController, ITicketManipulator,
                              TicketSystem)
+from trac.ticket.default_workflow import ConfigurableTicketWorkflow
 from trac.ticket.model import Milestone, Ticket, Version
 from trac.ticket.test import insert_ticket
 from trac.ticket.web_ui import DefaultTicketPolicy, TicketModule
@@ -2286,6 +2288,30 @@ class TicketDraftAttachmentTestCase(unittest.TestCase):
         self.assertEqual({'same.PNG': b'first', 'same.2.PNG': b'second',
                           'notes (rev1).txt': b'third', 'vector.svg': b'svg'},
                          payloads)
+
+    def test_workflow_side_effect_failure_reports_created_ticket(self):
+        saved = []
+
+        def fail(_req, ticket, _action):
+            with Attachment(self.env, 'ticket', ticket.id, 'a.txt').open() as f:
+                saved.append((Ticket(self.env, ticket.id)['summary'], f.read()))
+            raise OSError('workflow backend detail')
+
+        with patch.object(ConfigurableTicketWorkflow, 'apply_action_side_effects',
+                          side_effect=fail) as apply, \
+                patch.object(NotificationSystem, 'notify') as notify:
+            result = self._post([('a.txt', b'file')])
+        apply.assert_called_once()
+        notify.assert_called_once()  # attachment event, not ticket creation
+        self.assertEqual('attachment added', notify.call_args.args[0].category)
+        self.assertEqual([('New ticket', b'file')], saved)
+        self.assertTrue(result['ok'])
+        self.assertEqual('/trac.cgi/ticket/1', result['href'])
+        self.assertIn('The ticket was created', ' '.join(result['notices']))
+        self.assertNotIn('workflow backend detail', ' '.join(result['notices']))
+        self.assertEqual('New ticket', Ticket(self.env, 1)['summary'])
+        with Attachment(self.env, 'ticket', 1, 'a.txt').open() as stream:
+            self.assertEqual(b'file', stream.read())
 
     def test_invalid_attachment_rolls_back_ticket_and_files(self):
         self.env.config.set('attachment', 'max_size', 10)
