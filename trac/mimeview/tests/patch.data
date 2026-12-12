@@ -7,7 +7,7 @@
       <h2>
         <a>README</a>
       </h2>
-      <table class="trac-diff inline" cellspacing="0">
+      <table class="trac-diff inline">
         <colgroup>
           <col class="lineno"/><col class="lineno"/><col class="content"/>
         </colgroup>
@@ -74,7 +74,7 @@
       <h2>
         <a>(a) nonewline vs. (b) newline</a>
       </h2>
-      <table class="trac-diff inline" cellspacing="0">
+      <table class="trac-diff inline">
         <colgroup>
           <col class="lineno"/><col class="lineno"/><col class="content"/>
         </colgroup>
@@ -120,7 +120,7 @@
       <h2>
         <a>(a) newline vs. (b) nonewline</a>
       </h2>
-      <table class="trac-diff inline" cellspacing="0">
+      <table class="trac-diff inline">
         <colgroup>
           <col class="lineno"/><col class="lineno"/><col class="content"/>
         </colgroup>
