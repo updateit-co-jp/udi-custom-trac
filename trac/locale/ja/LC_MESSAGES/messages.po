@@ -8321,3 +8321,7 @@ msgstr "テーマ: ライト"
 #: trac/templates/theme.html
 msgid "Theme: Dark"
 msgstr "テーマ: ダーク"
+
+#: trac/ticket/web_ui.py:1840
+msgid "The ticket was created, but a workflow action did not finish."
+msgstr "チケットは作成されましたが、ワークフローの処理が完了しませんでした。"
