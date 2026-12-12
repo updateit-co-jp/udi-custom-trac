@@ -48,13 +48,17 @@ class ChangesetModuleTestCase(unittest.TestCase):
                         get_content_length=Mock(return_value=len(text)),
                         get_content=Mock(side_effect=lambda: io.BytesIO(text)))
 
-        def change(path):
-            return (node(path, 1, br'msg=\u524d\u63d0'),
-                    node(path, 2, br'msg=\u5909\u66f4'),
+        def change(path, before=br'msg=\u524d\u63d0',
+                   after=br'msg=\u5909\u66f4'):
+            return (node(path, 1, before), node(path, 2, after),
                     Node.FILE, Changeset.EDIT)
 
-        repos.get_changes.return_value = [change('messages_ja.properties'),
-                                          change('messages.txt')]
+        repos.get_changes.return_value = [
+            change('messages_ja.properties'),
+            change('messages.txt'),
+            change('key.properties', br'review\u003dlabel=\u78ba\u8a8d',
+                   br'review=label=\u78ba\u8a8d'),
+        ]
         for mode in ('original', 'converted'):
             with self.subTest(mode=mode):
                 req = MockRequest(self.env, args={
@@ -65,7 +69,11 @@ class ChangesetModuleTestCase(unittest.TestCase):
                                   return_value=('', repos, '/')):
                     _, data = self.cm.process_request(req)
                 self.assertTrue(data['has_properties_diffs'])
-                properties, plain = data['changes']
+                properties, plain, key = data['changes']
+                key_line = key['diffs'][0][0]['base']['lines'][0]
+                self.assertIn(r'\u003d', key_line)
+                if mode == 'converted':
+                    self.assertIn('確認', key_line)
                 properties_line = properties['diffs'][0][0]['base']['lines'][0]
                 plain_line = plain['diffs'][0][0]['base']['lines'][0]
                 if mode == 'converted':

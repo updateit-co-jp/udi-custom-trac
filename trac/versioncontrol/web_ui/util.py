@@ -46,7 +46,7 @@ def is_properties_file(path):
 
 
 def decode_properties_escapes(text):
-    """Decode Java Unicode escapes without changing source line boundaries."""
+    """Decode Java Unicode escapes while preserving source syntax."""
     def replace(match):
         high, low, unit = match.groups()
         if high:
@@ -57,6 +57,10 @@ def decode_properties_escapes(text):
         else:
             return match[0]
         char = chr(value)
+        # Properties.load recognizes separators, comments and continuation
+        # before it decodes Unicode. Keep those escapes distinct from syntax.
+        if char in r' \:=#!':
+            return match[0]
         # Preserve escapes for format and control characters, line
         # separators, and unpaired surrogates in source reviews.
         if category(char) in ('Cc', 'Cf', 'Cs', 'Zl', 'Zp'):
